@@ -245,12 +245,12 @@ export function getAllTeamsFromRaces(allRaces) {
     .sort((a, b) => b.count - a.count || a.team.localeCompare(b.team, "ko"));
 }
 
-// ─── 실시간 호출 알람 (Firestore attendance 컬렉션 활용) ──────────────────────
+// ─── 실시간 호출 알람 (Firestore competition_live_status 컬렉션 활용) ────────
 let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v3"),
+      import("./firebase-config.js?v=20261129v5"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
@@ -268,7 +268,7 @@ export async function saveUserEmailNameMapping(user, swimmerName, compId) {
   try {
     const { db, doc, setDoc } = await getFsDeps();
     const emailKey = user.email.toLowerCase().trim().replace(/[./@]/g, "_");
-    await setDoc(doc(db, "attendance", "swimmers_user_profiles"), {
+    await setDoc(doc(db, "competition_live_status", "swimmers_user_profiles"), {
       [emailKey]: {
         email: user.email.toLowerCase().trim(),
         displayName: user.displayName || "",
@@ -286,7 +286,7 @@ export async function fetchUserMappedSwimmerName(user) {
   if (!user || !user.email) return "";
   try {
     const { db, doc, getDoc } = await getFsDeps();
-    const snap = await getDoc(doc(db, "attendance", "swimmers_user_profiles"));
+    const snap = await getDoc(doc(db, "competition_live_status", "swimmers_user_profiles"));
     if (snap.exists()) {
       const emailKey = user.email.toLowerCase().trim().replace(/[./@]/g, "_");
       const entry = snap.data()?.[emailKey];
@@ -312,7 +312,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     isTest: Boolean(isTest),
     createdAt: Date.now()
   };
-  await setDoc(doc(db, "attendance", `swimmers_call_alerts_${compId}`), {
+  await setDoc(doc(db, "competition_live_status", `swimmers_call_alerts_${compId}`), {
     latest: payload,
     updatedAt: Date.now()
   }, { merge: true });
@@ -326,7 +326,7 @@ export function subscribeCallAlerts(compId, onAlert) {
 
   getFsDeps().then(({ db, doc, onSnapshot }) => {
     if (cancelled) return;
-    unsub = onSnapshot(doc(db, "attendance", `swimmers_call_alerts_${compId}`), (snap) => {
+    unsub = onSnapshot(doc(db, "competition_live_status", `swimmers_call_alerts_${compId}`), (snap) => {
       if (!snap.exists()) return;
       const latest = snap.data()?.latest;
       if (!latest || !latest.id || !latest.createdAt) return;

@@ -10,11 +10,54 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v3";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v3";
-import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261129v3";
+} from "./competitions.js?v=20261129v5";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v5";
+import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261129v5";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
+const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
+const ALL_CATEGORY_IDS = ["cat-recruit", "cat-guide", "cat-student", "cat-adult", "cat-settings"];
+
+function loadCategoryCollapsedStates() {
+  try {
+    const raw = localStorage.getItem(SIDEBAR_CAT_STATES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch (e) {}
+  // 최초 접속 시: 모두 기본 접힘(true), 성인부(cat-adult)만 펼침(false)
+  return {
+    "cat-recruit": true,
+    "cat-guide": true,
+    "cat-student": true,
+    "cat-adult": false,
+    "cat-settings": true
+  };
+}
+
+function saveCategoryCollapsedStates() {
+  const state = {};
+  ALL_CATEGORY_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) state[id] = el.classList.contains("collapsed");
+  });
+  try {
+    localStorage.setItem(SIDEBAR_CAT_STATES_KEY, JSON.stringify(state));
+  } catch (e) {}
+}
+
+function applyCategoryCollapsedStates() {
+  const states = loadCategoryCollapsedStates();
+  ALL_CATEGORY_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const isCollapsed = Object.prototype.hasOwnProperty.call(states, id)
+      ? Boolean(states[id])
+      : id !== "cat-adult";
+    el.classList.toggle("collapsed", isCollapsed);
+  });
+}
 
 let authModRef = null;
 let authModPromise = null;
@@ -313,19 +356,18 @@ function updateBrandAndMenuUI(comp) {
   if (titleEl) titleEl.innerHTML = `${comp.shortTitle} <span class="brand-caret">▾</span>`;
   if (subEl) subEl.textContent = comp.subtitle;
   if (mobileTitleEl) mobileTitleEl.textContent = comp.shortTitle;
-  if (navEl) navEl.innerHTML = buildSidebarMenuHTML(comp);
+  if (navEl) {
+    navEl.innerHTML = buildSidebarMenuHTML(comp);
+    applyCategoryCollapsedStates();
+  }
   document.title = `${comp.shortTitle} - Swimmers`;
 }
 
-function highlightActiveItem(itemId, catId) {
+function highlightActiveItem(itemId) {
   document.querySelectorAll(".sidebar-item-link").forEach(l => l.classList.remove("active"));
   const activeLink = document.getElementById(`navItem-${itemId}`);
   if (activeLink) {
     activeLink.classList.add("active");
-    if (catId) {
-      const catBlock = document.getElementById(catId);
-      if (catBlock) catBlock.classList.remove("collapsed");
-    }
   }
 }
 
@@ -638,6 +680,7 @@ export function initSidebar() {
 
   document.body.prepend(backdropEl);
   document.body.prepend(sidebarEl);
+  applyCategoryCollapsedStates();
 
   const mobileTitleEl = document.getElementById("mobileCompTitleText");
   if (mobileTitleEl) mobileTitleEl.textContent = comp.shortTitle;
@@ -668,6 +711,7 @@ export function initSidebar() {
     const catHdr = e.target.closest(".sidebar-cat-header");
     if (catHdr) {
       catHdr.closest(".sidebar-category")?.classList.toggle("collapsed");
+      saveCategoryCollapsedStates();
       return;
     }
     const navLink = e.target.closest(".sidebar-item-link");

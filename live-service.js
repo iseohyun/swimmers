@@ -3,13 +3,13 @@
 // 대회 당일 실시간 경기 순서, 시간 추론, 로컬 우선(Offline-First) & 스마트 병합 서비스
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v3";
+import { getRacesData } from "./races-data.js?v=20261129v5";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v5";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
-import { RESTORED_STUDENT_LIVE_STATUS_2026 } from "./student-live-restored-2026.js?v=20261129v3";
-import { RESTORED_ADULT_LIVE_STATUS_2026 } from "./adult-live-restored-2026.js?v=20261129v3";
+import { RESTORED_STUDENT_LIVE_STATUS_2026 } from "./student-live-restored-2026.js?v=20261129v5";
+import { RESTORED_ADULT_LIVE_STATUS_2026 } from "./adult-live-restored-2026.js?v=20261129v5";
 
 // 배포된 Firestore 보안 규칙(match /attendance/{docId})과 즉시 호환되도록 attendance 컬렉션 내 전용 문서 사용
 export const LIVE_COL_NAME = "attendance";
@@ -21,7 +21,7 @@ let firestoreDepsPromise = null;
 async function getFirestoreDeps() {
   if (!firestoreDepsPromise) {
     firestoreDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v3"),
+      import("./firebase-config.js?v=20261129v5"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfgMod, fsMod]) => {
       const db = fsMod.getFirestore(cfgMod.firebaseApp);
@@ -939,9 +939,9 @@ export async function cancelRaceAt(division, targetRaceIndex, fallbackStatus = n
 }
 
 /**
- * [휴게 시작] 버튼 클릭 시: 현재 진행 순서 다음(또는 클릭한 예정 휴식 카드)에 녹색 휴게 즉시 시작
+ * [휴게 시작] 버튼 클릭 시: 지정된 경기(또는 현재 진행 순서 / 예정 휴식 카드) 다음에 녹색 휴게 즉시 시작
  */
-export async function startBreak(division, fallbackStatus = null, targetBreakId = null) {
+export async function startBreak(division, fallbackStatus = null, targetBreakId = null, explicitAfterIndex = null) {
   const localData = readLocalCache(division);
   const current = mergeLiveStatuses(fallbackStatus, localData, division) || getDefaultLiveStatus(division);
   const now = new Date();
@@ -955,13 +955,18 @@ export async function startBreak(division, fallbackStatus = null, targetBreakId 
     return current;
   }
 
+  const explicitIdx = Number(explicitAfterIndex);
+  const targetAfterIdx = (Number.isFinite(explicitIdx) && explicitIdx > 0)
+    ? explicitIdx
+    : (current.current_race_index > 0 ? current.current_race_index : 1);
+
   const scheduledMatch = targetBreakId
     ? breaks.find(b => b.id === targetBreakId)
-    : breaks.find(b => b.state === 'scheduled' && Number(b.after_race_index) === (current.current_race_index > 0 ? current.current_race_index : 1));
+    : breaks.find(b => b.state === 'scheduled' && Number(b.after_race_index) === targetAfterIdx);
 
   const afterIndex = scheduledMatch
     ? Number(scheduledMatch.after_race_index)
-    : (current.current_race_index > 0 ? current.current_race_index : 1);
+    : targetAfterIdx;
 
   // 현재 경기가 진행 중이었다면 해당 경기를 완료 처리하여 히스토리에 기록
   if (current.status === 'running' && current.current_race_index > 0) {

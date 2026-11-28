@@ -590,6 +590,24 @@
   border-color: #0284c7;
 }
 
+.rc-btn-break-after {
+  width: auto;
+  min-width: 28px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #059669;
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  white-space: nowrap;
+}
+
+.rc-btn-break-after:hover:not(:disabled) {
+  background: #10b981;
+  color: #ffffff;
+  border-color: #059669;
+}
+
 .rc-btn-cancel {
   color: #dc2626;
   border-color: #fecaca;

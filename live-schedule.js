@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v3";
+import { getRacesData } from "./races-data.js?v=20261129v5";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v5";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -15,7 +15,7 @@ import {
   getLocalPhone,
   callSwimmerByName,
   sendCallAlert
-} from "./user-team-store.js?v=20261129v3";
+} from "./user-team-store.js?v=20261129v5";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -47,7 +47,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v3";
+} from "./live-service.js?v=20261129v5";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -190,10 +190,8 @@ const elLiveMainContainer = document.getElementById('liveMainContainer');
 const elLiveControllerCard = document.getElementById('liveControllerCard');
 const elCtrlCurrentNo = document.getElementById('ctrlCurrentNo');
 const elCtrlCurrentEvent = document.getElementById('ctrlCurrentEvent');
-const elCtrlPaceInfo = document.getElementById('ctrlPaceInfo');
 const elBtnScrollCurrentRace = document.getElementById('btnScrollCurrentRace');
 const elBtnDownloadScheduleImage = document.getElementById('btnDownloadScheduleImage');
-const elBtnStartBreak = document.getElementById('btnStartBreak');
 const elBtnAutoRefreshToggle = document.getElementById('btnAutoRefreshToggle');
 const elCountdownBadge = document.getElementById('countdownBadge');
 const elBtnManualRefresh = document.getElementById('btnManualRefresh');
@@ -376,7 +374,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v3")
+  import("./auth.js?v=20261129v5")
     .then(mod => mod.initAuth())
     .catch(err => console.warn("[LiveSchedule] Auth init delayed:", err));
 }
@@ -653,32 +651,23 @@ function updateUI() {
  * [현재/전체 n%] [현재 종목] [평균 경기 진행속도] [현재 경기 이동] [휴게 시작] [자동갱신여부] [갱신대기시간(초)][즉시 새로고침 아이콘]
  */
 function renderControllerHeader(data) {
-  const { currentIndex, avgIndivSec, avgRelaySec, activeBreak } = data;
+  const { currentIndex, activeBreak } = data;
   const totalRaces = currentRaces.length || 1;
   const isStarted = liveStatus.status === 'running' || liveStatus.status === 'paused' || liveStatus.status === 'finished';
-
-  if (elCtrlPaceInfo) {
-    elCtrlPaceInfo.textContent = `평균 경기 진행속도:(${formatMMSS(avgIndivSec)})(단체전:${formatMMSS(avgRelaySec)})`;
-  }
-
-  if (elBtnStartBreak) {
-    elBtnStartBreak.classList.toggle('active', Boolean(activeBreak));
-    elBtnStartBreak.textContent = activeBreak ? '휴게 중' : '휴게 시작';
-  }
 
   const isPendingSync = Boolean(liveStatus.pending_sync);
 
   if (elCtrlCurrentNo) {
     elCtrlCurrentNo.classList.toggle('is-pending-sync', isPendingSync);
     elCtrlCurrentNo.title = isPendingSync
-      ? '⏳ DB 서버 반영 대기 중 (백그라운드 자동 재시도 중) · 클릭 시 현재 경기로 이동'
+      ? 'DB 서버 반영 대기 중 (백그라운드 자동 재시도 중) · 클릭 시 현재 경기로 이동'
       : '클릭 시 현재 진행 순번으로 스크롤 이동';
   }
 
   if (elBtnManualRefresh) {
     elBtnManualRefresh.classList.toggle('is-pending-sync', isPendingSync);
     elBtnManualRefresh.title = isPendingSync
-      ? '⏳ DB 서버와 동기화 중 (클릭 시 즉시 재시도)'
+      ? 'DB 서버와 동기화 중 (클릭 시 즉시 재시도)'
       : '즉시 새로고침';
   }
 
@@ -692,9 +681,10 @@ function renderControllerHeader(data) {
       elCtrlCurrentNo.classList.add('is-break');
     }
     if (elCtrlCurrentEvent) {
+      elCtrlCurrentEvent.style.display = '';
       elCtrlCurrentEvent.textContent = afterRace
-        ? `${formatProspectusCurrentEvent(afterRace, currentDivision)} · <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 진행 중`
-        : '<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 진행 중';
+        ? `${formatProspectusCurrentEvent(afterRace, currentDivision)} · 휴게 진행 중`
+        : '휴게 진행 중';
     }
     return;
   }
@@ -706,8 +696,8 @@ function renderControllerHeader(data) {
       elCtrlCurrentNo.classList.remove('is-break');
     }
     if (elCtrlCurrentEvent) {
-      const divLabel = currentDivision === 'student' ? '학생부(24일)' : '성인부(25일)';
-      elCtrlCurrentEvent.textContent = `${divLabel} · 공식 시작 08:30 (▶ 아이콘으로 경기 시작)`;
+      elCtrlCurrentEvent.textContent = '';
+      elCtrlCurrentEvent.style.display = 'none';
     }
     return;
   }
@@ -720,6 +710,7 @@ function renderControllerHeader(data) {
       elCtrlCurrentNo.classList.remove('is-waiting', 'is-break');
     }
     if (elCtrlCurrentEvent) {
+      elCtrlCurrentEvent.style.display = '';
       const baseText = formatProspectusCurrentEvent(curRace, currentDivision);
       if (liveStatus.status === 'finished') {
         const lastHist = Array.isArray(liveStatus.history)
@@ -727,7 +718,7 @@ function renderControllerHeader(data) {
           : null;
         const finIso = liveStatus.finished_at || lastHist?.finished_at;
         const finTimeLabel = finIso ? formatTimeHM(new Date(finIso)) : '17:05';
-        elCtrlCurrentEvent.textContent = `${baseText} ·  전 경기 종료 (${finTimeLabel})`;
+        elCtrlCurrentEvent.textContent = `${baseText} · 전 경기 종료 (${finTimeLabel})`;
       } else {
         elCtrlCurrentEvent.textContent = baseText;
       }
@@ -910,6 +901,7 @@ function renderRacesList(races, breaks = []) {
           <div class="rc-right-controls">
             <span class="rc-time">${escapeHtml(race.display_time)}</span>
             <button type="button" class="rc-btn-icon rc-btn-start ${isRunning ? 'active' : ''}" data-action="start-race" data-index="${race.race_index}" title="${escapeHtml(race.primary_match_no)}번 경기 시작">▶</button>
+            <button type="button" class="rc-btn-icon rc-btn-break-after" data-action="break-after-race" data-index="${race.race_index}" title="${escapeHtml(race.primary_match_no)}번 경기 이후 휴식">(휴)</button>
             <button type="button" class="rc-btn-icon rc-btn-cancel" data-action="cancel-race" data-index="${race.race_index}" title="${escapeHtml(race.primary_match_no)}번 시작 취소" ${!canCancel ? 'disabled' : ''}>↩</button>
           </div>
         </div>
@@ -1591,32 +1583,6 @@ function bindEvents() {
     elBtnScrollCurrentRace.addEventListener('click', scrollToCurrentRace);
   }
 
-  // [ 휴게 시작] 버튼 클릭 (DB 응답 대기 없이 웹 화면에 즉시 반영 후 백그라운드 동기화)
-  if (elBtnStartBreak) {
-    elBtnStartBreak.addEventListener('click', async () => {
-      const existingBreak = Array.isArray(liveStatus?.breaks)
-        ? liveStatus.breaks.find(b => b.state === 'running')
-        : null;
-      if (existingBreak) {
-        scrollToCurrentRace();
-        showToast('이미 휴게가 진행 중입니다.');
-        return;
-      }
-
-      try {
-        countdownRemaining = 10;
-        if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
-        liveStatus = await startBreak(currentDivision, liveStatus);
-        updateUI();
-        scrollToCurrentRace();
-        showToast('현재 순서 다음에 휴게가 시작되었습니다.');
-      } catch (err) {
-        console.error('startBreak error:', err);
-        showToast('휴게 시작 처리 중 오류가 발생했습니다.');
-      }
-    });
-  }
-
   // [자동갱신여부] 아이콘 토글
   if (elBtnAutoRefreshToggle) {
     elBtnAutoRefreshToggle.addEventListener('click', () => {
@@ -1971,6 +1937,40 @@ function bindEvents() {
         } catch (err) {
           console.error('startRaceAt error:', err);
           showToast('경기 시작 처리 중 오류가 발생했습니다.');
+        }
+        return;
+      }
+
+      // 2-2. 각 경기 [(휴)] 버튼 클릭 -> 확인 후 해당 경기 이후 휴게 시작
+      const breakAfterBtn = e.target.closest('[data-action="break-after-race"]');
+      if (breakAfterBtn) {
+        const raceIdx = Number(breakAfterBtn.getAttribute('data-index'));
+        const raceObj = currentRaces[raceIdx - 1];
+        if (!raceObj) return;
+
+        const existingBreak = Array.isArray(liveStatus?.breaks)
+          ? liveStatus.breaks.find(b => b.state === 'running')
+          : null;
+        if (existingBreak) {
+          scrollToCurrentRace();
+          showToast('이미 휴게가 진행 중입니다.');
+          return;
+        }
+
+        if (!window.confirm('이 경기 이후로 휴식 시간을 가집니까?')) {
+          return;
+        }
+
+        try {
+          countdownRemaining = 10;
+          if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
+          liveStatus = await startBreak(currentDivision, liveStatus, null, raceIdx);
+          updateUI();
+          scrollToCurrentRace();
+          showToast(`[${raceObj.primary_match_no}번] 경기 이후 휴게가 시작되었습니다.`);
+        } catch (err) {
+          console.error('startBreak after race error:', err);
+          showToast('휴게 시작 처리 중 오류가 발생했습니다.');
         }
         return;
       }
