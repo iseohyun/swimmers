@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v7";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v7";
-import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261129v7";
+} from "./competitions.js?v=20261129v8";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v8";
+import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261129v8";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -95,9 +95,10 @@ function buildRouteInfo(compId, viewKey) {
     "adult-progress":   { url: `competition-result.html?comp=${comp.id}&div=adult&tab=progress&v=${v}`, title: "성인부 진행요약", itemId: "adult-progress", catId: "cat-adult", div: "adult", tab: "progress" },
     "adult-result":     { url: `competition-result.html?comp=${comp.id}&div=adult&tab=result&v=${v}`, title: "성인부 결과분석", itemId: "adult-result", catId: "cat-adult", div: "adult", tab: "result" },
     "adult-records":    { url: `competition-result.html?comp=${comp.id}&div=adult&tab=records&v=${v}`, title: "성인부 기록지DB", itemId: "adult-records", catId: "cat-adult", div: "adult", tab: "records" },
-    "settings-team":    { url: `share.html?comp=${comp.id}&tab=team&v=${v}`, title: "우리팀 설정", itemId: "settings-team", catId: "cat-settings" },
-    "share":            { url: `share.html?comp=${comp.id}&tab=share&v=${v}`, title: "공유", itemId: "share", catId: "cat-settings" },
-    "settings-test":    { url: `share.html?comp=${comp.id}&tab=test&v=${v}`, title: "가상 테스트", itemId: "settings-test", catId: "cat-settings" }
+    "settings-team":        { url: `share.html?comp=${comp.id}&tab=team&v=${v}`, title: "우리팀 설정", itemId: "settings-team", catId: "cat-settings" },
+    "settings-permissions": { url: `share.html?comp=${comp.id}&tab=permissions&v=${v}`, title: "권한 설정", itemId: "settings-permissions", catId: "cat-settings" },
+    "share":                { url: `share.html?comp=${comp.id}&tab=share&v=${v}`, title: "공유", itemId: "share", catId: "cat-settings" },
+    "settings-test":        { url: `share.html?comp=${comp.id}&tab=test&v=${v}`, title: "가상 테스트", itemId: "settings-test", catId: "cat-settings" }
   };
   return routes[viewKey] || routes["adult-live"];
 }
@@ -233,6 +234,10 @@ function buildSidebarMenuHTML(comp) {
         <a href="#/${cid}/settings-team" class="sidebar-item-link" id="navItem-settings-team" data-view="settings-team">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
           <span class="item-title">우리팀 설정</span>
+        </a>
+        <a href="#/${cid}/settings-permissions" class="sidebar-item-link" id="navItem-settings-permissions" data-view="settings-permissions">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+          <span class="item-title">권한 설정</span>
         </a>
         <a href="#/${cid}/share" class="sidebar-item-link" id="navItem-share" data-view="share">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>
