@@ -3,8 +3,8 @@
 // 대회 당일 실시간 경기 순서, 시간 추론, 로컬 우선(Offline-First) & 스마트 병합 서비스
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v17";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v17";
+import { getRacesData } from "./races-data.js?v=20261129v18";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v18";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -14,8 +14,8 @@ let RESTORED_STUDENT_LIVE_STATUS_2026 = null;
 let RESTORED_ADULT_LIVE_STATUS_2026 = null;
 if (ACTIVE_COMP_ID === "geoje-2026") {
   const [stuMod, aduMod] = await Promise.all([
-    import("./student-live-restored-2026.js?v=20261129v17"),
-    import("./adult-live-restored-2026.js?v=20261129v17")
+    import("./student-live-restored-2026.js?v=20261129v18"),
+    import("./adult-live-restored-2026.js?v=20261129v18")
   ]);
   RESTORED_STUDENT_LIVE_STATUS_2026 = stuMod.RESTORED_STUDENT_LIVE_STATUS_2026;
   RESTORED_ADULT_LIVE_STATUS_2026 = aduMod.RESTORED_ADULT_LIVE_STATUS_2026;
@@ -31,7 +31,7 @@ let firestoreDepsPromise = null;
 async function getFirestoreDeps() {
   if (!firestoreDepsPromise) {
     firestoreDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v17"),
+      import("./firebase-config.js?v=20261129v18"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfgMod, fsMod]) => {
       const db = fsMod.getFirestore(cfgMod.firebaseApp);

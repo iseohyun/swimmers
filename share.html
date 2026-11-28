@@ -8,9 +8,9 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v17">
-  <link rel="stylesheet" href="style.css?v=20261129v17">
-  <link rel="stylesheet" href="sidebar.css?v=20261129v17">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v18">
+  <link rel="stylesheet" href="style.css?v=20261129v18">
+  <link rel="stylesheet" href="sidebar.css?v=20261129v18">
   <style>
     html, body {
       margin: 0;
@@ -552,8 +552,8 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v17";
-    import { getRacesData } from "./races-data.js?v=20261129v17";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v18";
+    import { getRacesData } from "./races-data.js?v=20261129v18";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -583,7 +583,7 @@
       isContactPickerSupported,
       pickContactsFromDevice,
       resolveMatchedTeamSwimmers
-    } from "./user-team-store.js?v=20261129v17";
+    } from "./user-team-store.js?v=20261129v18";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -982,7 +982,16 @@
             if (next) localStorage.setItem(VIRTUAL_MODE_KEY, "true");
             else localStorage.removeItem(VIRTUAL_MODE_KEY);
           } catch (err) {}
-          showToast(next ? "가상모드가 ON 되었습니다. 대진표에서 버튼을 눌러 테스트해 보세요." : "가상모드가 OFF 되었습니다.");
+          const curName = getMySwimmerName(comp.id);
+          if (curName && typeof Notification !== "undefined" && Notification.permission === "granted") {
+            registerSwimmersPushToken(comp.id, curName).catch(() => {});
+          }
+          try {
+            if (window.top && window.top !== window) {
+              window.top.dispatchEvent(new StorageEvent("storage", { key: VIRTUAL_MODE_KEY, newValue: next ? "true" : null }));
+            }
+          } catch (err) {}
+          showToast(next ? "가상모드가 ON 되었습니다. 가상모드 사용자끼리 알림 송수신 테스트가 가능합니다." : "가상모드가 OFF 되었습니다.");
           renderVirtualTestUI();
           return;
         }
@@ -1060,7 +1069,7 @@
     refreshNotifToggleButton();
 
     if (activeTab === "team") {
-      import("./auth.js?v=20261129v17").then(authMod => {
+      import("./auth.js?v=20261129v18").then(authMod => {
         const applyLoggedInAccountUI = (u) => {
           const isLoggedIn = Boolean(u && (u.uid || u.email));
           const provider = isLoggedIn ? getLoginProviderLabel(u) : "";
@@ -1158,6 +1167,14 @@
             compId: comp.id
           });
         }
+        try {
+          if (window.top && window.top !== window) {
+            window.top.dispatchEvent(new StorageEvent("storage", {
+              key: `swimmers_my_name_v1_${comp.id}`,
+              newValue: null
+            }));
+          }
+        } catch (err) {}
         showToast("내 이름과 팀 설정이 초기화되었습니다.");
         return;
       }

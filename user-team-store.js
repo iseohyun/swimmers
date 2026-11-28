@@ -559,7 +559,7 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v17"),
+      import("./firebase-config.js?v=20261129v18"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
@@ -676,7 +676,7 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
 
   try {
     const [cfg, msgMod] = await Promise.all([
-      import("./firebase-config.js?v=20261129v17"),
+      import("./firebase-config.js?v=20261129v18"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js")
     ]);
     const supported = await msgMod.isSupported().catch(() => false);
@@ -698,6 +698,7 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
         action: "register",
         compId: compId || "",
         swimmerName: cleanName,
+        isVirtual: isVirtualModeActive(),
         token
       })
     });
@@ -712,16 +713,26 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
   }
 }
 
-function getCallAlertDocId(compId, targetName) {
-  const clean = String(targetName || "").trim().replace(/[./@#$[\]\s:]/g, "_");
-  return `swimmers_call_to_${compId}_${clean}`;
+export function isVirtualModeActive() {
+  try {
+    return localStorage.getItem("swimmers_virtual_mode_v1") === "true";
+  } catch (e) {
+    return false;
+  }
 }
 
-export async function sendCallAlert(compId, { targetName, targetEmail = "", message = "", matchNo = "", eventLabel = "", lane = "", diff = null, senderName = "운영자", isTest = false }) {
+function getCallAlertDocId(compId, targetName, isVirtual = false) {
+  const clean = String(targetName || "").trim().replace(/[./@#$[\]\s:]/g, "_");
+  const prefix = isVirtual ? "swimmers_vcall_to_" : "swimmers_call_to_";
+  return `${prefix}${compId}_${clean}`;
+}
+
+export async function sendCallAlert(compId, { targetName, targetEmail = "", message = "", matchNo = "", eventLabel = "", lane = "", diff = null, senderName = "운영자", isTest = false, isVirtual = null }) {
   const { db, doc, setDoc, arrayUnion } = await getFsDeps();
   const cleanTarget = String(targetName || "").trim();
   if (!cleanTarget) return { delivered: false, isOnline: false, pushSent: 0 };
 
+  const virtualFlag = isVirtual !== null ? Boolean(isVirtual) : isVirtualModeActive();
   const alertId = `al_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const numericDiff = (diff !== null && diff !== undefined && diff !== "" && !Number.isNaN(Number(diff)))
     ? Number(diff)
@@ -738,11 +749,12 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     diff: numericDiff,
     senderName: String(senderName || "운영자").trim() || "운영자",
     isTest: Boolean(isTest),
+    isVirtual: virtualFlag,
     createdAt: Date.now()
   };
 
-  // 대상 선수 전용 문서에만 기록하여 불필요한 전체 팬아웃 읽기 방지 (99% 절감)
-  await setDoc(doc(db, "competition_live_status", getCallAlertDocId(compId, cleanTarget)), {
+  // 일반 모드는 운영 전용 문서, 가상 모드는 가상 전용 문서에만 기록 (운영 사용자 간섭 차단)
+  await setDoc(doc(db, "competition_live_status", getCallAlertDocId(compId, cleanTarget, virtualFlag)), {
     latest: payload,
     recent: arrayUnion(payload),
     updatedAt: Date.now()
@@ -753,7 +765,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     isSwimmerOnline(compId, payload.targetName).catch(() => false),
     (async () => {
       try {
-        const cfg = await import("./firebase-config.js?v=20261129v17");
+        const cfg = await import("./firebase-config.js?v=20261129v18");
         const diffText = numericDiff === 0 ? "현재 진행중" : (numericDiff !== null ? `${numericDiff}경기 전` : "");
         const detail = [
           payload.matchNo ? `${payload.matchNo}번` : "",
@@ -761,6 +773,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
           payload.lane ? `(${payload.lane}레인)` : ""
         ].filter(Boolean).join(" ").trim() || payload.message;
         const pushBody = `${payload.senderName}에게서 알람이 왔습니다.\n${detail}${diffText ? ` · ${diffText}` : ""}`;
+        const titlePrefix = virtualFlag ? "[가상모드 호출]" : (isTest ? "[테스트 알람]" : "[Swimmers 호출]");
         const res = await fetch(cfg.SWIMMERS_PUSH_ENDPOINT, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -768,10 +781,11 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
             action: "send",
             compId,
             targetName: payload.targetName,
-            title: `${isTest ? "[테스트 알람]" : "[Swimmers 호출]"} ${payload.targetName}`,
+            isVirtual: virtualFlag,
+            title: `${titlePrefix} ${payload.targetName}`,
             body: pushBody,
             url: "https://swimmers.iseohyun.com/",
-            tag: `swimmers-call-${compId}`
+            tag: `swimmers-${virtualFlag ? "vcall" : "call"}-${compId}`
           })
         });
         if (!res.ok) return 0;
@@ -795,12 +809,12 @@ const AUTO_NOTIFIED_RACES_KEY = "swimmers_auto_notified_races_v1";
 
 /**
  * 경기 진행 시 14경기 전 출전 선수들에게 시스템 자동 소집 알림 1회 발송
- * - Cloud Function(autoNotifyRace)에 1회 배치 요청하여 푸시 등록된 선수에게만 발송
- * - 현재 온라인인 선수 전용 문서에도 동시 전달
+ * - 가상모드에서는 가상모드 ON 기기들끼리만 송수신 (운영 사용자 영향 없음)
  */
-export async function sendAutoRaceCallNotifications(compId, division, targetRace, diff = 14) {
+export async function sendAutoRaceCallNotifications(compId, division, targetRace, diff = 14, { isVirtual = false } = {}) {
   if (!compId || !targetRace || !Array.isArray(targetRace.lanes)) return { sent: 0 };
-  const dedupKey = `${compId}|${division}|${targetRace.race_index}`;
+  const virtualFlag = Boolean(isVirtual);
+  const dedupKey = `${virtualFlag ? "v" : "r"}|${compId}|${division}|${targetRace.race_index}`;
   let sentKeys = [];
   try { sentKeys = JSON.parse(sessionStorage.getItem(AUTO_NOTIFIED_RACES_KEY) || "[]"); } catch (e) {}
   if (sentKeys.includes(dedupKey)) return { skipped: true };
@@ -823,7 +837,7 @@ export async function sendAutoRaceCallNotifications(compId, division, targetRace
   const eventLabel = `${targetRace.gender || ""} ${(targetRace.title || "").replace(/^(성인부|학생부)\s*/, "").replace(/^(남자|여자|혼성)\s*/, "").replace(/\s*결승/, "").trim()}`.trim();
 
   try {
-    const cfg = await import("./firebase-config.js?v=20261129v17");
+    const cfg = await import("./firebase-config.js?v=20261129v18");
     fetch(cfg.SWIMMERS_PUSH_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -834,6 +848,7 @@ export async function sendAutoRaceCallNotifications(compId, division, targetRace
         eventLabel,
         raceIndex: targetRace.race_index,
         diff,
+        isVirtual: virtualFlag,
         swimmers
       })
     }).catch(() => {});
@@ -847,19 +862,20 @@ export async function sendAutoRaceCallNotifications(compId, division, targetRace
     for (const sw of swimmers) {
       if (!onlineSet.has(sw.name)) continue;
       const payload = {
-        id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `${virtualFlag ? "vauto" : "auto"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         compId,
         targetName: sw.name,
         matchNo,
         eventLabel,
         lane: sw.lane,
         diff,
-        senderName: "자동 소집",
+        senderName: virtualFlag ? "가상 자동 소집" : "자동 소집",
         message: `${diff}경기 전입니다 · 대기실로 이동해 주세요.`,
         isTest: false,
+        isVirtual: virtualFlag,
         createdAt: Date.now()
       };
-      writes.push(setDoc(doc(db, "competition_live_status", getCallAlertDocId(compId, sw.name)), {
+      writes.push(setDoc(doc(db, "competition_live_status", getCallAlertDocId(compId, sw.name, virtualFlag)), {
         latest: payload,
         recent: arrayUnion(payload),
         updatedAt: Date.now()
@@ -871,7 +887,7 @@ export async function sendAutoRaceCallNotifications(compId, division, targetRace
   return { sent: swimmers.length };
 }
 
-export function subscribeCallAlerts(compId, targetName, onAlert) {
+export function subscribeCallAlerts(compId, targetName, onAlert, { isVirtual = false } = {}) {
   let unsub = null;
   let cancelled = false;
   let isInitialSnapshot = true;
@@ -882,7 +898,7 @@ export function subscribeCallAlerts(compId, targetName, onAlert) {
 
   getFsDeps().then(({ db, doc, onSnapshot }) => {
     if (cancelled) return;
-    unsub = onSnapshot(doc(db, "competition_live_status", getCallAlertDocId(compId, cleanTarget)), (snap) => {
+    unsub = onSnapshot(doc(db, "competition_live_status", getCallAlertDocId(compId, cleanTarget, Boolean(isVirtual))), (snap) => {
       if (!snap.exists()) {
         isInitialSnapshot = false;
         return;

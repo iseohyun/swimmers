@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v17";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v17";
-import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled } from "./user-team-store.js?v=20261129v17";
+} from "./competitions.js?v=20261129v18";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v18";
+import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive } from "./user-team-store.js?v=20261129v18";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -438,6 +438,7 @@ function showIncomingCallBanner(alertBatch) {
 
   const targetName = list[list.length - 1].targetName || "";
   const isTest = list.every(a => a.isTest);
+  const isVirtualAlert = list.some(a => a.isVirtual);
   const senders = Array.from(new Set(list.map(a => String(a.senderName || "동료").trim()).filter(Boolean)));
   const senderLine = senders.length > 0
     ? `${senders.join(", ")}에게서 알람이 왔습니다.`
@@ -453,10 +454,11 @@ function showIncomingCallBanner(alertBatch) {
   });
   const detailLines = Array.from(detailMap.values()).filter(Boolean);
   const notificationBody = [senderLine, ...detailLines].join("\n");
+  const titleBadge = isVirtualAlert ? "[가상모드 호출]" : (isTest ? "[테스트 알람]" : "[선수 소집 호출]");
 
-  showSystemNotification(`[Swimmers 호출] ${targetName}`, {
+  showSystemNotification(`${isVirtualAlert ? "[가상모드 호출]" : "[Swimmers 호출]"} ${targetName}`, {
     body: notificationBody,
-    tag: `swimmers-call-${activeCompId}`
+    tag: `swimmers-${isVirtualAlert ? "vcall" : "call"}-${activeCompId}`
   }).catch(() => {});
 
   const detailsHtml = detailLines
@@ -465,10 +467,10 @@ function showIncomingCallBanner(alertBatch) {
 
   const banner = document.createElement("div");
   banner.id = "swimmersCallAlertBanner";
-  banner.style.cssText = "position:fixed;top:calc(14px + env(safe-area-inset-top, 0px));left:50%;transform:translateX(-50%);z-index:100000;width:min(460px,calc(100vw - 24px));background:#0f172a;color:#ffffff;border:2px solid #38bdf8;border-radius:14px;padding:14px 16px;box-shadow:0 18px 40px rgba(15,23,42,0.45);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;";
+  banner.style.cssText = `position:fixed;top:calc(14px + env(safe-area-inset-top, 0px));left:50%;transform:translateX(-50%);z-index:100000;width:min(460px,calc(100vw - 24px));background:#0f172a;color:#ffffff;border:2px solid ${isVirtualAlert ? "#f472b6" : "#38bdf8"};border-radius:14px;padding:14px 16px;box-shadow:0 18px 40px rgba(15,23,42,0.45);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;`;
   banner.innerHTML = `
     <div style="min-width:0;">
-      <div style="font-size:13px;font-weight:900;color:#38bdf8;margin-bottom:4px;">${isTest ? "[테스트 알람]" : "[선수 소집 호출]"} ${escapeAlertHtml(targetName)} 님</div>
+      <div style="font-size:13px;font-weight:900;color:${isVirtualAlert ? "#f9a8d4" : "#38bdf8"};margin-bottom:4px;">${titleBadge} ${escapeAlertHtml(targetName)} 님</div>
       <div style="font-size:13.5px;font-weight:800;color:#ffffff;margin-bottom:4px;line-height:1.4;">${escapeAlertHtml(senderLine)}</div>
       ${detailsHtml}
     </div>
@@ -513,11 +515,11 @@ function attachCallAlertListener(compId) {
   const myName = getMySwimmerName(compId);
   if (!myName) return;
 
-  // 본인 전용 문서(swimmers_call_to_{compId}_{myName})만 구독하여 전체 팬아웃 읽기 방지
+  // 일반 모드는 운영 전용 문서, 가상 모드는 가상 전용 문서를 구독 (두 가상모드 기기 간 송수신 지원)
   unsubscribeCallAlertsRef = subscribeCallAlerts(compId, myName, (alertData) => {
     if (!isCallAlertReceiveEnabled()) return;
     enqueueIncomingCallAlert(alertData);
-  });
+  }, { isVirtual: isVirtualModeActive() });
 }
 
 const COMP_DB_URLS = {
@@ -698,6 +700,11 @@ export function navigateTo(compId, viewKey) {
   }
 
   highlightActiveItem(route.itemId, route.catId);
+
+  // 모바일 PWA는 새로고침이 어려우므로, 이름이 비어 있고 미해제 상태라면 다른 페이지 이동 시 웰컴 모달 표시
+  if (activeViewKey !== "settings-team" && activeViewKey !== "settings-permissions") {
+    maybeShowFirstVisitNameModal(activeCompId);
+  }
 }
 
 function openLoginProviderModal() {
@@ -1032,9 +1039,16 @@ export function initSidebar() {
   });
   window.addEventListener("focus", sendPresenceNow);
   window.addEventListener("storage", (e) => {
-    if (e.key && e.key.startsWith("swimmers_my_name_v1_")) {
+    if (e.key && (e.key.startsWith("swimmers_my_name_v1_") || e.key === "swimmers_virtual_mode_v1")) {
+      if (e.key.startsWith("swimmers_my_name_v1_") && !e.newValue) {
+        onboardingClosedThisSession = false;
+      }
       attachCallAlertListener(activeCompId);
       sendPresenceNow();
+      const curName = getMySwimmerName(activeCompId);
+      if (curName && typeof Notification !== "undefined" && Notification.permission === "granted") {
+        registerSwimmersPushToken(activeCompId, curName).catch(() => {});
+      }
     }
   });
 
@@ -1077,8 +1091,10 @@ export function initSidebar() {
 }
 
 const ONBOARDING_DISMISSED_KEY = "swimmers_onboarding_dismissed_v1";
+let onboardingClosedThisSession = false;
 
 function maybeShowFirstVisitNameModal(compId) {
+  if (onboardingClosedThisSession) return;
   try {
     if (localStorage.getItem(ONBOARDING_DISMISSED_KEY) === "true") return;
   } catch (e) {}
@@ -1106,7 +1122,7 @@ function maybeShowFirstVisitNameModal(compId) {
         <div id="onboardTeamCandidatesWrap" style="display:none;flex-direction:column;gap:6px;"></div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#0f172a;cursor:pointer;">
           <input type="checkbox" id="onboardAllowNotifChk" checked style="width:16px;height:16px;accent-color:#0284c7;cursor:pointer;" />
-          <span>설정 시 알림 권한도 함께 허용하기</span>
+          <span>백그라운드 알림 수신까지 함께 허용하기 (앱 닫힘 포함)</span>
         </label>
         <div style="display:flex;gap:8px;margin-top:2px;">
           <button type="button" id="btnOnboardSkip" style="flex:1;height:40px;border-radius:10px;border:1.5px solid #cbd5e1;background:#ffffff;color:#475569;font-size:13px;font-weight:800;cursor:pointer;">아니요, 둘러볼게요</button>
@@ -1129,6 +1145,7 @@ function maybeShowFirstVisitNameModal(compId) {
   let cachedRacesPromise = null;
 
   const closeOnboarding = (forceDismiss = false) => {
+    onboardingClosedThisSession = true;
     if (forceDismiss || (dontShowChk && dontShowChk.checked)) {
       try { localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true"); } catch (e) {}
     }
@@ -1194,12 +1211,18 @@ function maybeShowFirstVisitNameModal(compId) {
     if (e.target === overlay) closeOnboarding(false);
   });
 
-  overlay.querySelector("#btnOnboardSave")?.addEventListener("click", async () => {
+  const saveBtn = overlay.querySelector("#btnOnboardSave");
+  saveBtn?.addEventListener("click", async () => {
     const cleanName = (nameInput?.value || "").trim();
     if (!cleanName) {
       nameInput?.focus();
       return;
     }
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "설정 중...";
+    }
+
     saveMySwimmerName(compId, cleanName);
     if (selectedCandidateTeam) {
       saveUserTeamConfig(compId, selectedCandidateTeam);
@@ -1211,19 +1234,21 @@ function maybeShowFirstVisitNameModal(compId) {
       }
     }
 
+    // 백그라운드 푸시 토큰 등록까지 완료(await)한 뒤 모달을 닫아 앱 닫힘 상태에서도 즉시 수신 가능
     if (notifChk && notifChk.checked && typeof Notification !== "undefined") {
       try {
         const perm = Notification.permission === "granted"
           ? "granted"
           : await Notification.requestPermission();
         if (perm === "granted") {
-          registerSwimmersPushToken(compId, cleanName).catch(() => {});
+          await registerSwimmersPushToken(compId, cleanName);
         }
       } catch (e) {}
     }
 
     attachCallAlertListener(compId);
     updateSwimmerPresence(compId, cleanName).catch(() => {});
+    onboardingClosedThisSession = true;
     try { localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true"); } catch (e) {}
     overlay.remove();
 
