@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v19";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v19";
+import { getRacesData } from "./races-data.js?v=20261129v20";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v20";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -18,7 +18,7 @@ import {
   callSwimmerByName,
   sendCallAlert,
   sendAutoRaceCallNotifications
-} from "./user-team-store.js?v=20261129v19";
+} from "./user-team-store.js?v=20261129v20";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -50,7 +50,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v19";
+} from "./live-service.js?v=20261129v20";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -377,7 +377,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v19")
+  import("./auth.js?v=20261129v20")
     .then(mod => {
       liveAuthMod = mod;
       return mod.initAuth();
@@ -1867,6 +1867,14 @@ function bindEvents() {
         }
         saveMySwimmerName(ACTIVE_COMP_ID, nVal);
         saveUserTeamConfig(ACTIVE_COMP_ID, tVal);
+        try {
+          if (window.top && window.top !== window) {
+            window.top.dispatchEvent(new StorageEvent('storage', {
+              key: `swimmers_my_name_v1_${ACTIVE_COMP_ID}`,
+              newValue: nVal || null
+            }));
+          }
+        } catch (err) {}
         reloadUserTeamConfig();
         updateUI();
         renderCallListModal();
@@ -2038,7 +2046,7 @@ function bindEvents() {
           const isVirtualOn = isVirtualModeEnabled();
           const shouldSendAuto = !isVirtualOn || isVirtualLinkEnabled();
           if (shouldSendAuto && raceIdx > prevIdx) {
-            const fromIdx = Math.max(raceIdx + 1, prevIdx > 0 ? prevIdx + 15 : raceIdx + 14);
+            const fromIdx = Math.max(raceIdx + 1, prevIdx > 0 ? prevIdx + 15 : 15);
             const toIdx = Math.min(currentRaces.length, raceIdx + 14);
             for (let tIdx = fromIdx; tIdx <= toIdx; tIdx++) {
               const targetRace = currentRaces[tIdx - 1];

@@ -559,7 +559,7 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v19"),
+      import("./firebase-config.js?v=20261129v20"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
@@ -676,7 +676,7 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
 
   try {
     const [cfg, msgMod] = await Promise.all([
-      import("./firebase-config.js?v=20261129v19"),
+      import("./firebase-config.js?v=20261129v20"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js")
     ]);
     const supported = await msgMod.isSupported().catch(() => false);
@@ -773,7 +773,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     isSwimmerOnline(compId, payload.targetName).catch(() => false),
     (async () => {
       try {
-        const cfg = await import("./firebase-config.js?v=20261129v19");
+        const cfg = await import("./firebase-config.js?v=20261129v20");
         const diffText = numericDiff === 0 ? "현재 진행중" : (numericDiff !== null ? `${numericDiff}경기 전` : "");
         const detail = [
           payload.matchNo ? `${payload.matchNo}번` : "",
@@ -845,7 +845,7 @@ export async function sendAutoRaceCallNotifications(compId, division, targetRace
   const eventLabel = `${targetRace.gender || ""} ${(targetRace.title || "").replace(/^(성인부|학생부)\s*/, "").replace(/^(남자|여자|혼성)\s*/, "").replace(/\s*결승/, "").trim()}`.trim();
 
   try {
-    const cfg = await import("./firebase-config.js?v=20261129v19");
+    const cfg = await import("./firebase-config.js?v=20261129v20");
     fetch(cfg.SWIMMERS_PUSH_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -862,13 +862,11 @@ export async function sendAutoRaceCallNotifications(compId, division, targetRace
     }).catch(() => {});
   } catch (e) {}
 
-  // 현재 온라인인 선수들에게만 포그라운드 전용 문서 알림도 기록
+  // 각 출전 선수 전용 문서에 알림 기록 (최대 8레인 소규모 쓰기 · 하트비트 지연과 무관하게 즉시 수신 보장)
   try {
-    const onlineSet = await fetchOnlineSwimmerNames(compId);
     const { db, doc, setDoc, arrayUnion } = await getFsDeps();
     const writes = [];
     for (const sw of swimmers) {
-      if (!onlineSet.has(sw.name)) continue;
       const payload = {
         id: `${virtualFlag ? "vauto" : "auto"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         compId,

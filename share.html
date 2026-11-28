@@ -8,9 +8,9 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v19">
-  <link rel="stylesheet" href="style.css?v=20261129v19">
-  <link rel="stylesheet" href="sidebar.css?v=20261129v19">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v20">
+  <link rel="stylesheet" href="style.css?v=20261129v20">
+  <link rel="stylesheet" href="sidebar.css?v=20261129v20">
   <style>
     html, body {
       margin: 0;
@@ -552,8 +552,8 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v19";
-    import { getRacesData } from "./races-data.js?v=20261129v19";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v20";
+    import { getRacesData } from "./races-data.js?v=20261129v20";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -583,7 +583,7 @@
       isContactPickerSupported,
       pickContactsFromDevice,
       resolveMatchedTeamSwimmers
-    } from "./user-team-store.js?v=20261129v19";
+    } from "./user-team-store.js?v=20261129v20";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -1101,7 +1101,7 @@
     refreshNotifToggleButton();
 
     if (activeTab === "team") {
-      import("./auth.js?v=20261129v19").then(authMod => {
+      import("./auth.js?v=20261129v20").then(authMod => {
         const applyLoggedInAccountUI = (u) => {
           const isLoggedIn = Boolean(u && (u.uid || u.email));
           const provider = isLoggedIn ? getLoginProviderLabel(u) : "";
@@ -1224,6 +1224,14 @@
       if (savedName && typeof Notification !== "undefined" && Notification.permission === "granted") {
         registerSwimmersPushToken(comp.id, savedName).catch(() => {});
       }
+      try {
+        if (window.top && window.top !== window) {
+          window.top.dispatchEvent(new StorageEvent("storage", {
+            key: `swimmers_my_name_v1_${comp.id}`,
+            newValue: savedName
+          }));
+        }
+      } catch (err) {}
 
       const providerPrefix = loggedInUserRef ? `${getLoginProviderLabel(loggedInUserRef)} 계정에 ` : "";
       if (savedName && matched.length === 1) {
