@@ -3,13 +3,13 @@
 // 대회 당일 실시간 경기 순서, 시간 추론, 로컬 우선(Offline-First) & 스마트 병합 서비스
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v9";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v9";
+import { getRacesData } from "./races-data.js?v=20261129v10";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v10";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
-import { RESTORED_STUDENT_LIVE_STATUS_2026 } from "./student-live-restored-2026.js?v=20261129v9";
-import { RESTORED_ADULT_LIVE_STATUS_2026 } from "./adult-live-restored-2026.js?v=20261129v9";
+import { RESTORED_STUDENT_LIVE_STATUS_2026 } from "./student-live-restored-2026.js?v=20261129v10";
+import { RESTORED_ADULT_LIVE_STATUS_2026 } from "./adult-live-restored-2026.js?v=20261129v10";
 
 // 배포된 Firestore 보안 규칙(match /attendance/{docId})과 즉시 호환되도록 attendance 컬렉션 내 전용 문서 사용
 export const LIVE_COL_NAME = "attendance";
@@ -21,7 +21,7 @@ let firestoreDepsPromise = null;
 async function getFirestoreDeps() {
   if (!firestoreDepsPromise) {
     firestoreDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v9"),
+      import("./firebase-config.js?v=20261129v10"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfgMod, fsMod]) => {
       const db = fsMod.getFirestore(cfgMod.firebaseApp);

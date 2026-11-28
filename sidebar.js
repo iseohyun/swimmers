@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v9";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v9";
-import { getMySwimmerName, subscribeCallAlerts, playAlertBeep, registerSwimmersPushToken, updateSwimmerPresence } from "./user-team-store.js?v=20261129v9";
+} from "./competitions.js?v=20261129v10";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v10";
+import { getMySwimmerName, subscribeCallAlerts, playAlertBeep, registerSwimmersPushToken, updateSwimmerPresence } from "./user-team-store.js?v=20261129v10";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -881,6 +881,7 @@ export function initSidebar() {
   // 최초 방문 시 최신 대회(부산체육회장배) 성인부 대진표로 이동 + 실시간 호출 알람 구독
   navigateTo(activeCompId, activeViewKey);
   attachCallAlertListener(activeCompId);
+  startAppUpdateWatcher();
 
   // 알림 권한이 이미 허용되어 있고 내 이름이 설정되어 있으면 백그라운드 푸시 토큰 자동 등록 + 온라인 하트비트
   const savedMyName = getMySwimmerName(activeCompId);
@@ -909,6 +910,60 @@ export function initSidebar() {
     updateSidebarUserProfile(mod.getCurrentUser());
     notifySpaFrameAdminStatus();
   }).catch(() => {});
+}
+
+let dismissedUpdateTag = null;
+
+function showAppUpdateBanner(remoteSemver, remoteTag) {
+  if (dismissedUpdateTag === remoteTag) return;
+  if (document.getElementById("swimmersUpdateBanner")) return;
+
+  const banner = document.createElement("div");
+  banner.id = "swimmersUpdateBanner";
+  banner.style.cssText = "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:100010;width:min(420px,calc(100vw - 24px));background:#0f172a;color:#ffffff;border:1.5px solid #38bdf8;border-radius:12px;padding:11px 14px;box-shadow:0 14px 32px rgba(15,23,42,0.42);display:flex;align-items:center;justify-content:space-between;gap:10px;";
+  banner.innerHTML = `
+    <div style="min-width:0;">
+      <div style="font-size:13px;font-weight:900;color:#38bdf8;">새 버전이 업데이트되었습니다</div>
+      <div style="font-size:11.5px;color:#cbd5e1;font-weight:600;margin-top:2px;">v${escapeAlertHtml(remoteSemver || APP_SEMVER)} · ${escapeAlertHtml(remoteTag)}</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+      <button type="button" id="btnApplyAppUpdate" style="background:#0284c7;color:#ffffff;border:none;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;">지금 적용</button>
+      <button type="button" id="btnDismissAppUpdate" style="background:rgba(255,255,255,0.12);color:#e2e8f0;border:none;border-radius:8px;padding:6px 9px;font-size:12px;font-weight:800;cursor:pointer;">닫기</button>
+    </div>
+  `;
+  document.body.appendChild(banner);
+  banner.querySelector("#btnApplyAppUpdate")?.addEventListener("click", () => {
+    window.location.reload();
+  });
+  banner.querySelector("#btnDismissAppUpdate")?.addEventListener("click", () => {
+    dismissedUpdateTag = remoteTag;
+    banner.remove();
+  });
+}
+
+function startAppUpdateWatcher() {
+  const checkUpdate = async () => {
+    try {
+      const res = await fetch(`./version.js?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const text = await res.text();
+      const tagMatch = text.match(/CACHE_TAG\s*=\s*["']([^"']+)["']/);
+      const semverMatch = text.match(/APP_SEMVER\s*=\s*["']([^"']+)["']/);
+      const remoteTag = tagMatch ? tagMatch[1].trim() : "";
+      const remoteSemver = semverMatch ? semverMatch[1].trim() : APP_SEMVER;
+      if ((remoteTag && remoteTag !== CACHE_TAG) || (remoteSemver && remoteSemver !== APP_SEMVER)) {
+        showAppUpdateBanner(remoteSemver, remoteTag || CACHE_TAG);
+      }
+    } catch (e) {}
+  };
+
+  setTimeout(checkUpdate, 15000);
+  setInterval(() => {
+    if (document.visibilityState === "visible") checkUpdate();
+  }, 60000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkUpdate();
+  });
 }
 
 if (document.readyState === "loading") {

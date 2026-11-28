@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v9";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v9";
+import { getRacesData } from "./races-data.js?v=20261129v10";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v10";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -16,7 +16,7 @@ import {
   saveLocalPhone,
   callSwimmerByName,
   sendCallAlert
-} from "./user-team-store.js?v=20261129v9";
+} from "./user-team-store.js?v=20261129v10";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -48,7 +48,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v9";
+} from "./live-service.js?v=20261129v10";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -375,7 +375,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v9")
+  import("./auth.js?v=20261129v10")
     .then(mod => {
       liveAuthMod = mod;
       return mod.initAuth();
@@ -2237,19 +2237,25 @@ function bindEvents() {
         return;
       }
 
-      // 3. 종목 순번(가로 칩 또는 세로 패널 종목 행) 클릭 -> 서랍 토글 (열기 / 다시 누르면 접기)
+      // 2-2. 세로 패널의 [▼ 세부순서] 버튼 클릭 시에만 세부 순서 서랍 토글
+      const toggleDetailBtn = e.target.closest('[data-fsb-toggle-detail]');
+      if (toggleDetailBtn) {
+        e.stopPropagation();
+        const detailKey = toggleDetailBtn.getAttribute('data-fsb-toggle-detail');
+        if (detailKey) {
+          fsbOpenDrawerKey = (fsbOpenDrawerKey === detailKey) ? null : detailKey;
+          updateFloatingStrokeOrderBar(false);
+        }
+        return;
+      }
+
+      // 3. 하단 네비게이션 칩 / 세로 패널 종목 행 클릭 -> 세부사항을 열지 않고 해당 종목 첫 경기로 바로 이동
       const chip = e.target.closest('[data-fsb-first-race]');
       if (!chip) return;
       const targetRaceIdx = Number(chip.getAttribute('data-fsb-first-race')) || 1;
       const stepKey = chip.getAttribute('data-fsb-step-key');
       if (stepKey) {
-        if (fsbOpenDrawerKey === stepKey) {
-          // 이미 열려 있는 순번을 한 번 더 누르면 서랍 접기
-          fsbOpenDrawerKey = null;
-          updateFloatingStrokeOrderBar(false);
-          return;
-        }
-        fsbOpenDrawerKey = stepKey;
+        fsbOpenDrawerKey = null;
         fsbForcedStepKey = stepKey;
         fsbForcedStepUntil = Date.now() + 900;
         fsbLastActiveStepKey = null;
@@ -2352,7 +2358,7 @@ function updateFloatingStrokeOrderBar(showIfHidden = false) {
     fsbLastActiveStepKey = null;
     elFsbStepsTrack.innerHTML = steps.map((st, idx) => {
       const sep = idx > 0 ? `<span class="fsb-step-sep">-</span>` : '';
-      return `${sep}<button type="button" class="fsb-step-chip" data-fsb-step-key="${escapeHtml(st.key)}" data-fsb-first-race="${st.firstRaceIndex}" title="${escapeHtml(st.fullLabel)} — 클릭하여 세부 순서 펼치기/접기">${idx + 1}.${escapeHtml(st.shortLabel)}</button>`;
+      return `${sep}<button type="button" class="fsb-step-chip" data-fsb-step-key="${escapeHtml(st.key)}" data-fsb-first-race="${st.firstRaceIndex}" title="${escapeHtml(st.fullLabel)} — 클릭하여 해당 종목으로 이동">${idx + 1}.${escapeHtml(st.shortLabel)}</button>`;
     }).join('');
   }
 
@@ -2367,20 +2373,20 @@ function updateFloatingStrokeOrderBar(showIfHidden = false) {
       elFsbVerticalPanel.innerHTML = `
         <div class="fsb-vert-header">
           <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg> ${escapeHtml(divTitle)} (${steps.length}종목)</span>
-          <span style="font-size:11px; color:#94a3b8; font-weight:700;">순번 클릭: 세부 순서 열기/접기</span>
+          <span style="font-size:11px; color:#94a3b8; font-weight:700;">종목 클릭: 이동 · 세부순서 클릭: 펼치기</span>
         </div>
         ${steps.map((st, idx) => {
           const isAct = idx === activeIdx;
           const isDrawerOpen = fsbOpenDrawerKey === st.key;
           return `
             <div class="fsb-vert-item-wrap">
-              <button type="button" class="fsb-vert-step ${isAct ? 'is-active' : ''} ${isDrawerOpen ? 'is-drawer-open' : ''}" data-fsb-step-key="${escapeHtml(st.key)}" data-fsb-first-race="${st.firstRaceIndex}">
+              <div class="fsb-vert-step ${isAct ? 'is-active' : ''} ${isDrawerOpen ? 'is-drawer-open' : ''}" data-fsb-step-key="${escapeHtml(st.key)}" data-fsb-first-race="${st.firstRaceIndex}" role="button" tabindex="0">
                 <span class="fsb-vert-step-left">
                   <span class="fsb-vert-num">${idx + 1}</span>
                   <span class="fsb-vert-title">${escapeHtml(st.fullLabel.replace(/^\d+\.\s*/, ''))}</span>
                 </span>
-                <span class="fsb-vert-caret">${isDrawerOpen ? '▲ 접기' : '▼ 세부순서'}</span>
-              </button>
+                <button type="button" class="fsb-vert-caret" data-fsb-toggle-detail="${escapeHtml(st.key)}" style="background:rgba(15,23,42,0.35);border:1px solid rgba(148,163,184,0.35);border-radius:6px;padding:3px 7px;cursor:pointer;">${isDrawerOpen ? '▲ 접기' : '▼ 세부순서'}</button>
+              </div>
               ${isDrawerOpen ? buildSubOrdersDrawerHtml(st) : ''}
             </div>
           `;
