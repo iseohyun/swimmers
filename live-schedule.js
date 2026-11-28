@@ -4,19 +4,20 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v11";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v11";
+import { getRacesData } from "./races-data.js?v=20261129v12";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v12";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
   getMySwimmerName,
   saveMySwimmerName,
   getAllTeamsFromRaces,
+  findTeamsBySwimmerName,
   getLocalPhone,
   saveLocalPhone,
   callSwimmerByName,
   sendCallAlert
-} from "./user-team-store.js?v=20261129v11";
+} from "./user-team-store.js?v=20261129v12";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -48,7 +49,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v11";
+} from "./live-service.js?v=20261129v12";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -375,7 +376,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v11")
+  import("./auth.js?v=20261129v12")
     .then(mod => {
       liveAuthMod = mod;
       return mod.initAuth();
@@ -1588,8 +1589,9 @@ async function downloadScheduleImage() {
   );
 
   // 5. PNG 파일 다운로드 실행
+  const safeComp = String(ACTIVE_COMP.shortTitle || 'Swimmers').replace(/[\\/:*?"<>|\s]+/g, '_');
   const safeSuffix = rawQ ? rawQ.replace(/[\\/:*?"<>|\s]+/g, '_') + '_대진표' : '전체대진표';
-  const fileName = `2026_거제시장배_${currentDivision === 'student' ? '학생부(24일)' : '성인부(25일)'}_${safeSuffix}.png`;
+  const fileName = `${safeComp}_${currentDivision === 'student' ? '학생부' : '성인부'}_${safeSuffix}.png`;
   const triggerDownload = (url) => {
     const a = document.createElement('a');
     a.href = url;
@@ -1834,14 +1836,20 @@ function bindEvents() {
         return;
       }
       if (e.target.closest('#btnQuickSaveNameTeam')) {
-        const nVal = document.getElementById('quickInputMyName')?.value || '';
-        const tVal = document.getElementById('quickInputMyTeam')?.value || '';
+        const nVal = (document.getElementById('quickInputMyName')?.value || '').trim();
+        let tVal = (document.getElementById('quickInputMyTeam')?.value || '').trim();
+        if (nVal) {
+          const matchedTeams = findTeamsBySwimmerName(currentRaces || [], nVal);
+          if (matchedTeams.length === 1) {
+            tVal = matchedTeams[0].team;
+          }
+        }
         saveMySwimmerName(ACTIVE_COMP_ID, nVal);
         saveUserTeamConfig(ACTIVE_COMP_ID, tVal);
         reloadUserTeamConfig();
         updateUI();
         renderCallListModal();
-        showToast('내 이름과 우리팀 설정이 저장되었습니다.');
+        showToast(tVal ? `내 이름과 팀('${tVal}') 설정이 저장되었습니다.` : '내 이름과 우리팀 설정이 저장되었습니다.');
         return;
       }
       const alertBtn = e.target.closest('[data-alert-swimmer]');
@@ -2363,11 +2371,9 @@ function updateFloatingStrokeOrderBar(showIfHidden = false) {
   }
 
   if (elFsbVerticalPanel) {
-    const dayLabel = (ACTIVE_COMP.divisionDateLabels && ACTIVE_COMP.divisionDateLabels[currentDivision]) || '';
-    const daySuffix = dayLabel ? `(${dayLabel})` : '';
     const divTitle = currentDivision === 'adult'
-      ? `${ACTIVE_COMP.shortTitle} 성인부${daySuffix} 전체 경기 순서`
-      : `${ACTIVE_COMP.shortTitle} 학생부${daySuffix} 전체 경기 순서`;
+      ? `${ACTIVE_COMP.shortTitle} 성인부 전체 경기 순서`
+      : `${ACTIVE_COMP.shortTitle} 학생부 전체 경기 순서`;
 
     if (isFsbExpanded) {
       elFsbVerticalPanel.innerHTML = `

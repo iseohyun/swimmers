@@ -428,6 +428,44 @@ export async function updateSwimmerPresence(compId, swimmerName) {
   } catch (e) {}
 }
 
+const ALERT_ENABLED_KEY = "swimmers_call_alert_enabled_v1";
+
+export function isCallAlertReceiveEnabled() {
+  try {
+    const raw = localStorage.getItem(ALERT_ENABLED_KEY);
+    if (raw === "false") return false;
+  } catch (e) {}
+  return true;
+}
+
+export function setCallAlertReceiveEnabled(enabled) {
+  try {
+    localStorage.setItem(ALERT_ENABLED_KEY, enabled ? "true" : "false");
+  } catch (e) {}
+  return Boolean(enabled);
+}
+
+/**
+ * 현재 온라인(최근 2분 30초 이내)인 선수 이름 Set 조회
+ */
+export async function fetchOnlineSwimmerNames(compId) {
+  const result = new Set();
+  if (!compId) return result;
+  try {
+    const { db, doc, getDoc } = await getFsDeps();
+    const snap = await getDoc(doc(db, "competition_live_status", `swimmers_online_${compId}`));
+    if (!snap.exists()) return result;
+    const data = snap.data() || {};
+    const now = Date.now();
+    for (const entry of Object.values(data)) {
+      if (entry && entry.name && now - Number(entry.lastSeen || 0) <= 150000) {
+        result.add(String(entry.name).trim());
+      }
+    }
+  } catch (e) {}
+  return result;
+}
+
 /**
  * 대상 이름의 사용자가 최근 2분 30초 이내 온라인인지 확인
  */
@@ -447,6 +485,28 @@ export async function isSwimmerOnline(compId, targetName) {
     }
   } catch (e) {}
   return false;
+}
+
+/**
+ * 특정 선수 이름이 출전한 고유 팀 목록(팀명 + 경기 수) 조회
+ */
+export function findTeamsBySwimmerName(allRaces, swimmerName) {
+  const clean = String(swimmerName || "").trim();
+  if (!clean) return [];
+  const map = new Map();
+  for (const r of (allRaces || [])) {
+    if (r.is_relay) continue;
+    for (const l of (r.lanes || [])) {
+      const sw = String(l.name || "").trim();
+      const team = String(l.team || "").trim();
+      if (sw === clean && team && team !== "개인" && team !== "개인출전") {
+        map.set(team, (map.get(team) || 0) + 1);
+      }
+    }
+  }
+  return Array.from(map.entries())
+    .map(([team, count]) => ({ team, count }))
+    .sort((a, b) => b.count - a.count || a.team.localeCompare(b.team, "ko"));
 }
 
 /**
@@ -471,7 +531,7 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v11"),
+      import("./firebase-config.js?v=20261129v12"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
@@ -485,37 +545,77 @@ async function getFsDeps() {
   return fsDepsPromise;
 }
 
-export async function saveUserEmailNameMapping(user, swimmerName, compId) {
-  if (!user || !user.email || !swimmerName) return;
+export function getAccountKeyForUser(user) {
+  if (!user) return "";
+  if (user.uid) return String(user.uid).trim().replace(/[./@#$[\]\s:]/g, "_");
+  if (user.email) return String(user.email).toLowerCase().trim().replace(/[./@#$[\]\s]/g, "_");
+  return "";
+}
+
+export function getLoginProviderLabel(user) {
+  if (!user) return "";
+  const uid = String(user.uid || "");
+  if (uid.startsWith("naver:")) return "네이버";
+  if (uid.startsWith("kakao:")) return "카카오";
+  const pid = user.providerData && user.providerData[0] ? user.providerData[0].providerId : "";
+  if (pid === "google.com" || user.email) return "Google";
+  return "로그인";
+}
+
+export async function saveUserAccountProfile(user, { swimmerName = null, teamRawInput = null, compId = "" } = {}) {
+  const accountKey = getAccountKeyForUser(user);
+  if (!accountKey) return false;
   try {
     const { db, doc, setDoc } = await getFsDeps();
-    const emailKey = user.email.toLowerCase().trim().replace(/[./@]/g, "_");
+    const entry = {
+      uid: user.uid || "",
+      provider: getLoginProviderLabel(user),
+      email: (user.email || "").toLowerCase().trim(),
+      displayName: user.displayName || "",
+      compId: compId || "",
+      updatedAt: Date.now()
+    };
+    if (swimmerName !== null && swimmerName !== undefined) {
+      entry.swimmerName = String(swimmerName).trim();
+    }
+    if (compId && teamRawInput !== null && teamRawInput !== undefined) {
+      entry.teamsByComp = { [compId]: String(teamRawInput).trim() };
+    }
     await setDoc(doc(db, "competition_live_status", "swimmers_user_profiles"), {
-      [emailKey]: {
-        email: user.email.toLowerCase().trim(),
-        displayName: user.displayName || "",
-        swimmerName: String(swimmerName).trim(),
-        compId: compId || "",
-        updatedAt: Date.now()
-      }
+      [accountKey]: entry
     }, { merge: true });
+    return true;
   } catch (e) {
-    console.warn("[Swimmers] email-name mapping sync skipped:", e);
+    console.warn("[Swimmers] account profile sync skipped:", e);
+    return false;
   }
 }
 
-export async function fetchUserMappedSwimmerName(user) {
-  if (!user || !user.email) return "";
+export async function fetchUserAccountProfile(user) {
+  const accountKey = getAccountKeyForUser(user);
+  if (!accountKey) return null;
   try {
     const { db, doc, getDoc } = await getFsDeps();
     const snap = await getDoc(doc(db, "competition_live_status", "swimmers_user_profiles"));
-    if (snap.exists()) {
-      const emailKey = user.email.toLowerCase().trim().replace(/[./@]/g, "_");
-      const entry = snap.data()?.[emailKey];
-      if (entry && entry.swimmerName) return String(entry.swimmerName).trim();
+    if (!snap.exists()) return null;
+    const all = snap.data() || {};
+    if (all[accountKey]) return all[accountKey];
+    if (user.email) {
+      const legacyKey = user.email.toLowerCase().trim().replace(/[./@]/g, "_");
+      if (all[legacyKey]) return all[legacyKey];
     }
   } catch (e) {}
-  return "";
+  return null;
+}
+
+export async function saveUserEmailNameMapping(user, swimmerName, compId, teamRawInput = null) {
+  if (!user || (!user.uid && !user.email)) return false;
+  return saveUserAccountProfile(user, { swimmerName, teamRawInput, compId });
+}
+
+export async function fetchUserMappedSwimmerName(user) {
+  const prof = await fetchUserAccountProfile(user);
+  return prof && prof.swimmerName ? String(prof.swimmerName).trim() : "";
 }
 
 const PUSH_TOKEN_STATUS_KEY = "swimmers_push_token_status_v1";
@@ -548,13 +648,13 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
 
   try {
     const [cfg, msgMod] = await Promise.all([
-      import("./firebase-config.js?v=20261129v11"),
+      import("./firebase-config.js?v=20261129v12"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js")
     ]);
     const supported = await msgMod.isSupported().catch(() => false);
     if (!supported) return { ok: false, reason: "unsupported" };
 
-    const reg = await navigator.serviceWorker.register("./sw.js?v=20261129v11").catch(() => navigator.serviceWorker.ready);
+    const reg = await navigator.serviceWorker.register("./sw.js").catch(() => navigator.serviceWorker.ready);
     await navigator.serviceWorker.ready;
     const messaging = msgMod.getMessaging(cfg.authFirebaseApp);
     const token = await msgMod.getToken(messaging, {
@@ -615,7 +715,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     isSwimmerOnline(compId, payload.targetName).catch(() => false),
     (async () => {
       try {
-        const cfg = await import("./firebase-config.js?v=20261129v11");
+        const cfg = await import("./firebase-config.js?v=20261129v12");
         const diffText = numericDiff === 0 ? "현재 진행중" : (numericDiff !== null ? `${numericDiff}경기 전` : "");
         const detail = [
           payload.matchNo ? `${payload.matchNo}번` : "",
@@ -656,29 +756,52 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
 export function subscribeCallAlerts(compId, onAlert) {
   let unsub = null;
   let cancelled = false;
-  const pageBootTime = Date.now() - 5000;
+  let isInitialSnapshot = true;
 
   getFsDeps().then(({ db, doc, onSnapshot }) => {
     if (cancelled) return;
     unsub = onSnapshot(doc(db, "competition_live_status", `swimmers_call_alerts_${compId}`), (snap) => {
-      if (!snap.exists()) return;
-      const data = snap.data() || {};
-      const candidates = [];
-      if (Array.isArray(data.recent) && data.recent.length > 0) {
-        candidates.push(...data.recent);
-      } else if (data.latest) {
-        candidates.push(data.latest);
+      if (!snap.exists()) {
+        isInitialSnapshot = false;
+        return;
       }
+      const data = snap.data() || {};
+      const byId = new Map();
+      if (Array.isArray(data.recent)) {
+        for (const item of data.recent) {
+          if (item && item.id) byId.set(item.id, item);
+        }
+      }
+      if (data.latest && data.latest.id) {
+        byId.set(data.latest.id, data.latest);
+      }
+      const candidates = Array.from(byId.values());
 
       let seen = [];
       try { seen = JSON.parse(sessionStorage.getItem(SEEN_ALERTS_KEY) || "[]"); } catch (e) {}
       const seenSet = new Set(seen);
-      const freshAlerts = [];
 
+      // 최초 구독 시점의 과거 알람들은 이미 지나간 것으로 기록해 두고, 이후 들어오는 모든 새 알람은 기기 시계 오차와 무관하게 수신
+      if (isInitialSnapshot) {
+        isInitialSnapshot = false;
+        const now = Date.now();
+        for (const item of candidates) {
+          if (item && item.id && (!item.createdAt || now - item.createdAt > 15000)) {
+            if (!seenSet.has(item.id)) {
+              seenSet.add(item.id);
+              seen.push(item.id);
+            }
+          }
+        }
+        if (seen.length > 100) seen = seen.slice(-100);
+        try { sessionStorage.setItem(SEEN_ALERTS_KEY, JSON.stringify(seen)); } catch (e) {}
+      }
+
+      const now = Date.now();
+      const freshAlerts = [];
       for (const item of candidates) {
         if (!item || !item.id || !item.createdAt) continue;
-        if (item.createdAt < pageBootTime) continue;
-        if (Date.now() - item.createdAt > 120000) continue;
+        if (now - item.createdAt > 600000) continue;
         if (seenSet.has(item.id)) continue;
         seenSet.add(item.id);
         seen.push(item.id);
@@ -686,7 +809,7 @@ export function subscribeCallAlerts(compId, onAlert) {
       }
 
       if (freshAlerts.length === 0) return;
-      if (seen.length > 80) seen = seen.slice(-80);
+      if (seen.length > 100) seen = seen.slice(-100);
       try { sessionStorage.setItem(SEEN_ALERTS_KEY, JSON.stringify(seen)); } catch (e) {}
 
       freshAlerts
@@ -716,12 +839,16 @@ export async function showSystemNotification(title, options = {}) {
     icon: "icon-192.png",
     badge: "icon-192.png",
     vibrate: [200, 100, 200],
+    tag: options.tag || "swimmers-alert",
     renotify: true,
     ...options
   };
   try {
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("SW_READY_TIMEOUT")), 1500))
+      ]);
       if (reg && typeof reg.showNotification === "function") {
         await reg.showNotification(title, opts);
         return true;
@@ -736,26 +863,67 @@ export async function showSystemNotification(title, options = {}) {
   }
 }
 
-export function playAlertBeep() {
+const ALERT_SOUND_CFG_KEY = "swimmers_alert_sound_cfg_v1";
+
+export function getAlertSoundConfig() {
   try {
-    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-      navigator.vibrate([180, 80, 180]);
+    const raw = localStorage.getItem(ALERT_SOUND_CFG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        return {
+          soundType: ["beep", "chime", "urgent", "mute"].includes(parsed.soundType) ? parsed.soundType : "beep",
+          vibrate: parsed.vibrate !== false
+        };
+      }
     }
+  } catch (e) {}
+  return { soundType: "beep", vibrate: true };
+}
+
+export function saveAlertSoundConfig(partial = {}) {
+  const prev = getAlertSoundConfig();
+  const next = {
+    soundType: ["beep", "chime", "urgent", "mute"].includes(partial.soundType) ? partial.soundType : prev.soundType,
+    vibrate: typeof partial.vibrate === "boolean" ? partial.vibrate : prev.vibrate
+  };
+  try {
+    localStorage.setItem(ALERT_SOUND_CFG_KEY, JSON.stringify(next));
+  } catch (e) {}
+  return next;
+}
+
+export function playAlertBeep(overrideCfg = null) {
+  const cfg = overrideCfg ? { ...getAlertSoundConfig(), ...overrideCfg } : getAlertSoundConfig();
+  try {
+    if (cfg.vibrate && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(cfg.soundType === "urgent" ? [220, 70, 220, 70, 260] : [180, 80, 180]);
+    }
+    if (cfg.soundType === "mute") return;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    [880, 1174.66].forEach((freq, i) => {
+
+    const patterns = {
+      beep:   { type: "sine",     notes: [880, 1174.66],          step: 0.16, dur: 0.22 },
+      chime:  { type: "triangle", notes: [523.25, 659.25, 783.99], step: 0.14, dur: 0.28 },
+      urgent: { type: "square",   notes: [1046.5, 1318.5, 1568],   step: 0.12, dur: 0.16 }
+    };
+    const pat = patterns[cfg.soundType] || patterns.beep;
+
+    pat.notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "sine";
+      osc.type = pat.type;
       osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + i * 0.16 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.22);
+      const t0 = ctx.currentTime + i * pat.step;
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.exponentialRampToValueAtTime(pat.type === "square" ? 0.12 : 0.18, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + pat.dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + i * 0.16);
-      osc.stop(ctx.currentTime + i * 0.16 + 0.24);
+      osc.start(t0);
+      osc.stop(t0 + pat.dur + 0.02);
     });
   } catch (e) {}
 }

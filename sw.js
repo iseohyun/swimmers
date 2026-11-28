@@ -32,20 +32,14 @@ self.addEventListener("push", (event) => {
   const tag = data.tag || "swimmers-call";
 
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
-      // 앱이 이미 화면에 열려(visible) 있으면 포그라운드 10초 묶음 배너가 알림을 처리하므로 중복 OS 알림 생략
-      const hasVisibleClient = clients.some((c) => c.visibilityState === "visible");
-      if (hasVisibleClient) return;
-
-      return self.registration.showNotification(title, {
-        body,
-        icon: "/icon-192.png",
-        badge: "/icon-192.png",
-        tag,
-        renotify: true,
-        vibrate: [200, 100, 200],
-        data: { url: targetUrl }
-      });
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag,
+      renotify: true,
+      vibrate: [200, 100, 200],
+      data: { url: targetUrl }
     })
   );
 });

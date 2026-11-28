@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v11";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v11";
-import { getMySwimmerName, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence } from "./user-team-store.js?v=20261129v11";
+} from "./competitions.js?v=20261129v12";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v12";
+import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled } from "./user-team-store.js?v=20261129v12";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -114,8 +114,8 @@ function parseHash(rawHash) {
 
 function buildSidebarMenuHTML(comp) {
   const cid = comp.id;
-  const stuDay = comp.divisionDateLabels?.student ? ` (${comp.divisionDateLabels.student})` : "";
-  const aduDay = comp.divisionDateLabels?.adult ? ` (${comp.divisionDateLabels.adult})` : "";
+  const stuDay = "";
+  const aduDay = "";
 
   return `
     <div class="sidebar-category" id="cat-recruit">
@@ -344,7 +344,21 @@ function openCompetitionModal() {
       const nextCompId = btn.getAttribute("data-select-comp");
       closeModal();
       if (nextCompId && nextCompId !== activeCompId) {
-        navigateTo(nextCompId, "adult-live");
+        const nextComp = getCompetitionById(nextCompId);
+        const spaFrame = document.getElementById("spaFrame");
+        prefetchCompetitionDbWithProgress(nextCompId).then(() => {
+          if (spaFrame) {
+            const onDone = () => {
+              spaFrame.removeEventListener("load", onDone);
+              finishDbLoadingToast(nextComp.shortTitle);
+            };
+            spaFrame.addEventListener("load", onDone, { once: true });
+            setTimeout(() => finishDbLoadingToast(nextComp.shortTitle), 4500);
+          } else {
+            finishDbLoadingToast(nextComp.shortTitle);
+          }
+          navigateTo(nextCompId, "adult-live");
+        });
       }
       document.getElementById("gmdcSidebar")?.classList.remove("mobile-open");
       document.getElementById("sidebarBackdrop")?.classList.remove("active");
@@ -491,6 +505,7 @@ function attachCallAlertListener(compId) {
   pendingCallAlerts = [];
 
   unsubscribeCallAlertsRef = subscribeCallAlerts(compId, (alertData) => {
+    if (!isCallAlertReceiveEnabled()) return;
     const myName = getMySwimmerName(compId);
     const curUser = authModRef ? authModRef.getCurrentUser() : null;
     const myEmail = curUser && curUser.email ? curUser.email.toLowerCase().trim() : "";
@@ -507,6 +522,100 @@ function attachCallAlertListener(compId) {
       enqueueIncomingCallAlert(alertData);
     }
   });
+}
+
+const COMP_DB_URLS = {
+  "busan-2026": `./races-data-busan.js?v=${CACHE_TAG}`,
+  "geoje-2026": `./races-data-geoje.js?v=${CACHE_TAG}`
+};
+
+let dbToastHideTimer = null;
+
+function showDbLoadingToast(compShortTitle, initialPct = 8) {
+  clearTimeout(dbToastHideTimer);
+  let toast = document.getElementById("swimmersDbLoadToast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "swimmersDbLoadToast";
+    toast.style.cssText = "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:100020;width:min(340px,calc(100vw - 28px));background:rgba(15,23,42,0.95);color:#ffffff;border:1.5px solid #38bdf8;border-radius:14px;padding:12px 15px;box-shadow:0 14px 32px rgba(15,23,42,0.42);backdrop-filter:blur(6px);transition:opacity 0.22s ease;";
+    document.body.appendChild(toast);
+  }
+  toast.style.opacity = "1";
+  toast.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;">
+      <span id="dbLoadToastLabel" style="font-size:12.5px;font-weight:800;color:#f8fafc;">${escapeAlertHtml(compShortTitle)} DB 수신중...</span>
+      <span id="dbLoadToastPct" style="font-size:12px;font-weight:900;color:#38bdf8;font-variant-numeric:tabular-nums;">${initialPct}%</span>
+    </div>
+    <div style="width:100%;height:6px;border-radius:999px;background:rgba(148,163,184,0.28);overflow:hidden;">
+      <div id="dbLoadProgressFill" style="width:${initialPct}%;height:100%;border-radius:999px;background:linear-gradient(90deg,#0284c7,#38bdf8);transition:width 0.16s ease;"></div>
+    </div>
+  `;
+}
+
+function updateDbLoadingToast(pct, labelText = null) {
+  const fill = document.getElementById("dbLoadProgressFill");
+  const pctEl = document.getElementById("dbLoadToastPct");
+  const lblEl = document.getElementById("dbLoadToastLabel");
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  if (fill) fill.style.width = `${clamped}%`;
+  if (pctEl) pctEl.textContent = `${clamped}%`;
+  if (labelText && lblEl) lblEl.textContent = labelText;
+}
+
+function finishDbLoadingToast(compShortTitle) {
+  updateDbLoadingToast(100, `${compShortTitle} DB 수신 완료`);
+  clearTimeout(dbToastHideTimer);
+  dbToastHideTimer = setTimeout(() => {
+    const toast = document.getElementById("swimmersDbLoadToast");
+    if (toast) {
+      toast.style.opacity = "0";
+      setTimeout(() => toast.remove(), 240);
+    }
+  }, 650);
+}
+
+async function prefetchCompetitionDbWithProgress(nextCompId) {
+  const comp = getCompetitionById(nextCompId);
+  const dbUrl = COMP_DB_URLS[nextCompId];
+  showDbLoadingToast(comp.shortTitle, 10);
+
+  if (!dbUrl) {
+    updateDbLoadingToast(70);
+    return;
+  }
+
+  let fakePct = 12;
+  const fakeTimer = setInterval(() => {
+    if (fakePct < 82) {
+      fakePct += 7;
+      updateDbLoadingToast(fakePct);
+    }
+  }, 120);
+
+  try {
+    const res = await fetch(dbUrl);
+    if (res.ok && res.body && typeof res.body.getReader === "function") {
+      const total = Number(res.headers.get("content-length") || 0);
+      const reader = res.body.getReader();
+      let loaded = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        loaded += value ? value.byteLength : 0;
+        if (total > 0) {
+          const pct = Math.min(90, Math.max(15, Math.round((loaded / total) * 85) + 5));
+          updateDbLoadingToast(pct);
+        }
+      }
+    } else {
+      await res.text();
+    }
+    updateDbLoadingToast(92);
+  } catch (e) {
+    updateDbLoadingToast(90);
+  } finally {
+    clearInterval(fakeTimer);
+  }
 }
 
 export function navigateTo(compId, viewKey) {
@@ -894,17 +1003,37 @@ export function initSidebar() {
     }
   }, 60000);
 
-  // Auth 백그라운드 초기화
+  // Auth 백그라운드 초기화 + 소셜 로그인 시 저장된 내 이름·팀 설정 자동 복원
+  const syncProfileFromAccount = async (user) => {
+    if (!user || (!user.uid && !user.email)) return;
+    const prof = await fetchUserAccountProfile(user);
+    if (!prof) return;
+    if (prof.swimmerName) {
+      saveMySwimmerName(activeCompId, prof.swimmerName);
+      updateSwimmerPresence(activeCompId, prof.swimmerName).catch(() => {});
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        registerSwimmersPushToken(activeCompId, prof.swimmerName).catch(() => {});
+      }
+    }
+    if (prof.teamsByComp && typeof prof.teamsByComp[activeCompId] === "string" && prof.teamsByComp[activeCompId]) {
+      saveUserTeamConfig(activeCompId, prof.teamsByComp[activeCompId]);
+    }
+  };
+
   updateSidebarUserProfile(null);
   loadAuthModule().then(mod => {
     mod.initAuth({
       onAuthChange: (authInfo) => {
-        updateSidebarUserProfile(authInfo ? (authInfo.user || null) : null);
+        const u = authInfo ? (authInfo.user || null) : null;
+        updateSidebarUserProfile(u);
         notifySpaFrameAdminStatus();
+        if (u) syncProfileFromAccount(u).catch(() => {});
       }
     });
-    updateSidebarUserProfile(mod.getCurrentUser());
+    const curU = mod.getCurrentUser();
+    updateSidebarUserProfile(curU);
     notifySpaFrameAdminStatus();
+    if (curU) syncProfileFromAccount(curU).catch(() => {});
   }).catch(() => {});
 }
 

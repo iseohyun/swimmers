@@ -3,8 +3,8 @@
 // 구조: 대회결과 > [학생부 / 성인부] > [접수 분석 / 진행 요약 / 결과 분석]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v11";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v11";
+import { getRacesData } from "./races-data.js?v=20261129v12";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v12";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -18,7 +18,7 @@ import {
   VERIFIED_SHEET_RESULTS,
   ADULT_VERIFIED_SHEET_RESULTS,
   DEFAULT_ADULT_OFFICIAL_INPUTS
-} from "./student-result-data.js?v=20261129v11";
+} from "./student-result-data.js?v=20261129v12";
 
 const ADULT_GROUPS = (ACTIVE_COMP.groups && ACTIVE_COMP.groups.adult) || ["1그룹", "2그룹", "3그룹", "4그룹", "5그룹", "6그룹"];
 const STUDENT_GROUPS = (ACTIVE_COMP.groups && ACTIVE_COMP.groups.student) || ["1그룹", "2그룹", "3그룹", "4그룹", "5그룹", "6그룹", "7그룹"];
@@ -280,7 +280,7 @@ function getTeamFilteredSwimmers(data) {
 //  상단 부문(학생부 / 성인부) & 하위 탭(접수 분석 / 진행 요약 / 결과 분석) 헤더
 // ==========================================================================
 function renderTopNavigationHeader() {
-  const divLabel = currentDivision === "student" ? "학생부 (24일)" : "성인부 (25일)";
+  const divLabel = currentDivision === "student" ? "학생부" : "성인부";
   const subLabelMap = {
     entry: "접수 분석",
     progress: "진행 요약",
@@ -6508,7 +6508,7 @@ function updateCompFloatingStrokeBar() {
   }
 
   if (vertPanel) {
-    const divTitle = divKey === "adult" ? "성인부(25일) 전체 경기 순서" : "학생부(24일) 전체 경기 순서";
+    const divTitle = divKey === "adult" ? "성인부 전체 경기 순서" : "학생부 전체 경기 순서";
     vertPanel.innerHTML = `
       <div class="fsb-vert-header">
         <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg> ${escapeHtml(divTitle)} (${steps.length}종목)</span>
