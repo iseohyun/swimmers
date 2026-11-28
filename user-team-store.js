@@ -401,8 +401,14 @@ export function getMySwimmerName(compId) {
 export function saveMySwimmerName(compId, name) {
   const clean = String(name || "").trim();
   try {
-    if (clean) localStorage.setItem(MY_NAME_PREFIX + compId, clean);
-    else localStorage.removeItem(MY_NAME_PREFIX + compId);
+    if (clean) {
+      localStorage.setItem(MY_NAME_PREFIX + compId, clean);
+    } else {
+      localStorage.removeItem(MY_NAME_PREFIX + compId);
+      // 내 이름이 지워지면 팀 이름도 함께 초기화하고, 다음 새로고침 시 웰컴 모달이 다시 뜨도록 해제
+      saveUserTeamConfig(compId, "");
+      localStorage.removeItem("swimmers_onboarding_dismissed_v1");
+    }
   } catch (e) {}
   if (clean && compId) {
     updateSwimmerPresence(compId, clean).catch(() => {});
@@ -553,7 +559,7 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v16"),
+      import("./firebase-config.js?v=20261129v17"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
@@ -670,7 +676,7 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
 
   try {
     const [cfg, msgMod] = await Promise.all([
-      import("./firebase-config.js?v=20261129v16"),
+      import("./firebase-config.js?v=20261129v17"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js")
     ]);
     const supported = await msgMod.isSupported().catch(() => false);
@@ -747,7 +753,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     isSwimmerOnline(compId, payload.targetName).catch(() => false),
     (async () => {
       try {
-        const cfg = await import("./firebase-config.js?v=20261129v16");
+        const cfg = await import("./firebase-config.js?v=20261129v17");
         const diffText = numericDiff === 0 ? "현재 진행중" : (numericDiff !== null ? `${numericDiff}경기 전` : "");
         const detail = [
           payload.matchNo ? `${payload.matchNo}번` : "",
@@ -817,7 +823,7 @@ export async function sendAutoRaceCallNotifications(compId, division, targetRace
   const eventLabel = `${targetRace.gender || ""} ${(targetRace.title || "").replace(/^(성인부|학생부)\s*/, "").replace(/^(남자|여자|혼성)\s*/, "").replace(/\s*결승/, "").trim()}`.trim();
 
   try {
-    const cfg = await import("./firebase-config.js?v=20261129v16");
+    const cfg = await import("./firebase-config.js?v=20261129v17");
     fetch(cfg.SWIMMERS_PUSH_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

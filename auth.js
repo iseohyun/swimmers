@@ -2,8 +2,8 @@
 // Geoje Swimmers - Google Authentication & Role-Based Access Control
 // ==================================================================
 
-import { firebaseApp, authFirebaseApp } from "./firebase-config.js?v=20261129v16";
-import { ADMIN_EMAILS, DEADLINE_ISO } from "./constants.js?v=20261129v16";
+import { firebaseApp, authFirebaseApp } from "./firebase-config.js?v=20261129v17";
+import { ADMIN_EMAILS, DEADLINE_ISO } from "./constants.js?v=20261129v17";
 import { 
   getAuth, 
   GoogleAuthProvider, 
