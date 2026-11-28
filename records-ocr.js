@@ -19,6 +19,22 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+function normalizeComparableRecord(rawSec) {
+  const s = String(rawSec ?? "").trim();
+  if (!s) return "";
+  const norm = normalizeOcrTimeCandidate(s);
+  return norm || s;
+}
+
+function isRowDifferentFromExisting(existingInputs, entryKey, sec, note) {
+  const prev = existingInputs && existingInputs[entryKey];
+  const prevSec = normalizeComparableRecord(prev?.sec);
+  const prevNote = String(prev?.note ?? "").trim();
+  const nextSec = normalizeComparableRecord(sec);
+  const nextNote = String(note ?? "").trim();
+  return prevSec !== nextSec || prevNote !== nextNote;
+}
+
 function loadTesseractScript() {
   if (typeof window !== "undefined" && window.Tesseract) {
     return Promise.resolve(window.Tesseract);
@@ -551,6 +567,17 @@ export function openRecordsOcrModal({
       updateApplyButtonState();
     }
   });
+  resultTbody.addEventListener("input", (e) => {
+    const tr = e.target.closest("tr[data-ocr-row-idx]");
+    if (!tr) return;
+    const idx = Number(tr.getAttribute("data-ocr-row-idx"));
+    const base = parsedRows[idx];
+    if (!base) return;
+    const sec = tr.querySelector("input.ocr-edit-sec")?.value || "";
+    const note = tr.querySelector("input.ocr-edit-note")?.value || "";
+    const diff = isRowDifferentFromExisting(existingInputs, base.entryKey, sec, note);
+    tr.style.background = diff ? "#fef9c3" : "#ffffff";
+  });
 
   async function handleFileSelected(file) {
     if (!file) return;
@@ -598,11 +625,15 @@ export function openRecordsOcrModal({
       const laneCount = parsedRows.filter(r => r.confidence === "lane").length;
       const uniqueMatches = [...new Set(parsedRows.map(r => r.matchNo))];
 
+      const diffCount = parsedRows.filter(r => isRowDifferentFromExisting(existingInputs, r.entryKey, r.sec, r.note)).length;
+      const sameCount = parsedRows.length - diffCount;
+
       summaryBox.innerHTML = `
         <div style="font-weight:900;color:#0f172a;font-size:13.5px;margin-bottom:4px;">✅ 매칭 결과 요약: 총 ${parsedRows.length}건</div>
         <div>• 인식된 경기: <strong>${uniqueMatches.length > 0 ? escapeHtml(uniqueMatches.join(", ")) : "없음"}</strong></div>
         <div>• 매칭 상세: 이름 정확 ${exactCount}건 · 이름 유사 ${fuzzyCount}건 · 레인 기준 ${laneCount}건</div>
-        <div style="color:#64748b;margin-top:4px;">아래 표에서 숫자가 어긋난 항목만 수정한 뒤 <strong>[선택 항목 DB에 저장]</strong>을 누르면 Firestore와 기록지DB에 즉시 반영됩니다.</div>
+        <div>• 변경 비교: <strong style="background:#fef9c3;padding:1px 6px;border-radius:4px;color:#854d0e;">기존과 다름 ${diffCount}건</strong> · 기존 동일 ${sameCount}건</div>
+        <div style="color:#64748b;margin-top:4px;">노란색으로 표시된 항목이 기존 DB와 다르거나 새로 입력되는 기록입니다. 검토 후 <strong>[선택 항목 DB에 저장]</strong>을 누르세요.</div>
       `;
 
       resultWrap.style.display = "block";
@@ -621,9 +652,12 @@ export function openRecordsOcrModal({
 
       resultTbody.innerHTML = parsedRows.map((row, idx) => {
         const prev = existingInputs[row.entryKey];
-        const prevHint = prev && (prev.sec || prev.note) ? `<div style="font-size:10.5px;color:#94a3b8;">기존: ${escapeHtml(prev.sec || prev.note)}</div>` : "";
+        const isDiff = isRowDifferentFromExisting(existingInputs, row.entryKey, row.sec, row.note);
+        const prevHint = prev && (prev.sec || prev.note)
+          ? `<div style="font-size:10.5px;color:${isDiff ? "#b45309" : "#94a3b8"};">기존: ${escapeHtml(prev.sec || prev.note)}${isDiff ? " → 변경" : " (동일)"}</div>`
+          : "";
         return `
-          <tr data-ocr-row-idx="${idx}" style="border-bottom:1px solid #e2e8f0;">
+          <tr data-ocr-row-idx="${idx}" style="border-bottom:1px solid #e2e8f0;background:${isDiff ? "#fef9c3" : "#ffffff"};">
             <td style="text-align:center;padding:6px;"><input type="checkbox" class="ocr-row-check" checked></td>
             <td style="text-align:center;padding:6px;font-weight:800;color:#0369a1;">${escapeHtml(row.matchNo)}</td>
             <td style="text-align:center;padding:6px;font-weight:700;">${row.lane}</td>
@@ -948,6 +982,17 @@ export function openRecordsExcelImportModal({
       updateApplyButtonState();
     }
   });
+  resultTbody.addEventListener("input", (e) => {
+    const tr = e.target.closest("tr[data-excel-row-idx]");
+    if (!tr) return;
+    const idx = Number(tr.getAttribute("data-excel-row-idx"));
+    const base = parsedRows[idx];
+    if (!base) return;
+    const sec = tr.querySelector("input.excel-edit-sec")?.value || "";
+    const note = tr.querySelector("input.excel-edit-note")?.value || "";
+    const diff = isRowDifferentFromExisting(existingInputs, base.entryKey, sec, note);
+    tr.style.background = diff ? "#fef9c3" : "#ffffff";
+  });
 
   fileInput?.addEventListener("change", async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -978,10 +1023,14 @@ export function openRecordsExcelImportModal({
       const normalCount = parsedRows.filter(r => r.sec).length;
       const noteOnlyCount = parsedRows.filter(r => !r.sec && r.note).length;
 
+      const diffCount = parsedRows.filter(r => isRowDifferentFromExisting(existingInputs, r.entryKey, r.sec, r.note)).length;
+      const sameCount = parsedRows.length - diffCount;
+
       summaryBox.innerHTML = `
         <div style="font-weight:900;color:#0f172a;font-size:13.5px;margin-bottom:4px;">✅ 엑셀 파싱 완료: 입력 가능 ${parsedRows.length}건 (${escapeHtml(file.name)})</div>
         <div>• 매칭 경기 (${uniqueMatches.length}개): <strong>${uniqueMatches.length > 0 ? escapeHtml(uniqueMatches.slice(0, 12).join(", ")) + (uniqueMatches.length > 12 ? ` 외 ${uniqueMatches.length - 12}개` : "") : "없음"}</strong></div>
         <div>• 내역: 완주 기록 ${normalCount}건 · 기권/실격 등 비고 ${noteOnlyCount}건</div>
+        <div>• 변경 비교: <strong style="background:#fef9c3;padding:1px 6px;border-radius:4px;color:#854d0e;">기존과 다름 ${diffCount}건</strong> · 기존 동일 ${sameCount}건</div>
       `;
 
       resultWrap.style.display = "block";
@@ -994,9 +1043,12 @@ export function openRecordsExcelImportModal({
 
       resultTbody.innerHTML = parsedRows.map((row, idx) => {
         const prev = existingInputs[row.entryKey];
-        const prevHint = prev && (prev.sec || prev.note) ? `<div style="font-size:10.5px;color:#94a3b8;">기존: ${escapeHtml(prev.sec || prev.note)}</div>` : "";
+        const isDiff = isRowDifferentFromExisting(existingInputs, row.entryKey, row.sec, row.note);
+        const prevHint = prev && (prev.sec || prev.note)
+          ? `<div style="font-size:10.5px;color:${isDiff ? "#b45309" : "#94a3b8"};">기존: ${escapeHtml(prev.sec || prev.note)}${isDiff ? " → 변경" : " (동일)"}</div>`
+          : "";
         return `
-          <tr data-excel-row-idx="${idx}" style="border-bottom:1px solid #e2e8f0;">
+          <tr data-excel-row-idx="${idx}" style="border-bottom:1px solid #e2e8f0;background:${isDiff ? "#fef9c3" : "#ffffff"};">
             <td style="text-align:center;padding:6px;"><input type="checkbox" class="excel-row-check" checked></td>
             <td style="text-align:center;padding:6px;font-weight:800;color:#047857;">${escapeHtml(row.matchNo)}</td>
             <td style="text-align:center;padding:6px;font-weight:700;">${row.lane}</td>

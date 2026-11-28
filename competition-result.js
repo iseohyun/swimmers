@@ -5,7 +5,7 @@
 
 import { getRacesData } from "./races-data.js?v=20261129v22";
 import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v23";
-import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261129v24";
+import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261129v25";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -5283,24 +5283,8 @@ function buildRecordsDbDesktopTopBarHtml() {
 
   return `
     <div class="records-db-desktop-bar">
-      <span class="records-db-brand-title"><img src="logo-swimmer.svg?v=20261129v24" alt="" width="21" height="21" style="display:block;flex-shrink:0;"><span>${escapeHtml(ACTIVE_COMP.shortTitle || ACTIVE_COMP.title)}</span></span>
+      <span class="records-db-brand-title"><img src="logo-swimmer.svg?v=20261129v25" alt="" width="21" height="21" style="display:block;flex-shrink:0;"><span>${escapeHtml(ACTIVE_COMP.shortTitle || ACTIVE_COMP.title)}</span></span>
       <div class="records-db-icon-group">
-        <button type="button" class="btn-records-top-icon" id="btnRecordsExcelImport" data-open-records-excel="1" title="공식 기록지 엑셀(.xlsx/.xls/.csv) 일괄 입력" style="background:#059669;color:#ffffff;border-color:#059669;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="8" y1="13" x2="16" y2="13"></line>
-            <line x1="8" y1="17" x2="16" y2="17"></line>
-          </svg>
-          <span class="btn-icon-label">엑셀 입력</span>
-        </button>
-        <button type="button" class="btn-records-top-icon" id="btnRecordsOcrImport" data-open-records-ocr="1" title="기록지 사진·카메라 OCR 자동 입력" style="background:#0284c7;color:#ffffff;border-color:#0284c7;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-            <circle cx="12" cy="13" r="4"></circle>
-          </svg>
-          <span class="btn-icon-label">OCR 촬영/입력</span>
-        </button>
         <button type="button" class="btn-records-top-icon ${activeRecordsDbPanel === "columns" ? "is-active" : ""} ${hasCustomCols ? "has-indicator" : ""}" data-records-panel-btn="columns" title="표시 열 설정 (현재 ${visibleColCount}/${totalColCount}개 열 표시 중)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="2"></rect>
@@ -5470,6 +5454,10 @@ function renderRecordsDbView() {
                 </div>
               </div>
             </section>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0;flex-wrap:wrap;">
+              <button type="button" data-open-records-ocr="1" style="flex:1;min-width:130px;padding:8px 12px;border-radius:8px;border:none;background:#0284c7;color:#ffffff;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;">📷 OCR 촬영/입력</button>
+              <button type="button" data-open-records-excel="1" style="flex:1;min-width:130px;padding:8px 12px;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;">📊 엑셀 입력</button>
+            </div>
           </div>
         </div>
 
@@ -5596,6 +5584,10 @@ function renderRecordsDbView() {
               </div>
             </div>
           </section>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0;flex-wrap:wrap;">
+            <button type="button" data-open-records-ocr="1" style="flex:1;min-width:130px;padding:8px 12px;border-radius:8px;border:none;background:#0284c7;color:#ffffff;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;">📷 OCR 촬영/입력</button>
+            <button type="button" data-open-records-excel="1" style="flex:1;min-width:130px;padding:8px 12px;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;">📊 엑셀 입력</button>
+          </div>
         </div>
       </div>
 
