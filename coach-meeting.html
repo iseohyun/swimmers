@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>감독자회의 - Swimmers</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg">
+  <link rel="stylesheet" href="style.css?v=20261128v1" />
+  <link rel="stylesheet" href="sidebar.css?v=20261128v1" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-page, #f8fafc);
+    }
+    body.with-sidebar { padding-left: 0 !important; }
+    .gmdc-sidebar, #sidebarBackdrop, .btn-mobile-sidebar-toggle { display: none !important; }
+    .prospectus-page-container {
+      max-width: 960px;
+      margin: 20px auto 60px auto;
+      padding: 32px;
+      background: #ffffff;
+      border: 1px solid var(--border-color, #e2e8f0);
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    }
+    .prospectus-action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-light, #e2e8f0);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .coach-alert-red { color: #dc2626; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+    .coach-alert-blue { color: #1d4ed8; font-weight: 700; }
+    .coach-alert-blue-underline { color: #1d4ed8; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+    .dq-table th { background: #f0fdf4 !important; color: #14532d !important; border-color: #bbf7d0 !important; }
+    .dq-table tr:nth-child(odd) td { background: #f0fdf4; }
+    .dq-table td { border-color: #bbf7d0 !important; }
+    .schedule-rest-badge {
+      display: inline-block;
+      background: #dcfce7;
+      color: #15803d;
+      border: 1px solid #86efac;
+      padding: 1px 8px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 12.5px;
+    }
+    .no-data-card { text-align: center; padding: 64px 20px; color: #64748b; }
+    .no-data-card .no-data-icon { font-size: 40px; margin-bottom: 12px; }
+    .no-data-card h3 { margin: 0 0 6px; font-size: 18px; font-weight: 800; color: #334155; }
+    .no-data-card p { margin: 0; font-size: 13.5px; }
+    @media (max-width: 640px) {
+      .prospectus-page-container { margin: 10px 10px 40px 10px; padding: 18px 16px; }
+    }
+    @media print {
+      body { background: #ffffff !important; }
+      .prospectus-action-bar, .no-print { display: none !important; }
+      .prospectus-page-container { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="prospectus-page-container">
+    <div class="prospectus-action-bar no-print">
+      <div id="coachMetaBar" style="font-size: 13px; color: var(--text-muted); font-weight: 600;">
+        📋 감독자회의 자료
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" class="btn btn-secondary" onclick="window.print()" style="font-size: 12.5px;">
+          🖨️ 인쇄 / PDF 저장
+        </button>
+      </div>
+    </div>
+
+    <div class="rules-modal-body" id="coachMeetingBody" style="padding: 0;"></div>
+  </main>
+
+  <script type="module">
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v1";
+    import { COACH_MEETING_BY_COMP } from "./coach-meeting-content.js?v=20261128v1";
+
+    const compId = getActiveCompetitionIdFromUrlOrStorage();
+    const comp = getCompetitionById(compId);
+    const data = COACH_MEETING_BY_COMP[comp.id];
+
+    document.title = `감독자회의 - ${comp.shortTitle}`;
+    const metaEl = document.getElementById("coachMetaBar");
+    const bodyEl = document.getElementById("coachMeetingBody");
+
+    if (data && data.html) {
+      if (metaEl) metaEl.textContent = data.metaBar || `📋 ${comp.dateRange} · ${comp.venue}`;
+      if (bodyEl) bodyEl.innerHTML = data.html;
+    } else {
+      if (metaEl) metaEl.textContent = `📋 ${comp.dateRange} · ${comp.venue}`;
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="no-data-card">
+            <div class="no-data-icon">📋</div>
+            <h3>자료 없음</h3>
+            <p>${comp.shortTitle} 감독자회의 자료가 아직 등록되지 않았습니다.</p>
+          </div>`;
+      }
+    }
+  </script>
+</body>
+</html>

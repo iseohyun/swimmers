@@ -1,0 +1,1386 @@
+/* ==========================================================================
+   Geoje Swimmers - Compact Real-time Live Schedule Styles
+   2026 거제시장배 전국마스터즈 수영대회 콤팩트 대진표 & 실시간 진행 스타일
+   ========================================================================== */
+
+/* ─── Compact Realtime Controller Card (Always Fixed Top) ─────────────── */
+.live-main {
+  padding-top: 98px;
+}
+
+.live-controller-card {
+  position: fixed;
+  top: 6px;
+  left: 14px;
+  right: 14px;
+  z-index: 500;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 1행: [현재순번] [현재 종목] [평균 경기 진행속도] [현재 경기 이동] [휴게 시작] [자동갱신여부] [갱신대기시간(초)][즉시 새로고침 아이콘] */
+.ctrl-row-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 30px;
+}
+
+.ctrl-current-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  padding: 3px 9px;
+  background: #0284c7;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+
+.ctrl-current-no:hover {
+  background: #0369a1;
+}
+
+.ctrl-current-no.is-waiting {
+  background: #475569;
+  font-weight: 700;
+}
+
+.ctrl-current-no.is-break {
+  background: #10b981;
+}
+
+.ctrl-current-event {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctrl-pace-info {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: "Pretendard", monospace;
+  color: #bae6fd;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  padding: 3px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ctrl-sync-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.ctrl-action-btn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.ctrl-btn-goto {
+  background: rgba(2, 132, 199, 0.28);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #e0f2fe;
+}
+
+.ctrl-btn-goto:hover {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.ctrl-btn-break {
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  color: #6ee7b7;
+}
+
+.ctrl-btn-break:hover {
+  background: #10b981;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+.ctrl-btn-break.active {
+  background: #10b981;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+.ctrl-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s;
+}
+
+.ctrl-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.ctrl-icon-btn.active {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+.ctrl-countdown-badge {
+  min-width: 34px;
+  text-align: center;
+  font-size: 11.5px;
+  font-family: monospace;
+  font-weight: 800;
+  background: rgba(2, 132, 199, 0.35);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+
+.ctrl-countdown-badge.off {
+  opacity: 0.45;
+  background: rgba(148, 163, 184, 0.2);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #94a3b8;
+}
+
+/* 2행: [검색창] + 우리 선수 추천 드롭다운 */
+.ctrl-row-search {
+  position: relative;
+}
+
+.ctrl-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.ctrl-search-icon {
+  position: absolute;
+  left: 10px;
+  font-size: 13px;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.ctrl-search-box input {
+  width: 100%;
+  padding: 7px 32px 7px 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.95);
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  transition: all 0.15s;
+}
+
+.ctrl-search-box input:focus {
+  border-color: #38bdf8;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+}
+
+.ctrl-btn-clear {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: none;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 2px 5px;
+}
+
+/* 우리 선수 추천 드롭다운 */
+.swimmer-suggest-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+  padding: 8px 10px;
+  max-height: 220px;
+  overflow-y: auto;
+  z-index: 200;
+}
+
+.suggest-header {
+  font-size: 11px;
+  font-weight: 800;
+  color: #64748b;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.suggest-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.suggest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  transition: all 0.12s;
+}
+
+.suggest-chip.chip-mongkku {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #c2410c;
+}
+
+.suggest-chip.chip-mongkku:hover {
+  background: #ffedd5;
+  border-color: #f97316;
+}
+
+.suggest-chip.chip-yareu {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.suggest-chip.chip-yareu:hover {
+  background: #dbeafe;
+  border-color: #3b82f6;
+}
+
+/* ─── Compact Race Cards List ─────────────────────────────────────────── */
+.live-races-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 40px;
+}
+
+.race-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  scroll-margin-top: 115px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.race-card.state-running {
+  border: 2px solid #0284c7;
+  background: #f0f9ff;
+  box-shadow: 0 3px 12px rgba(2, 132, 199, 0.18);
+}
+
+.race-card.state-finished {
+  background: #f8fafc;
+  opacity: 0.78;
+}
+
+.race-card.state-finished:hover {
+  opacity: 1;
+}
+
+/* 녹색 휴게 race-card */
+.race-card.break-card {
+  background: #ecfdf5;
+  border: 2px solid #10b981;
+  box-shadow: 0 3px 12px rgba(16, 185, 129, 0.2);
+}
+
+.race-card.break-card.state-break-finished {
+  background: #f0fdf4;
+  border: 1.5px solid #6ee7b7;
+  box-shadow: none;
+  opacity: 0.86;
+}
+
+.rc-break-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #10b981;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.race-card.break-card.state-break-finished .rc-break-badge {
+  background: #059669;
+}
+
+.rc-break-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #065f46;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rc-btn-break-end {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 5px;
+  background: #10b981;
+  color: #ffffff;
+  border: 1px solid #059669;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+
+.rc-btn-break-end:hover:not(:disabled) {
+  background: #059669;
+}
+
+.rc-btn-break-end:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rc-btn-break-cancel {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+
+.rc-btn-break-cancel:hover {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+/* 1열: [index] [순번] [남/여] [종목] [시작시간][시작 아이콘][시작 취소 아이콘] */
+.rc-row-1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.rc-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-family: monospace;
+  flex-shrink: 0;
+}
+
+.race-card.state-running .rc-index {
+  background: #bae6fd;
+  color: #0369a1;
+}
+
+.race-card.state-finished .rc-index {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.rc-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.race-card.state-running .rc-no {
+  background: #0284c7;
+}
+
+.race-card.state-finished .rc-no {
+  background: #64748b;
+}
+
+.rc-gender {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.rc-gender-male {
+  background: #eff6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+}
+
+.rc-gender-female {
+  background: #fff1f2;
+  color: #e11d48;
+  border: 1px solid #fecdd3;
+}
+
+.rc-gender-mixed {
+  background: #f3e8ff;
+  color: #7c3aed;
+  border: 1px solid #ddd6fe;
+}
+
+.rc-event {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rc-right-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.rc-time {
+  font-size: 12px;
+  font-weight: 700;
+  font-family: monospace;
+  color: #0284c7;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  white-space: nowrap;
+}
+
+.race-card.state-running .rc-time {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.race-card.state-finished .rc-time {
+  color: #64748b;
+}
+
+.rc-btn-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.12s;
+}
+
+.rc-btn-icon:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.rc-btn-icon:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.rc-btn-start {
+  color: #0284c7;
+  border-color: #bae6fd;
+  background: #f0f9ff;
+}
+
+.rc-btn-start:hover:not(:disabled) {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+
+.rc-btn-start.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+
+.rc-btn-cancel {
+  color: #dc2626;
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.rc-btn-cancel:hover:not(:disabled) {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+/* 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)] */
+.rc-row-2 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rc-lane-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.rc-lane-cell.is-empty {
+  color: #cbd5e1;
+  background: #fcfcfd;
+  border-color: #f1f5f9;
+}
+
+.rc-lane-num {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.rc-lane-names {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 단체전 영자 여러 명일 때 줄바꿈 허용 */
+.rc-lane-cell.is-relay-cell .rc-lane-names {
+  white-space: normal;
+  line-height: 1.25;
+  font-size: 11.5px;
+}
+
+/* 우리팀 하이라이트: 거제몽꾸 = 주황색, 거제야르 = 파란색 */
+.rc-lane-cell.team-mongkku {
+  background: #ffedd5;
+  border: 1.5px solid #f97316;
+  color: #9a3412;
+  font-weight: 800;
+}
+
+.rc-lane-cell.team-mongkku .rc-lane-num {
+  color: #ea580c;
+}
+
+.rc-lane-cell.team-yareu {
+  background: #dbeafe;
+  border: 1.5px solid #3b82f6;
+  color: #1e40af;
+  font-weight: 800;
+}
+
+.rc-lane-cell.team-yareu .rc-lane-num {
+  color: #2563eb;
+}
+
+/* 학생 이름 클릭 인터랙션 */
+.student-clickable {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  border-radius: 3px;
+  padding: 0 2px;
+  transition: background 0.12s;
+}
+
+.student-clickable:hover {
+  background: rgba(37, 99, 235, 0.15);
+}
+
+/* ─── 학생 증명사진 & 전화번호 모달 팝업 ──────────────────────────────── */
+.student-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  padding: 16px;
+}
+
+.student-modal-card {
+  position: relative;
+  background: #ffffff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 280px;
+  padding: 20px 18px 18px;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.32);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  animation: modal-pop 0.18s ease-out;
+}
+
+@keyframes modal-pop {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.student-modal-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.student-modal-close:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.student-photo-wrap {
+  width: 140px;
+  height: 180px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #bfdbfe;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+}
+
+.student-photo-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.student-info-body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.student-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.student-name-line strong {
+  font-size: 18px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.student-meta-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 12px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.btn-copy-phone {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-copy-phone:hover {
+  background: #eff6ff;
+  border-color: #3b82f6;
+  color: #1d4ed8;
+}
+
+.btn-copy-phone.copied {
+  background: #ecfdf5;
+  border-color: #10b981;
+  color: #047857;
+}
+
+.btn-copy-phone .copy-hint {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+  background: #e2e8f0;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.btn-copy-phone.copied .copy-hint {
+  background: #a7f3d0;
+  color: #065f46;
+}
+
+/* ─── Toast Bar & Loading ─────────────────────────────────────────────── */
+.loading-placeholder {
+  text-align: center;
+  padding: 32px 16px;
+  color: #64748b;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.live-toast-bar {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0f172a;
+  color: #ffffff;
+  padding: 9px 18px;
+  border-radius: 24px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  z-index: 2100;
+}
+
+/* ─── Mobile Adjustments ──────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .race-card {
+    padding: 6px 8px;
+  }
+  .rc-event {
+    font-size: 12px;
+  }
+  .rc-lane-cell {
+    padding: 3px 5px;
+    font-size: 11.5px;
+  }
+  .rc-lane-cell.is-relay-cell .rc-lane-names {
+    font-size: 10.5px;
+  }
+}
+
+
+/* ─── 우리팀 대진표 이미지 저장 버튼 & 예정 휴식 카드 스타일 ──────────── */
+.ctrl-btn-download-img {
+  background: rgba(249, 115, 22, 0.24);
+  border: 1px solid rgba(251, 146, 60, 0.6);
+  color: #fed7aa;
+}
+
+.ctrl-btn-download-img:hover {
+  background: #f97316;
+  border-color: #fb923c;
+  color: #ffffff;
+}
+
+.race-card.break-card.state-break-scheduled {
+  background: #f0fdf4;
+  border: 1.5px dashed #10b981;
+  box-shadow: none;
+}
+
+.race-card.break-card.state-break-scheduled .rc-break-badge {
+  background: #0d9488;
+}
+
+.rc-btn-break-start {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 5px;
+  background: #0d9488;
+  color: #ffffff;
+  border: 1px solid #0f766e;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+
+.rc-btn-break-start:hover {
+  background: #0f766e;
+}
+
+
+/* 추천 드롭다운 닫기 버튼 */
+.suggest-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-close-suggest {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.btn-close-suggest:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+
+
+/* 전체 대진표 이미지 저장 버튼 */
+.ctrl-btn-download-all {
+  background: rgba(139, 92, 246, 0.25);
+  border: 1px solid rgba(167, 139, 250, 0.6);
+  color: #ddd6fe;
+}
+
+.ctrl-btn-download-all:hover {
+  background: #8b5cf6;
+  border-color: #a78bfa;
+  color: #ffffff;
+}
+
+
+/* ─── 마지막 경기 이후 [🏁 경기종료] 배너 카드 ─────────────────────────── */
+.race-card.finish-all-card {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2px solid #f59e0b;
+  box-shadow: 0 3px 12px rgba(245, 158, 11, 0.2);
+  margin-top: 4px;
+}
+
+.race-card.finish-all-card.state-finish-completed {
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  border: 2px solid #475569;
+  box-shadow: none;
+}
+
+.rc-finish-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 9px;
+  border-radius: 5px;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.race-card.finish-all-card.state-finish-completed .rc-finish-badge {
+  background: #0f172a;
+}
+
+.rc-finish-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #92400e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.race-card.finish-all-card.state-finish-completed .rc-finish-title {
+  color: #1e293b;
+}
+
+.rc-btn-finish-all {
+  height: 25px;
+  padding: 0 11px;
+  border-radius: 5px;
+  background: #d97706;
+  color: #ffffff;
+  border: 1px solid #b45309;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+
+.rc-btn-finish-all:hover:not(:disabled) {
+  background: #b45309;
+}
+
+.rc-btn-finish-all:disabled {
+  background: #475569;
+  border-color: #334155;
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.rc-btn-finish-cancel {
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+
+.rc-btn-finish-cancel:hover:not(:disabled) {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.rc-btn-finish-cancel:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+
+/* ─── DB 반영 대기 중(미동기화) 색상 힌트 (UI 레이아웃 변경 없음) ───────── */
+/* 상단 컨트롤 바 순번 배지 & 새로고침 아이콘 (주황/호박색) */
+.ctrl-current-no.is-pending-sync {
+  background: #d97706 !important;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45);
+}
+
+.ctrl-icon-btn.is-pending-sync {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+/* 진행 중인 경기 카드: DB 반영 전에는 주황/호박색, 반영 완료 시 기존 파란색(#0284c7) */
+.race-card.state-running.is-pending-sync {
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+  box-shadow: 0 3px 12px rgba(245, 158, 11, 0.22);
+}
+
+.race-card.state-running.is-pending-sync .rc-index {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.race-card.state-running.is-pending-sync .rc-no {
+  background: #d97706;
+}
+
+.race-card.state-running.is-pending-sync .rc-time {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.race-card.state-running.is-pending-sync .rc-btn-start.active {
+  background: #d97706;
+  border-color: #b45309;
+  color: #ffffff;
+}
+
+/* 진행 중인 휴게 카드: DB 반영 전 주황/호박색 힌트 */
+.race-card.break-card.state-break-running.is-pending-sync {
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+  box-shadow: 0 3px 12px rgba(245, 158, 11, 0.22);
+}
+
+.race-card.break-card.state-break-running.is-pending-sync .rc-break-badge {
+  background: #d97706;
+}
+
+/* 마지막 경기 종료 완료 카드: DB 반영 전 주황/호박색 힌트 */
+.race-card.finish-all-card.state-finish-completed.is-pending-sync {
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+}
+
+.race-card.finish-all-card.state-finish-completed.is-pending-sync .rc-finish-badge {
+  background: #d97706;
+}
+
+/* ─── 스크롤 시 하단 플로팅 전체 종목 순서 네비게이터 바 ─────────────────── */
+.floating-stroke-bar {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1450;
+  max-width: calc(100vw - 16px);
+  width: max-content;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  padding: 6px 10px 6px 12px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.38);
+  animation: fsb-slide-up 0.18s ease-out;
+}
+
+@keyframes fsb-slide-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.floating-stroke-bar.is-expanded {
+  border-radius: 16px;
+  padding: 12px 12px 8px 12px;
+  min-width: min(340px, calc(100vw - 20px));
+}
+
+.fsb-vertical-panel {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.32);
+  max-height: 58dvh;
+  overflow-y: auto;
+}
+
+.floating-stroke-bar.is-expanded .fsb-vertical-panel {
+  display: flex;
+}
+
+.fsb-vert-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 900;
+  color: #e2e8f0;
+  padding: 0 4px 4px 4px;
+}
+
+.fsb-vert-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.85);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.fsb-vert-step:hover {
+  border-color: #38bdf8;
+  background: rgba(2, 132, 199, 0.3);
+  color: #ffffff;
+}
+
+.fsb-vert-step.is-active {
+  background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+  border-color: #fed7aa;
+  color: #ffffff;
+  font-weight: 900;
+  box-shadow: 0 2px 10px rgba(234, 88, 12, 0.45);
+}
+
+.fsb-vert-step-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.fsb-vert-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fsb-vert-step.is-active .fsb-vert-num {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.fsb-vert-title {
+  white-space: nowrap;
+}
+
+.fsb-btn-expand {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #38bdf8;
+  background: rgba(2, 132, 199, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fsb-btn-expand:hover {
+  background: rgba(2, 132, 199, 0.42);
+  color: #ffffff;
+}
+
+.fsb-btn-expand.is-open {
+  background: #0284c7;
+  border-color: #7dd3fc;
+  color: #ffffff;
+}
+
+.fsb-inner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+}
+
+.fsb-current-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 900;
+  color: #38bdf8;
+  background: rgba(2, 132, 199, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  padding: 3px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fsb-steps-track {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 2px 0;
+}
+
+.fsb-steps-track::-webkit-scrollbar {
+  display: none;
+}
+
+.fsb-step-sep {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 800;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.fsb-step-chip {
+  flex-shrink: 0;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(30, 41, 59, 0.85);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.fsb-step-chip:hover {
+  border-color: #38bdf8;
+  color: #ffffff;
+  background: rgba(2, 132, 199, 0.35);
+}
+
+.fsb-step-chip.is-passed {
+  color: #94a3b8;
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(100, 116, 139, 0.25);
+}
+
+.fsb-step-chip.is-active {
+  background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+  color: #ffffff;
+  border: 1.5px solid #fed7aa;
+  font-weight: 900;
+  font-size: 12px;
+  padding: 3px 9px;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35), 0 2px 8px rgba(234, 88, 12, 0.5);
+  transform: translateY(-0.5px);
+}
+
+.fsb-btn-close {
+  flex-shrink: 0;
+  margin-left: 2px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(51, 65, 85, 0.85);
+  color: #f1f5f9;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.fsb-btn-close:hover {
+  background: #dc2626;
+  border-color: #fca5a5;
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .floating-stroke-bar {
+    bottom: 10px;
+    padding: 5px 8px;
+    border-radius: 14px;
+  }
+  .fsb-step-chip {
+    font-size: 11px;
+    padding: 2.5px 6px;
+  }
+  .fsb-step-chip.is-active {
+    font-size: 11.5px;
+    padding: 2.5px 7.5px;
+  }
+}

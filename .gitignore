@@ -1,0 +1,13 @@
+# 개인정보가 들어 있는 파일은 저장소에 올리지 않는다 (신청서·대진표 엑셀, 학생 사진)
+excel/
+photos/
+*.xlsx
+
+# Node & OS
+node_modules/
+.DS_Store
+Thumbs.db
+open-test-server.bat
+
+# Firestore 개인정보 정리 도구 (로컬 전용 1회성)
+pii-cleanup*

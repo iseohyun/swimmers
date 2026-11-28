@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <script>
+    (function() {
+      if (window.self === window.top) {
+        const search = new URLSearchParams(window.location.search);
+        const comp = search.get('comp') || 'busan-2026';
+        const div = search.get('div') === 'student' ? 'student' : 'adult';
+        window.location.replace(`index.html#/${comp}/${div}-live`);
+      }
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>⏱️ 실시간 대회 대진표 - Swimmers</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" media="print" onload="this.media='all'">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg">
+  <link rel="stylesheet" href="style.css?v=20261128v1">
+  <link rel="stylesheet" href="live-schedule.css?v=20261128v1">
+  <link rel="stylesheet" href="sidebar.css?v=20261128v1">
+  <style>
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      height: auto !important;
+      min-height: 100% !important;
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+      background-color: var(--bg-page, #f8fafc) !important;
+    }
+    body.with-sidebar { padding-left: 0 !important; }
+    .gmdc-sidebar, #sidebarBackdrop, .btn-mobile-sidebar-toggle { display: none !important; }
+    .app-container {
+      max-width: 100% !important;
+      padding: 10px 14px !important;
+      margin: 0 !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app-container">
+    <div class="live-main" id="liveMainContainer">
+      <section class="live-controller-card" id="liveControllerCard">
+        <div class="ctrl-row-top">
+          <span class="ctrl-current-no" id="ctrlCurrentNo" title="클릭 시 현재 진행 순번으로 스크롤 이동">대기</span>
+          <span class="ctrl-current-event" id="ctrlCurrentEvent">경기가 아직 시작되지 않았습니다</span>
+          <span class="ctrl-pace-info" id="ctrlPaceInfo" title="완료된 경기 기준 평균 소요시간 (기본: 개인 01:15 / 단체전 03:00)">평균 경기 진행속도:(01:15)(단체전:03:00)</span>
+
+          <div class="ctrl-sync-group">
+            <a id="btnScheduleSourceLink" href="#" target="_blank" rel="noopener noreferrer" class="ctrl-action-btn" style="display:none; text-decoration:none; background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;" title="연맹 공식 대진표 원문 공지 열기">🔗 공식 대진표</a>
+            <button type="button" class="ctrl-action-btn ctrl-btn-download-img" id="btnDownloadScheduleImage" title="현재 화면에 표시된 대진표를 이미지(PNG)로 다운로드합니다">🖼️ 대진표 저장</button>
+            <button type="button" class="ctrl-action-btn ctrl-btn-goto" id="btnScrollCurrentRace" title="현재 진행 중인 경기로 스크롤 이동">📍 현재 경기</button>
+            <button type="button" class="ctrl-action-btn ctrl-btn-break" id="btnStartBreak" title="현재 순서 다음에 녹색 휴게 카드를 추가하고 휴게를 시작합니다">☕ 휴게 시작</button>
+            <button type="button" class="ctrl-icon-btn active" id="btnAutoRefreshToggle" title="자동 갱신 켜기/끄기">
+              <span id="iconAutoRefresh">🔁</span>
+            </button>
+            <span class="ctrl-countdown-badge" id="countdownBadge" title="다음 자동 갱신까지 남은 시간(초)">10s</span>
+            <button type="button" class="ctrl-icon-btn" id="btnManualRefresh" title="즉시 새로고침">🔄</button>
+          </div>
+        </div>
+
+        <div class="ctrl-row-search">
+          <div class="ctrl-search-box" id="ctrlSearchBox">
+            <span class="ctrl-search-icon">🔍</span>
+            <input type="text" id="inputSearchSwimmer" placeholder="우리 팀·선수 이름 또는 순번·종목 검색 (클릭 시 추천)" autocomplete="off">
+            <button type="button" class="ctrl-btn-clear" id="btnClearSearch" style="display: none;" title="검색어 지우기">✕</button>
+            <div class="swimmer-suggest-dropdown" id="swimmerSuggestDropdown" style="display: none;"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="live-races-container" id="racesListContainer">
+        <div class="loading-placeholder">대진표 데이터를 불러오는 중입니다...</div>
+      </section>
+    </div>
+
+    <div class="student-modal-overlay" id="studentInfoModal" style="display: none;">
+      <div class="student-modal-card">
+        <button type="button" class="student-modal-close" id="btnCloseStudentModal" aria-label="닫기">✕</button>
+        <div class="student-info-body">
+          <div class="student-name-line">
+            <strong id="modalStudentName">-</strong>
+            <span class="student-meta-badge" id="modalStudentMeta">-</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="floating-stroke-bar" id="floatingStrokeOrderBar" style="display: none;" role="region" aria-label="전체 종목 진행 순서">
+      <div class="fsb-vertical-panel" id="fsbVerticalPanel"></div>
+      <div class="fsb-inner">
+        <button type="button" class="fsb-btn-expand" id="btnToggleFsbVertical" aria-expanded="false" title="클릭하여 전체 종목 순서도를 세로로 펼쳐 보기">전체순서보기 ▲</button>
+        <div class="fsb-steps-track" id="fsbStepsTrack"></div>
+        <button type="button" class="fsb-btn-close" id="btnCloseFloatingStrokeBar" title="전체 순서 바 닫기">닫기 ✕</button>
+      </div>
+    </div>
+
+    <div class="live-toast-bar" id="liveToastBar" style="display: none;">
+      <span class="toast-message" id="toastMessage">처리되었습니다.</span>
+    </div>
+  </div>
+
+  <script type="module" src="live-schedule.js?v=20261128v1"></script>
+</body>
+</html>

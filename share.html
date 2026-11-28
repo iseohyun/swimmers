@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>공유 - Swimmers</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg">
+  <link rel="stylesheet" href="style.css?v=20261128v1">
+  <link rel="stylesheet" href="sidebar.css?v=20261128v1">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    body.with-sidebar { padding-left: 0 !important; }
+    .gmdc-sidebar, #sidebarBackdrop, .btn-mobile-sidebar-toggle { display: none !important; }
+
+    .share-container {
+      max-width: 960px;
+      margin: 28px auto 60px;
+      padding: 0 16px;
+      box-sizing: border-box;
+    }
+    .share-page-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .share-page-header h1 {
+      font-size: 24px;
+      font-weight: 900;
+      color: #0f172a;
+      margin: 0 0 6px;
+      letter-spacing: -0.02em;
+    }
+    .share-page-header p {
+      font-size: 14px;
+      font-weight: 600;
+      color: #64748b;
+      margin: 0;
+    }
+
+    .share-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .share-card {
+      background: #ffffff;
+      border-radius: 20px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+      padding: 26px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .share-card.is-photo-card {
+      border-color: #bbf7d0;
+      background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 42%);
+    }
+    .share-card.is-source-card {
+      border-color: #bfdbfe;
+      background: linear-gradient(180deg, #eff6ff 0%, #ffffff 42%);
+    }
+
+    .share-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .share-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .share-badge.photo-badge {
+      background: #dcfce7;
+      color: #15803d;
+      border-color: #86efac;
+    }
+
+    .share-title {
+      font-size: 19px;
+      font-weight: 900;
+      color: #0f172a;
+      margin: 0 0 6px;
+      letter-spacing: -0.02em;
+    }
+    .share-subtitle {
+      font-size: 13.5px;
+      color: #475569;
+      margin: 0;
+      line-height: 1.55;
+      word-break: keep-all;
+      font-weight: 600;
+    }
+
+    .url-display-box {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .url-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e293b;
+      word-break: break-all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      flex: 1;
+    }
+
+    .share-icon-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-icon-share {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 44px;
+      padding: 0 16px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      text-decoration: none;
+      transition: all 0.16s ease;
+      flex: 1;
+      min-width: 130px;
+    }
+    .btn-icon-share:hover {
+      transform: translateY(-1px);
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+    .btn-icon-share.primary {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.24);
+    }
+    .btn-icon-share.primary:hover {
+      background: #0369a1;
+    }
+    .btn-icon-share.photo-primary {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.22);
+    }
+    .btn-icon-share.photo-primary:hover {
+      background: #15803d;
+    }
+
+    .band-invite-box {
+      background: #f8fafc;
+      border: 1px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #1e293b;
+      font-weight: 600;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .band-code-pill {
+      display: inline-block;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 900;
+      color: #0f172a;
+      background: #fef9c3;
+      border: 1px solid #fde047;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .empty-share-box {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 14px;
+      padding: 36px 20px;
+      text-align: center;
+      color: #64748b;
+    }
+    .empty-share-box strong {
+      display: block;
+      font-size: 16px;
+      font-weight: 800;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    .empty-share-box span {
+      font-size: 13px;
+    }
+
+    .share-toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 9999;
+    }
+    .share-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      .share-cards-grid { grid-template-columns: 1fr; }
+      .share-card { padding: 22px 18px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="share-container">
+    <header class="share-page-header">
+      <h1 id="shareHeading">📤 공유</h1>
+      <p id="shareSubheading">포털 링크 및 경기 사진·영상 공유</p>
+    </header>
+
+    <div class="share-cards-grid" id="shareCardsGrid"></div>
+  </div>
+
+  <div class="share-toast" id="shareToast">클립보드에 복사되었습니다.</div>
+
+  <script type="module">
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v1";
+
+    const compId = getActiveCompetitionIdFromUrlOrStorage();
+    const comp = getCompetitionById(compId);
+
+    document.title = `공유 - ${comp.shortTitle}`;
+    document.getElementById("shareHeading").textContent = `📤 ${comp.shortTitle} 공유`;
+    document.getElementById("shareSubheading").textContent = `${comp.fullTitle} 포털 및 사진 공유`;
+
+    const portalUrl = (() => {
+      try {
+        const base = window.location.href.split("share.html")[0];
+        return `${base}index.html#/${comp.id}/adult-live`;
+      } catch (e) {
+        return window.location.origin + "/";
+      }
+    })();
+
+    const SVG_SHARE = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>`;
+    const SVG_COPY = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+    const SVG_LINK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>`;
+
+    const grid = document.getElementById("shareCardsGrid");
+
+    const portalCardHtml = `
+      <div class="share-card">
+        <div>
+          <div class="share-badge">🌐 포털 공유</div>
+          <h2 class="share-title">${comp.shortTitle} 포털</h2>
+          <p class="share-subtitle">실시간 대진표, 모집요강, 감독자회의 및 대회결과를 바로 확인할 수 있는 포털 링크입니다.</p>
+        </div>
+        <div class="url-display-box">
+          <span class="url-text">${portalUrl}</span>
+        </div>
+        <div class="share-icon-actions">
+          <button type="button" class="btn-icon-share primary" id="btnSharePortalNative" title="공유 서랍 열기" aria-label="포털 공유 서랍 열기">
+            ${SVG_SHARE}<span>공유서랍</span>
+          </button>
+          <button type="button" class="btn-icon-share" id="btnCopyPortalUrl" title="클립보드에 복사" aria-label="포털 링크 클립보드 복사">
+            ${SVG_COPY}<span>복사</span>
+          </button>
+        </div>
+      </div>
+    `;
+
+    let photoCardHtml = "";
+    if (comp.photoShare) {
+      const ps = comp.photoShare;
+      photoCardHtml = `
+        <div class="share-card is-photo-card">
+          <div>
+            <div class="share-badge photo-badge">📸 사진 공유</div>
+            <h2 class="share-title">${ps.title}</h2>
+            <p class="share-subtitle">${ps.subtitle}</p>
+          </div>
+          <div>
+            ${ps.code ? `<div class="band-code-pill">초대 코드: ${ps.code}</div>` : ""}
+            <div class="url-display-box">
+              <span class="url-text">${ps.url}</span>
+            </div>
+          </div>
+          <div class="share-icon-actions">
+            <button type="button" class="btn-icon-share photo-primary" id="btnSharePhotoNative" title="공유 서랍 열기" aria-label="사진 공유 서랍 열기">
+              ${SVG_SHARE}<span>공유서랍</span>
+            </button>
+            <button type="button" class="btn-icon-share" id="btnCopyPhotoUrl" title="클립보드에 복사" aria-label="사진 공유 링크 복사">
+              ${SVG_COPY}<span>복사</span>
+            </button>
+            <a href="${ps.url}" target="_blank" rel="noopener noreferrer" class="btn-icon-share" style="flex: 0 0 auto; min-width: auto; padding: 0 14px;" title="새 창으로 열기">
+              ${SVG_LINK}<span>열기</span>
+            </a>
+          </div>
+        </div>
+      `;
+    } else {
+      photoCardHtml = `
+        <div class="share-card is-photo-card">
+          <div>
+            <div class="share-badge photo-badge">📸 사진 공유</div>
+            <h2 class="share-title">경기 사진·영상 공유</h2>
+            <p class="share-subtitle">${comp.shortTitle} 사진 및 영상 공유 링크 안내</p>
+          </div>
+          <div class="empty-share-box">
+            <strong>자료 없음</strong>
+            <span>등록된 사진 공유 링크가 아직 없습니다.</span>
+          </div>
+        </div>
+      `;
+    }
+
+    let sourceCardHtml = "";
+    if (comp.scheduleSourceUrl) {
+      sourceCardHtml = `
+        <div class="share-card is-source-card">
+          <div>
+            <div class="share-badge">📋 공식 대진표 원문</div>
+            <h2 class="share-title">${comp.scheduleSourceLabel || "공식 대진표 공지"}</h2>
+            <p class="share-subtitle">연맹 공식 홈페이지에 게시된 대진표 공지 링크입니다.</p>
+          </div>
+          <div class="url-display-box">
+            <span class="url-text">${comp.scheduleSourceUrl}</span>
+          </div>
+          <div class="share-icon-actions">
+            <button type="button" class="btn-icon-share primary" id="btnShareSourceNative" title="공유 서랍 열기">
+              ${SVG_SHARE}<span>공유서랍</span>
+            </button>
+            <button type="button" class="btn-icon-share" id="btnCopySourceUrl" title="클립보드에 복사">
+              ${SVG_COPY}<span>복사</span>
+            </button>
+            <a href="${comp.scheduleSourceUrl}" target="_blank" rel="noopener noreferrer" class="btn-icon-share" style="flex: 0 0 auto; min-width: auto; padding: 0 14px;" title="원문 열기">
+              ${SVG_LINK}<span>열기</span>
+            </a>
+          </div>
+        </div>
+      `;
+    }
+
+    grid.innerHTML = portalCardHtml + photoCardHtml + sourceCardHtml;
+
+    function showToast(msg) {
+      const toast = document.getElementById("shareToast");
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove("show"), 2300);
+    }
+
+    async function copyText(text, msg) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(msg);
+      } catch (err) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(msg);
+      }
+    }
+
+    async function openNativeShare({ title, text, url, fallbackCopyText }) {
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, text, url });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      await copyText(fallbackCopyText || url, "📋 공유 서랍 미지원 환경이라 클립보드에 복사했습니다.");
+    }
+
+    document.getElementById("btnCopyPortalUrl")?.addEventListener("click", () => {
+      copyText(portalUrl, "📋 포털 링크가 클립보드에 복사되었습니다.");
+    });
+    document.getElementById("btnSharePortalNative")?.addEventListener("click", () => {
+      openNativeShare({
+        title: `${comp.shortTitle} - Swimmers`,
+        text: `${comp.fullTitle} 실시간 대진표 및 대회 기록 포털`,
+        url: portalUrl
+      });
+    });
+
+    if (comp.photoShare) {
+      const ps = comp.photoShare;
+      document.getElementById("btnCopyPhotoUrl")?.addEventListener("click", () => {
+        copyText(ps.inviteText || ps.url, "📋 사진 공유 정보가 클립보드에 복사되었습니다.");
+      });
+      document.getElementById("btnSharePhotoNative")?.addEventListener("click", () => {
+        openNativeShare({
+          title: ps.title,
+          text: ps.inviteText || ps.subtitle,
+          url: ps.url,
+          fallbackCopyText: ps.inviteText || ps.url
+        });
+      });
+    }
+
+    if (comp.scheduleSourceUrl) {
+      document.getElementById("btnCopySourceUrl")?.addEventListener("click", () => {
+        copyText(comp.scheduleSourceUrl, "📋 공식 대진표 링크가 클립보드에 복사되었습니다.");
+      });
+      document.getElementById("btnShareSourceNative")?.addEventListener("click", () => {
+        openNativeShare({
+          title: `${comp.shortTitle} 공식 대진표`,
+          text: `${comp.fullTitle} 공식 대진표 공지`,
+          url: comp.scheduleSourceUrl
+        });
+      });
+    }
+  </script>
+</body>
+</html>
