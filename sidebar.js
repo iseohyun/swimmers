@@ -1028,6 +1028,14 @@ export function initSidebar() {
   attachCallAlertListener(activeCompId);
   startAppUpdateWatcher();
 
+  // 가상모드 활성화 시 최상위 화면 외곽 2px 빨간 테두리 동기화
+  const syncVirtualModeFrameClass = () => {
+    const vOn = isVirtualModeActive();
+    document.documentElement.classList.toggle("is-virtual-mode", vOn);
+    document.body.classList.toggle("is-virtual-mode", vOn);
+  };
+  syncVirtualModeFrameClass();
+
   // 알림 권한이 이미 허용되어 있고 내 이름이 설정되어 있으면 백그라운드 푸시 토큰 자동 등록 + 온라인 하트비트
   const sendPresenceNow = () => {
     const curName = getMySwimmerName(activeCompId);
@@ -1049,6 +1057,7 @@ export function initSidebar() {
   window.addEventListener("focus", sendPresenceNow);
   window.addEventListener("storage", (e) => {
     if (e.key && (e.key.startsWith("swimmers_my_name_v1_") || e.key === "swimmers_virtual_mode_v1" || e.key === "swimmers_virtual_link_v1")) {
+      syncVirtualModeFrameClass();
       if (e.key.startsWith("swimmers_my_name_v1_") && !e.newValue) {
         onboardingClosedThisSession = false;
       }

@@ -4,7 +4,8 @@
 // ==========================================================================
 
 import { getRacesData } from "./races-data.js?v=20261129v22";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v22";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v23";
+import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261129v24";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -3193,9 +3194,18 @@ function renderResultAnalysisView() {
 // ==========================================================================
 //  성인부 (25일) 결과 분석: 공식 기록지 492건 완비 + 경기 진행 재생 + 우리팀 하이라이트 + 1위 추이 + 상세분석
 // ==========================================================================
-const ADULT_RESULTS_STORAGE_KEY = "gmdc_adult_results_2026_official_v1";
-const ADULT_RESULTS_FIRESTORE_COL = "attendance";
-const ADULT_RESULTS_FIRESTORE_DOC = "adult_results_2026";
+const IS_VIRTUAL_OCR_MODE = (() => {
+  try { return localStorage.getItem("swimmers_virtual_mode_v1") === "true"; } catch (e) { return false; }
+})();
+const ADULT_RESULTS_STORAGE_KEY = IS_VIRTUAL_OCR_MODE
+  ? `swimmers_virtual_adult_results_${ACTIVE_COMP_ID}_v1`
+  : (ACTIVE_COMP_ID === "geoje-2026" ? "gmdc_adult_results_2026_official_v1" : `swimmers_adult_results_${ACTIVE_COMP_ID}_v1`);
+const ADULT_RESULTS_FIRESTORE_COL = (ACTIVE_COMP_ID === "geoje-2026" && !IS_VIRTUAL_OCR_MODE)
+  ? "attendance"
+  : "competition_live_status";
+const ADULT_RESULTS_FIRESTORE_DOC = IS_VIRTUAL_OCR_MODE
+  ? `virtual_ocr_results_${ACTIVE_COMP_ID}_adult`
+  : (ACTIVE_COMP_ID === "geoje-2026" ? "adult_results_2026" : `ocr_results_${ACTIVE_COMP_ID}_adult`);
 
 const ADULT_RESULT_COLUMNS = [
   { key: "matchNo", label: "경기번호", width: "74px",  align: "center" },
@@ -3241,6 +3251,9 @@ let adultStandingsByRaceCache = new Map();
 
 function buildDefaultAdultInputsClone() {
   const cloned = {};
+  if (ACTIVE_COMP_ID !== "geoje-2026" || IS_VIRTUAL_OCR_MODE) {
+    return cloned;
+  }
   for (const [k, v] of Object.entries(DEFAULT_ADULT_OFFICIAL_INPUTS || {})) {
     cloned[k] = {
       sec: String(v.sec ?? ""),
@@ -3316,7 +3329,10 @@ function updateAdultSyncBadgeDOM() {
     badge.textContent = "로컬 저장 완료 (인터넷 연결 시 자동 동기화)";
   } else {
     badge.classList.add("is-synced");
-    badge.textContent = "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> 공식 기록지 492 / 492건 완비 · 실시간 동기화";
+    const totalCount = buildAdultScheduleEntriesBase().length;
+    const enteredCount = Object.values(adultResultInputs || {}).filter(v => v && (String(v.sec ?? "").trim() !== "" || String(v.note ?? "").trim() !== "")).length;
+    const modeTag = IS_VIRTUAL_OCR_MODE ? "[가상DB] " : "";
+    badge.innerHTML = `<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> ${modeTag}기록 ${enteredCount} / ${totalCount}건 입력 · 실시간 동기화`;
   }
 }
 
@@ -3336,7 +3352,7 @@ async function flushAdultResultsToFirestore() {
   if (dirtyAdultEntryKeys.size === 0) {
     adultSyncState = "synced";
     updateAdultSyncBadgeDOM();
-    return;
+    return { ok: true, count: 0 };
   }
 
   const keysToSync = [...dirtyAdultEntryKeys];
@@ -3354,6 +3370,7 @@ async function flushAdultResultsToFirestore() {
       docRef,
       {
         entries: entriesPayload,
+        compId: ACTIVE_COMP_ID,
         updated_at: new Date().toISOString()
       },
       { merge: true }
@@ -3361,10 +3378,12 @@ async function flushAdultResultsToFirestore() {
     keysToSync.forEach(k => dirtyAdultEntryKeys.delete(k));
     adultSyncState = dirtyAdultEntryKeys.size > 0 ? "syncing" : "synced";
     updateAdultSyncBadgeDOM();
+    return { ok: true, count: keysToSync.length };
   } catch (err) {
     console.warn("[AdultResults] Firestore sync deferred:", err);
     adultSyncState = "offline";
     updateAdultSyncBadgeDOM();
+    return { ok: false, error: err?.message || String(err) };
   }
 }
 
@@ -5264,8 +5283,24 @@ function buildRecordsDbDesktopTopBarHtml() {
 
   return `
     <div class="records-db-desktop-bar">
-      <span class="records-db-brand-title"><svg class="brand-swimmer-svg" width="21" height="21" viewBox="0 0 447 447" aria-hidden="true" style="display:block;flex-shrink:0;"><rect width="447" height="447" rx="96" fill="#b8c0c2"/><path fill="#010ca8" d="M 20.5 262.2 C 20.5 255.4 28.2 251.9 36.8 246.8 C 43.6 242.5 48.8 238.7 53.9 238.7 C 57.3 238.7 59.0 241.6 64.2 241.1 C 73.6 239.9 94.2 239.1 114.7 239.1 C 125.0 239.1 130.1 243.9 137.8 243.4 C 154.1 241.6 179.8 225.4 203.8 223.7 C 220.9 222.8 234.6 223.3 242.3 221.1 C 248.3 218.9 252.6 213.7 256.0 209.1 C 249.2 203.4 240.6 196.3 233.8 193.7 C 224.4 192.0 208.9 192.0 199.5 193.2 C 196.1 195.4 194.4 198.0 191.0 197.6 C 185.8 196.6 181.5 190.8 173.8 189.7 C 173.8 186.8 181.5 184.3 193.5 183.9 C 207.2 183.6 218.4 180.5 229.5 180.5 C 241.5 180.5 256.0 188.0 271.5 193.2 C 284.3 197.6 293.7 203.1 300.6 206.5 C 304.9 198.0 310.9 186.8 319.4 186.8 C 330.2 186.8 342.2 197.1 342.9 209.6 C 339.1 210.8 336.0 211.3 334.9 213.7 C 333.1 217.2 330.9 220.2 329.2 222.8 C 338.3 227.9 347.7 230.9 361.4 230.9 C 382.0 230.9 407.7 236.0 426.5 242.5 C 416.2 244.9 388.8 246.8 364.8 246.3 C 337.4 245.6 310.0 243.4 291.2 244.2 C 287.7 250.2 286.9 257.1 278.3 259.3 C 258.6 261.7 227.8 260.0 203.8 261.3 C 179.8 262.7 159.3 266.8 142.1 266.5 C 125.0 266.1 114.7 260.0 97.6 258.8 C 80.5 257.6 66.8 257.6 53.0 261.0 C 41.1 263.9 28.2 263.9 20.5 262.2 Z"/></svg><span>거제시장배 2026</span></span>
+      <span class="records-db-brand-title"><img src="logo-swimmer.svg?v=20261129v24" alt="" width="21" height="21" style="display:block;flex-shrink:0;"><span>${escapeHtml(ACTIVE_COMP.shortTitle || ACTIVE_COMP.title)}</span></span>
       <div class="records-db-icon-group">
+        <button type="button" class="btn-records-top-icon" id="btnRecordsExcelImport" data-open-records-excel="1" title="공식 기록지 엑셀(.xlsx/.xls/.csv) 일괄 입력" style="background:#059669;color:#ffffff;border-color:#059669;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="16" y2="17"></line>
+          </svg>
+          <span class="btn-icon-label">엑셀 입력</span>
+        </button>
+        <button type="button" class="btn-records-top-icon" id="btnRecordsOcrImport" data-open-records-ocr="1" title="기록지 사진·카메라 OCR 자동 입력" style="background:#0284c7;color:#ffffff;border-color:#0284c7;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+          <span class="btn-icon-label">OCR 촬영/입력</span>
+        </button>
         <button type="button" class="btn-records-top-icon ${activeRecordsDbPanel === "columns" ? "is-active" : ""} ${hasCustomCols ? "has-indicator" : ""}" data-records-panel-btn="columns" title="표시 열 설정 (현재 ${visibleColCount}/${totalColCount}개 열 표시 중)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="2"></rect>
@@ -5448,6 +5483,7 @@ function renderRecordsDbView() {
     `;
 
     renderAdultScheduleTableRows();
+    updateAdultSyncBadgeDOM();
     updateRecordsDbPanelsAndIconsDOM();
     return;
   }
@@ -5716,8 +5752,12 @@ function renderAll() {
         document.getElementById("viewContainerRecords"),
         "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><ellipse cx='12' cy='5' rx='9' ry='3'/><path d='M21 12c0 1.66-4 3-9 3s-9-1.34-9-3'/><path d='M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5'/></svg>",
         `${ACTIVE_COMP.shortTitle} ${currentDivision === "adult" ? "성인부" : "학생부"} 기록지DB`,
-        "공식 기록지 DB 자료가 아직 등록되지 않았습니다."
+        "공식 기록지 DB 자료가 아직 등록되지 않았습니다. 아래 버튼으로 기록지 사진을 촬영·업로드해 OCR 입력할 수 있습니다."
       );
+      const recWrap = document.getElementById("viewContainerRecords")?.querySelector(".progress-card-section");
+      if (recWrap) {
+        recWrap.insertAdjacentHTML("beforeend", `<div style="margin-top:18px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><button type="button" data-open-records-excel="1" style="padding:10px 18px;border-radius:10px;border:none;background:#059669;color:#ffffff;font-size:13.5px;font-weight:800;cursor:pointer;">📊 기록지 엑셀 입력</button><button type="button" data-open-records-ocr="1" style="padding:10px 18px;border-radius:10px;border:none;background:#0284c7;color:#ffffff;font-size:13.5px;font-weight:800;cursor:pointer;">📷 기록지 OCR 촬영/입력</button></div>`);
+      }
     }
   }
   if (currentSubTab !== "records") {
@@ -6065,6 +6105,61 @@ function bindEvents() {
 
     if (e.target.closest("#btnAdultDownloadMp4")) {
       exportStandingsAnimationMp4("adult");
+      return;
+    }
+
+    const isOcrTrigger = Boolean(e.target.closest("[data-open-records-ocr]"));
+    const isExcelTrigger = Boolean(e.target.closest("[data-open-records-excel]"));
+    if (isOcrTrigger || isExcelTrigger) {
+      const isAdultDiv = currentDivision === "adult";
+      const targetCol = isAdultDiv ? ADULT_RESULTS_FIRESTORE_COL : "competition_live_status";
+      const targetDoc = isAdultDiv
+        ? ADULT_RESULTS_FIRESTORE_DOC
+        : `${IS_VIRTUAL_OCR_MODE ? "virtual_" : ""}ocr_results_${ACTIVE_COMP_ID}_student`;
+
+      const openFn = isExcelTrigger ? openRecordsExcelImportModal : openRecordsOcrModal;
+      openFn({
+        compTitle: ACTIVE_COMP.fullTitle || ACTIVE_COMP.title,
+        divisionLabel: isAdultDiv ? "성인부" : "학생부",
+        firestoreTargetLabel: `${targetCol}/${targetDoc}`,
+        racesData: isAdultDiv ? ADULT_RACES_DATA : STUDENT_RACES_DATA,
+        existingInputs: isAdultDiv ? adultResultInputs : {},
+        onApply: async (rows) => {
+          const now = Date.now();
+          if (isAdultDiv) {
+            for (const r of rows) {
+              adultResultInputs[r.entryKey] = {
+                sec: String(r.sec ?? ""),
+                note: String(r.note ?? ""),
+                updatedAt: now
+              };
+              dirtyAdultEntryKeys.add(r.entryKey);
+            }
+            saveAdultResultsToLocal();
+            patchAdultInputsAndResultsFromState();
+            return await flushAdultResultsToFirestore();
+          }
+          const entriesPayload = {};
+          for (const r of rows) {
+            entriesPayload[r.entryKey] = {
+              sec: String(r.sec ?? ""),
+              note: String(r.note ?? ""),
+              updatedAt: now
+            };
+          }
+          try {
+            const { db, doc, setDoc } = await getAdultFirestoreDeps();
+            await setDoc(doc(db, targetCol, targetDoc), {
+              entries: entriesPayload,
+              compId: ACTIVE_COMP_ID,
+              updated_at: new Date().toISOString()
+            }, { merge: true });
+            return { ok: true, count: rows.length };
+          } catch (err) {
+            return { ok: false, error: err?.message || String(err) };
+          }
+        }
+      });
       return;
     }
 
@@ -6685,7 +6780,7 @@ function bindCompFloatingStrokeBarEvents() {
   });
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+function bootstrapCompetitionResultPage() {
   if (window.self !== window.top) {
     document.body.classList.add("is-embedded-iframe");
     document.body.classList.toggle("is-parent-mobile", isParentMobileHeaderVisible());
@@ -6697,4 +6792,10 @@ document.addEventListener("DOMContentLoaded", () => {
   renderAll();
   syncRouteWithParentAndUrl();
   postRecordsDbHeaderStateToParent();
-});
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootstrapCompetitionResultPage);
+} else {
+  bootstrapCompetitionResultPage();
+}

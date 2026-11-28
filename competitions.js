@@ -49,7 +49,7 @@ export const COMPETITIONS = [
     },
     hasRecordsDb: {
       student: false,
-      adult: false
+      adult: true
     },
     liveDocIds: {
       student: "live_status_busan_2026_student",
