@@ -8,9 +8,9 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v20">
-  <link rel="stylesheet" href="style.css?v=20261129v20">
-  <link rel="stylesheet" href="sidebar.css?v=20261129v20">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v21">
+  <link rel="stylesheet" href="style.css?v=20261129v21">
+  <link rel="stylesheet" href="sidebar.css?v=20261129v21">
   <style>
     html, body {
       margin: 0;
@@ -552,8 +552,8 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v20";
-    import { getRacesData } from "./races-data.js?v=20261129v20";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v21";
+    import { getRacesData } from "./races-data.js?v=20261129v21";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -583,7 +583,7 @@
       isContactPickerSupported,
       pickContactsFromDevice,
       resolveMatchedTeamSwimmers
-    } from "./user-team-store.js?v=20261129v20";
+    } from "./user-team-store.js?v=20261129v21";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -968,13 +968,12 @@
                   : '가상모드를 켜면 운영 DB에 영향을 주지 않고 대진표 진행과 호출 알림을 테스트할 수 있습니다. (기본: 가상 링크모드)'}
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" id="btnToggleVirtualLink" class="btn-setting-icon ${linkOn ? 'is-alert-on' : 'is-secondary'}" title="${linkOn ? '가상 링크모드 ON (클릭 시 단독모드)' : '단독모드 (클릭 시 가상 링크모드)'}" aria-label="가상 링크모드 전환" style="width:auto;padding:0 12px;gap:5px;font-size:12.5px;font-weight:800;">
-                <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                <span>${linkOn ? '가상 링크' : '단독모드'}</span>
-              </button>
-              <button type="button" id="btnToggleVirtualMode" class="btn-setting-primary" style="min-width:130px;background:${on ? '#dc2626' : '#0284c7'};">
+            <div style="display:inline-flex;align-items:stretch;gap:0;">
+              <button type="button" id="btnToggleVirtualMode" class="btn-setting-primary" style="min-width:124px;background:${on ? '#dc2626' : '#0284c7'};border-radius:10px 0 0 10px;">
                 ${on ? '가상모드 OFF' : '가상모드 ON'}
+              </button>
+              <button type="button" id="btnToggleVirtualLink" class="btn-setting-icon ${linkOn ? 'is-alert-on' : 'is-secondary'}" title="${linkOn ? '가상 링크모드 ON (클릭 시 단독모드)' : '단독모드 (클릭 시 가상 링크모드)'}" aria-label="가상 링크모드 전환" style="width:42px;height:auto;border-radius:0 10px 10px 0;border-left:none;">
+                <svg class="ui-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
               </button>
             </div>
           </div>
@@ -1101,7 +1100,7 @@
     refreshNotifToggleButton();
 
     if (activeTab === "team") {
-      import("./auth.js?v=20261129v20").then(authMod => {
+      import("./auth.js?v=20261129v21").then(authMod => {
         const applyLoggedInAccountUI = (u) => {
           const isLoggedIn = Boolean(u && (u.uid || u.email));
           const provider = isLoggedIn ? getLoginProviderLabel(u) : "";

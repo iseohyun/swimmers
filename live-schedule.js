@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v20";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v20";
+import { getRacesData } from "./races-data.js?v=20261129v21";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v21";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -18,7 +18,7 @@ import {
   callSwimmerByName,
   sendCallAlert,
   sendAutoRaceCallNotifications
-} from "./user-team-store.js?v=20261129v20";
+} from "./user-team-store.js?v=20261129v21";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -50,7 +50,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v20";
+} from "./live-service.js?v=20261129v21";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -377,7 +377,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v20")
+  import("./auth.js?v=20261129v21")
     .then(mod => {
       liveAuthMod = mod;
       return mod.initAuth();
@@ -419,12 +419,13 @@ function renderVirtualModeBanner() {
     bar.id = 'virtualModeHeader';
     bar.className = 'virtual-mode-abs-header';
     bar.innerHTML = `
-      <button type="button" id="btnVirtualLinkToggle" class="virtual-hdr-btn ${linkOn ? 'virtual-hdr-btn-link-on' : 'virtual-hdr-btn-link-off'}" title="${linkOn ? '가상 링크모드 ON (가상모드 사용자끼리 순번·알림 동기화 · 클릭 시 단독모드)' : '가상 단독모드 (내 기기에서만 동작 · 클릭 시 가상 링크모드)'}" aria-label="가상 링크모드 전환">
-        <svg class="ui-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-        <span>${linkOn ? '링크' : '단독'}</span>
-      </button>
       <button type="button" id="btnVirtualReset" class="virtual-hdr-btn virtual-hdr-btn-reset">진행 초기화</button>
-      <button type="button" id="btnVirtualTurnOff" class="virtual-hdr-btn virtual-hdr-btn-off">가상모드 OFF</button>
+      <div class="virtual-mode-split-group">
+        <button type="button" id="btnVirtualTurnOff" class="virtual-hdr-btn virtual-hdr-btn-off">가상모드 OFF</button>
+        <button type="button" id="btnVirtualLinkToggle" class="virtual-hdr-btn ${linkOn ? 'virtual-hdr-btn-link-on' : 'virtual-hdr-btn-link-off'}" title="${linkOn ? '가상 링크모드 ON (클릭 시 단독모드)' : '가상 단독모드 (클릭 시 가상 링크모드)'}" aria-label="가상 링크모드 전환">
+          <svg class="ui-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </button>
+      </div>
     `;
     elLiveControllerCard.appendChild(bar);
     bar.querySelector('#btnVirtualLinkToggle')?.addEventListener('click', () => {

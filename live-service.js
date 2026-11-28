@@ -3,8 +3,8 @@
 // 대회 당일 실시간 경기 순서, 시간 추론, 로컬 우선(Offline-First) & 스마트 병합 서비스
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v20";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v20";
+import { getRacesData } from "./races-data.js?v=20261129v21";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v21";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -14,8 +14,8 @@ let RESTORED_STUDENT_LIVE_STATUS_2026 = null;
 let RESTORED_ADULT_LIVE_STATUS_2026 = null;
 if (ACTIVE_COMP_ID === "geoje-2026") {
   const [stuMod, aduMod] = await Promise.all([
-    import("./student-live-restored-2026.js?v=20261129v20"),
-    import("./adult-live-restored-2026.js?v=20261129v20")
+    import("./student-live-restored-2026.js?v=20261129v21"),
+    import("./adult-live-restored-2026.js?v=20261129v21")
   ]);
   RESTORED_STUDENT_LIVE_STATUS_2026 = stuMod.RESTORED_STUDENT_LIVE_STATUS_2026;
   RESTORED_ADULT_LIVE_STATUS_2026 = aduMod.RESTORED_ADULT_LIVE_STATUS_2026;
@@ -31,7 +31,7 @@ let firestoreDepsPromise = null;
 async function getFirestoreDeps() {
   if (!firestoreDepsPromise) {
     firestoreDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v20"),
+      import("./firebase-config.js?v=20261129v21"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfgMod, fsMod]) => {
       const db = fsMod.getFirestore(cfgMod.firebaseApp);
@@ -675,7 +675,11 @@ export function subscribeLiveStatus(division, callback) {
 
         if (snap.exists()) {
           const remoteData = snap.data();
-          let merged = mergeLiveStatuses(remoteData, localData, division);
+          // 로컬에 미전송 조작(pending_sync)이 없으면 서버에서 방금 도착한 remoteData를 권위 상태로 즉시 채택
+          // (기기 간 시계 오차로 인해 다른 기기의 순번 업데이트가 무시되는 버그 방지)
+          let merged = (localData && localData.pending_sync)
+            ? mergeLiveStatuses(remoteData, localData, division)
+            : mergeLiveStatuses(remoteData, null, division);
           if (!isVirtualModeEnabled() && ACTIVE_COMP_ID === 'geoje-2026' && division === 'student' && (!Array.isArray(merged?.history) || merged.history.length < 232 || merged.status !== 'finished')) {
             merged = getDefaultLiveStatus('student');
           }
@@ -785,7 +789,10 @@ export async function fetchLiveStatus(division) {
     const snap = await withTimeout(getDoc(docRef), 4000);
     hasEverFetchedRemote[division] = true;
     if (snap.exists()) {
-      let merged = mergeLiveStatuses(snap.data(), readLocalCache(division) || localData, division);
+      const latestLocal = readLocalCache(division) || localData;
+      let merged = (latestLocal && latestLocal.pending_sync)
+        ? mergeLiveStatuses(snap.data(), latestLocal, division)
+        : mergeLiveStatuses(snap.data(), null, division);
       if (!isVirtualModeEnabled() && ACTIVE_COMP_ID === 'geoje-2026' && division === 'student' && (!Array.isArray(merged?.history) || merged.history.length < 232 || merged.status !== 'finished')) {
         merged = getDefaultLiveStatus('student');
       }

@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v20";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v20";
-import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261129v20";
+} from "./competitions.js?v=20261129v21";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v21";
+import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261129v21";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -286,7 +286,7 @@ function buildSidebarHTML(comp) {
           <span>구글 로그인</span>
         </button>
       </div>
-      <div class="sidebar-version-meta">Swimmers v${APP_SEMVER} · ${CACHE_TAG}</div>
+      <button type="button" class="sidebar-version-meta" id="btnCheckAppVersion" title="클릭하여 최신 버전 확인" style="width:100%;background:transparent;border:none;cursor:pointer;padding:4px 0;">Swimmers v${APP_SEMVER} · ${CACHE_TAG}</button>
     </div>
   `;
 }
@@ -962,6 +962,11 @@ export function initSidebar() {
       }
       return;
     }
+    if (e.target.closest("#btnCheckAppVersion")) {
+      e.preventDefault();
+      checkForAppUpdate({ manual: true });
+      return;
+    }
     if (e.target.closest("#btnSidebarLogin")) {
       e.preventDefault();
       openLoginProviderModal();
@@ -1291,28 +1296,54 @@ function showAppUpdateBanner(remoteSemver, remoteTag) {
   });
 }
 
-function startAppUpdateWatcher() {
-  const checkUpdate = async () => {
-    try {
-      const res = await fetch(`./version.js?t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const text = await res.text();
-      const tagMatch = text.match(/CACHE_TAG\s*=\s*["']([^"']+)["']/);
-      const semverMatch = text.match(/APP_SEMVER\s*=\s*["']([^"']+)["']/);
-      const remoteTag = tagMatch ? tagMatch[1].trim() : "";
-      const remoteSemver = semverMatch ? semverMatch[1].trim() : APP_SEMVER;
-      if ((remoteTag && remoteTag !== CACHE_TAG) || (remoteSemver && remoteSemver !== APP_SEMVER)) {
-        showAppUpdateBanner(remoteSemver, remoteTag || CACHE_TAG);
-      }
-    } catch (e) {}
-  };
+function showSidebarToast(msg) {
+  let toast = document.getElementById("swimmersSidebarToast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "swimmersSidebarToast";
+    toast.style.cssText = "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:100030;background:rgba(15,23,42,0.95);color:#ffffff;border:1px solid rgba(56,189,248,0.5);border-radius:999px;padding:9px 16px;font-size:12.5px;font-weight:700;box-shadow:0 12px 28px rgba(15,23,42,0.38);white-space:nowrap;transition:opacity 0.2s ease;";
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.style.opacity = "1";
+  clearTimeout(toast._hideTimer);
+  toast._hideTimer = setTimeout(() => {
+    toast.style.opacity = "0";
+    setTimeout(() => toast.remove(), 220);
+  }, 2400);
+}
 
-  setTimeout(checkUpdate, 15000);
+async function checkForAppUpdate({ manual = false } = {}) {
+  try {
+    const res = await fetch(`./version.js?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) {
+      if (manual) showSidebarToast("버전 확인에 실패했습니다. 네트워크를 확인해 주세요.");
+      return;
+    }
+    const text = await res.text();
+    const tagMatch = text.match(/CACHE_TAG\s*=\s*["']([^"']+)["']/);
+    const semverMatch = text.match(/APP_SEMVER\s*=\s*["']([^"']+)["']/);
+    const remoteTag = tagMatch ? tagMatch[1].trim() : "";
+    const remoteSemver = semverMatch ? semverMatch[1].trim() : APP_SEMVER;
+    const hasUpdate = Boolean((remoteTag && remoteTag !== CACHE_TAG) || (remoteSemver && remoteSemver !== APP_SEMVER));
+    if (hasUpdate) {
+      if (manual) dismissedUpdateTag = null;
+      showAppUpdateBanner(remoteSemver, remoteTag || CACHE_TAG);
+    } else if (manual) {
+      showSidebarToast(`현재 최신 버전입니다. (v${APP_SEMVER} · ${CACHE_TAG})`);
+    }
+  } catch (e) {
+    if (manual) showSidebarToast("버전 확인 중 오류가 발생했습니다.");
+  }
+}
+
+function startAppUpdateWatcher() {
+  setTimeout(() => checkForAppUpdate({ manual: false }), 15000);
   setInterval(() => {
-    if (document.visibilityState === "visible") checkUpdate();
+    if (document.visibilityState === "visible") checkForAppUpdate({ manual: false });
   }, 60000);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") checkUpdate();
+    if (document.visibilityState === "visible") checkForAppUpdate({ manual: false });
   });
 }
 
