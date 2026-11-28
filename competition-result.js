@@ -5,7 +5,7 @@
 
 import { getRacesData } from "./races-data.js?v=20261129v22";
 import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v23";
-import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261129v25";
+import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261129v26";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);

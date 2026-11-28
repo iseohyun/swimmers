@@ -89,133 +89,157 @@ async function getOcrWorker(onProgress) {
  * 2) 그레이스케일 + 대비 강조
  * 3) 표 가로/세로 격자선 자동 제거 (글자 획보다 훨씬 긴 직선만 흰색으로 지워 Tesseract 표 붕괴 방지)
  */
-async function preprocessImageForOcr(file) {
-  const dataUrl = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("이미지 파일을 읽지 못했습니다."));
-    reader.readAsDataURL(file);
-  });
+async function preprocessImageForOcr(source) {
+  let srcDrawable = null;
+  let naturalW = 0;
+  let naturalH = 0;
+  let objectUrl = null;
+  let previewDataUrl = "";
 
-  const img = await new Promise((resolve, reject) => {
-    const el = new Image();
-    el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error("이미지를 디코딩하지 못했습니다."));
-    el.src = dataUrl;
-  });
+  try {
+    if (typeof HTMLCanvasElement !== "undefined" && source instanceof HTMLCanvasElement) {
+      srcDrawable = source;
+      naturalW = source.width;
+      naturalH = source.height;
+      previewDataUrl = source.toDataURL("image/jpeg", 0.86);
+    } else {
+      objectUrl = URL.createObjectURL(source);
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("이미지를 디코딩하지 못했습니다."));
+        el.src = objectUrl;
+      });
+      srcDrawable = img;
+      naturalW = img.naturalWidth;
+      naturalH = img.naturalHeight;
+    }
 
-  const minWidth = 1600;
-  const maxWidth = 2200;
-  let scale = 1;
-  if (img.naturalWidth < minWidth) {
-    scale = Math.min(2.0, minWidth / Math.max(1, img.naturalWidth));
-  } else if (img.naturalWidth > maxWidth) {
-    scale = maxWidth / img.naturalWidth;
-  }
+    const minWidth = 1400;
+    const maxWidth = 1800;
+    let scale = 1;
+    if (naturalW < minWidth) {
+      scale = Math.min(2.0, minWidth / Math.max(1, naturalW));
+    } else if (naturalW > maxWidth) {
+      scale = maxWidth / naturalW;
+    }
 
-  const w = Math.round(img.naturalWidth * scale);
-  const h = Math.round(img.naturalHeight * scale);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(img, 0, 0, w, h);
+    const w = Math.max(1, Math.round(naturalW * scale));
+    const h = Math.max(1, Math.round(naturalH * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(srcDrawable, 0, 0, w, h);
 
-  const imgData = ctx.getImageData(0, 0, w, h);
-  const d = imgData.data;
-  const grayArr = new Uint8Array(w * h);
+    if (!previewDataUrl) {
+      try {
+        previewDataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      } catch (e) {
+        previewDataUrl = "";
+      }
+    }
 
-  // 1) 그레이스케일 변환 + 연한 배경(표 헤더 회색 등)을 흰색으로 정리
-  for (let p = 0; p < w * h; p++) {
-    const i = p * 4;
-    const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
-    grayArr[p] = g >= 210 ? 255 : g;
-  }
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+    const grayArr = new Uint8Array(w * h);
 
-  // 2) 표 격자선 제거용 마스크 (어두운 픽셀 < 185)
-  const isDark = new Uint8Array(w * h);
-  for (let p = 0; p < w * h; p++) {
-    isDark[p] = grayArr[p] < 185 ? 1 : 0;
-  }
+    // 1) 그레이스케일 변환 + 연한 배경(표 헤더 회색 등)을 흰색으로 정리
+    for (let p = 0; p < w * h; p++) {
+      const i = p * 4;
+      const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+      grayArr[p] = g >= 210 ? 255 : g;
+    }
 
-  const eraseMask = new Uint8Array(w * h);
-  const minHLineLen = Math.max(110, Math.round(w * 0.12));
-  const minVLineLen = Math.max(68, Math.round(h * 0.045));
+    // 2) 표 격자선 제거용 마스크 (어두운 픽셀 < 185)
+    const isDark = new Uint8Array(w * h);
+    for (let p = 0; p < w * h; p++) {
+      isDark[p] = grayArr[p] < 185 ? 1 : 0;
+    }
 
-  // 긴 가로선 탐지 (표 행 경계선)
-  for (let y = 0; y < h; y++) {
-    const rowOff = y * w;
-    let x = 0;
-    while (x < w) {
-      if (!isDark[rowOff + x]) { x++; continue; }
-      const start = x;
-      let gap = 0;
+    const eraseMask = new Uint8Array(w * h);
+    const minHLineLen = Math.max(110, Math.round(w * 0.12));
+    const minVLineLen = Math.max(68, Math.round(h * 0.045));
+
+    // 긴 가로선 탐지 (표 행 경계선)
+    for (let y = 0; y < h; y++) {
+      const rowOff = y * w;
+      let x = 0;
       while (x < w) {
-        if (isDark[rowOff + x]) { gap = 0; x++; }
-        else if (gap < 2) { gap++; x++; }
-        else break;
-      }
-      const end = x - gap;
-      if (end - start >= minHLineLen) {
-        for (let dy = -1; dy <= 1; dy++) {
-          const yy = y + dy;
-          if (yy < 0 || yy >= h) continue;
-          const off = yy * w;
-          for (let xx = start; xx < end; xx++) {
-            eraseMask[off + xx] = 1;
+        if (!isDark[rowOff + x]) { x++; continue; }
+        const start = x;
+        let gap = 0;
+        while (x < w) {
+          if (isDark[rowOff + x]) { gap = 0; x++; }
+          else if (gap < 2) { gap++; x++; }
+          else break;
+        }
+        const end = x - gap;
+        if (end - start >= minHLineLen) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const yy = y + dy;
+            if (yy < 0 || yy >= h) continue;
+            const off = yy * w;
+            for (let xx = start; xx < end; xx++) {
+              eraseMask[off + xx] = 1;
+            }
           }
         }
       }
     }
-  }
 
-  // 긴 세로선 탐지 (표 열 경계선)
-  for (let x = 0; x < w; x++) {
-    let y = 0;
-    while (y < h) {
-      if (!isDark[y * w + x]) { y++; continue; }
-      const start = y;
-      let gap = 0;
+    // 긴 세로선 탐지 (표 열 경계선)
+    for (let x = 0; x < w; x++) {
+      let y = 0;
       while (y < h) {
-        if (isDark[y * w + x]) { gap = 0; y++; }
-        else if (gap < 2) { gap++; y++; }
-        else break;
-      }
-      const end = y - gap;
-      if (end - start >= minVLineLen) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const xx = x + dx;
-          if (xx < 0 || xx >= w) continue;
-          for (let yy = start; yy < end; yy++) {
-            eraseMask[yy * w + xx] = 1;
+        if (!isDark[y * w + x]) { y++; continue; }
+        const start = y;
+        let gap = 0;
+        while (y < h) {
+          if (isDark[y * w + x]) { gap = 0; y++; }
+          else if (gap < 2) { gap++; y++; }
+          else break;
+        }
+        const end = y - gap;
+        if (end - start >= minVLineLen) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= w) continue;
+            for (let yy = start; yy < end; yy++) {
+              eraseMask[yy * w + xx] = 1;
+            }
           }
         }
       }
     }
-  }
 
-  // 3) 격자선 픽셀만 흰색(255)으로 제거하고 남은 글자는 선명하게 대비 보정
-  for (let p = 0; p < w * h; p++) {
-    const i = p * 4;
-    let v = eraseMask[p] ? 255 : grayArr[p];
-    if (v < 255) {
-      v = Math.round((v - 135) * 1.45 + 135);
-      v = v > 220 ? 255 : (v < 25 ? 0 : Math.max(0, Math.min(255, v)));
+    // 3) 격자선 픽셀만 흰색(255)으로 제거하고 남은 글자는 선명하게 대비 보정
+    for (let p = 0; p < w * h; p++) {
+      const i = p * 4;
+      let v = eraseMask[p] ? 255 : grayArr[p];
+      if (v < 255) {
+        v = Math.round((v - 135) * 1.45 + 135);
+        v = v > 220 ? 255 : (v < 25 ? 0 : Math.max(0, Math.min(255, v)));
+      }
+      d[i] = v;
+      d[i + 1] = v;
+      d[i + 2] = v;
     }
-    d[i] = v;
-    d[i + 1] = v;
-    d[i + 2] = v;
-  }
-  ctx.putImageData(imgData, 0, 0);
+    ctx.putImageData(imgData, 0, 0);
 
-  return {
-    previewDataUrl: dataUrl,
-    processedCanvas: canvas,
-    width: w,
-    height: h
-  };
+    return {
+      previewDataUrl,
+      processedCanvas: canvas,
+      width: w,
+      height: h
+    };
+  } finally {
+    if (objectUrl) {
+      try { URL.revokeObjectURL(objectUrl); } catch (e) {}
+    }
+  }
 }
 
 function levenshtein(a, b) {
@@ -455,14 +479,23 @@ export function openRecordsOcrModal({
           <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
             <label style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:9px;background:#0284c7;color:#ffffff;font-size:13px;font-weight:800;cursor:pointer;">
               <span>📁 이미지 선택</span>
-              <input type="file" id="ocrImageFileInput" accept="image/*" style="display:none;">
+              <input type="file" id="ocrImageFileInput" accept="image/*" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;">
             </label>
-            <label style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:9px;background:#0f766e;color:#ffffff;font-size:13px;font-weight:800;cursor:pointer;">
+            <button type="button" id="btnOpenInAppCamera" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:9px;border:none;background:#0f766e;color:#ffffff;font-size:13px;font-weight:800;cursor:pointer;">
               <span>📸 카메라 촬영</span>
-              <input type="file" id="ocrImageCameraInput" accept="image/*" capture="environment" style="display:none;">
-            </label>
+            </button>
+            <input type="file" id="ocrImageCameraInput" accept="image/*" capture="environment" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;">
           </div>
           <div style="font-size:11.5px;color:#475569;margin-top:8px;">브라우저 내 Tesseract.js(한국어+영어)로 인식 후 현재 대진표(${racesData.length}경기)와 자동 매칭합니다.</div>
+        </div>
+
+        <div id="ocrInAppCameraBox" style="display:none;background:#0f172a;border-radius:12px;padding:12px;text-align:center;">
+          <video id="ocrCameraVideo" autoplay playsinline muted style="width:100%;max-height:52vh;border-radius:8px;background:#000000;object-fit:contain;"></video>
+          <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
+            <button type="button" id="btnCaptureCameraFrame" style="padding:10px 22px;border-radius:9px;border:none;background:#10b981;color:#ffffff;font-size:13.5px;font-weight:900;cursor:pointer;">📷 지금 촬영하기</button>
+            <button type="button" id="btnFallbackNativeCamera" style="padding:10px 14px;border-radius:9px;border:1px solid rgba(255,255,255,0.28);background:transparent;color:#e2e8f0;font-size:12.5px;font-weight:700;cursor:pointer;">기본 카메라 앱</button>
+            <button type="button" id="btnCloseInAppCamera" style="padding:10px 14px;border-radius:9px;border:none;background:#475569;color:#ffffff;font-size:12.5px;font-weight:700;cursor:pointer;">닫기</button>
+          </div>
         </div>
 
         <div id="ocrProgressWrap" style="display:none;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;">
@@ -527,6 +560,12 @@ export function openRecordsOcrModal({
   const btnApply = overlay.querySelector("#btnApplyOcrResults");
   const fileInput = overlay.querySelector("#ocrImageFileInput");
   const cameraInput = overlay.querySelector("#ocrImageCameraInput");
+  const btnOpenCamera = overlay.querySelector("#btnOpenInAppCamera");
+  const cameraBox = overlay.querySelector("#ocrInAppCameraBox");
+  const cameraVideo = overlay.querySelector("#ocrCameraVideo");
+  const btnCaptureCamera = overlay.querySelector("#btnCaptureCameraFrame");
+  const btnFallbackNativeCamera = overlay.querySelector("#btnFallbackNativeCamera");
+  const btnCloseCamera = overlay.querySelector("#btnCloseInAppCamera");
   const progressWrap = overlay.querySelector("#ocrProgressWrap");
   const progressLabel = overlay.querySelector("#ocrProgressLabel");
   const progressPct = overlay.querySelector("#ocrProgressPct");
@@ -541,8 +580,21 @@ export function openRecordsOcrModal({
   const footerStatus = overlay.querySelector("#ocrFooterStatus");
 
   let parsedRows = [];
+  let activeCameraStream = null;
 
-  const closeModal = () => overlay.remove();
+  const stopInAppCamera = () => {
+    if (activeCameraStream) {
+      try { activeCameraStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      activeCameraStream = null;
+    }
+    if (cameraVideo) cameraVideo.srcObject = null;
+    if (cameraBox) cameraBox.style.display = "none";
+  };
+
+  const closeModal = () => {
+    stopInAppCamera();
+    overlay.remove();
+  };
   btnClose?.addEventListener("click", closeModal);
   btnCancel?.addEventListener("click", closeModal);
   overlay.addEventListener("click", (e) => {
@@ -686,6 +738,54 @@ export function openRecordsOcrModal({
       footerStatus.textContent = "OCR 인식 중 오류가 발생했습니다.";
     }
   }
+
+  async function startInAppCamera() {
+    stopInAppCamera();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      cameraInput?.click();
+      return;
+    }
+    footerStatus.textContent = "후면 카메라를 연결하고 있습니다...";
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
+        audio: false
+      });
+      activeCameraStream = stream;
+      cameraVideo.srcObject = stream;
+      await cameraVideo.play().catch(() => {});
+      cameraBox.style.display = "block";
+      footerStatus.textContent = "기록지가 화면에 선명하게 보이도록 맞춘 뒤 [지금 촬영하기]를 누르세요.";
+    } catch (err) {
+      console.warn("[RecordsOCR] in-app camera fallback:", err);
+      footerStatus.textContent = "앱 내 카메라를 열 수 없어 기본 카메라로 전환합니다.";
+      cameraInput?.click();
+    }
+  }
+
+  btnOpenCamera?.addEventListener("click", startInAppCamera);
+  btnCloseCamera?.addEventListener("click", () => {
+    stopInAppCamera();
+    footerStatus.textContent = "카메라를 닫았습니다.";
+  });
+  btnFallbackNativeCamera?.addEventListener("click", () => {
+    stopInAppCamera();
+    cameraInput?.click();
+  });
+  btnCaptureCamera?.addEventListener("click", () => {
+    if (!cameraVideo || !cameraVideo.videoWidth || !cameraVideo.videoHeight) return;
+    const snapCanvas = document.createElement("canvas");
+    snapCanvas.width = cameraVideo.videoWidth;
+    snapCanvas.height = cameraVideo.videoHeight;
+    const sCtx = snapCanvas.getContext("2d");
+    sCtx.drawImage(cameraVideo, 0, 0, snapCanvas.width, snapCanvas.height);
+    stopInAppCamera();
+    handleFileSelected(snapCanvas);
+  });
 
   fileInput?.addEventListener("change", (e) => {
     const f = e.target.files && e.target.files[0];
