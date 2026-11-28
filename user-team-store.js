@@ -250,7 +250,7 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v6"),
+      import("./firebase-config.js?v=20261129v7"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),

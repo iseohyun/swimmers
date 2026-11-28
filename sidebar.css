@@ -24,7 +24,7 @@ body.with-sidebar {
 }
 
 body.with-sidebar.sidebar-collapsed {
-  padding-left: var(--sidebar-collapsed-width);
+  padding-left: 0;
 }
 
 body.with-sidebar .app-container {
@@ -34,7 +34,7 @@ body.with-sidebar .app-container {
 }
 
 body.with-sidebar.sidebar-collapsed .app-container {
-  max-width: calc(100vw - var(--sidebar-collapsed-width) - 48px);
+  max-width: calc(100vw - 48px);
 }
 
 /* ─── Sidebar Container ────────────────────────────────────────────────── */
@@ -57,7 +57,43 @@ body.with-sidebar.sidebar-collapsed .app-container {
 }
 
 body.with-sidebar.sidebar-collapsed .gmdc-sidebar {
-  width: var(--sidebar-collapsed-width);
+  transform: translateX(-100%);
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.btn-sidebar-expand-float {
+  display: none;
+  position: fixed;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  z-index: 10001;
+  width: 24px;
+  height: 54px;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-left: none;
+  border-radius: 0 10px 10px 0;
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 2px 4px 12px rgba(15, 23, 42, 0.25);
+  transition: background 0.16s ease, width 0.16s ease;
+}
+
+.btn-sidebar-expand-float:hover {
+  background: #0284c7;
+  color: #ffffff;
+  width: 30px;
+}
+
+@media (min-width: 901px) {
+  body.with-sidebar.sidebar-collapsed .btn-sidebar-expand-float {
+    display: inline-flex;
+  }
 }
 
 /* ─── Sidebar Header (Logo & Collapse Toggle) ─────────────────────────── */

@@ -20,10 +20,10 @@
   <title>실시간 대회 대진표 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" media="print" onload="this.media='all'">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v6">
-  <link rel="stylesheet" href="style.css?v=20261129v6">
-  <link rel="stylesheet" href="live-schedule.css?v=20261129v6">
-  <link rel="stylesheet" href="sidebar.css?v=20261129v6">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v7">
+  <link rel="stylesheet" href="style.css?v=20261129v7">
+  <link rel="stylesheet" href="live-schedule.css?v=20261129v7">
+  <link rel="stylesheet" href="sidebar.css?v=20261129v7">
   <style>
     html, body {
       margin: 0 !important;
@@ -59,8 +59,8 @@
 
           <div class="ctrl-sync-group">
             <a id="btnScheduleSourceLink" href="#" target="_blank" rel="noopener noreferrer" class="ctrl-icon-btn" style="display:none; text-decoration:none;" title="공식 대진표 공지 열기" aria-label="공식 대진표 공지 열기"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></a>
-            <button type="button" class="ctrl-action-btn ctrl-btn-call" id="btnOpenCallList" style="display:none;" title="현재 경기 기준 호출 대상(7~15경기 전) 및 응원 목록(7경기 이내)"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> <span id="callListBtnLabel">호출 선수</span></button>
-            <button type="button" class="ctrl-action-btn ctrl-btn-download-img" id="btnDownloadScheduleImage" title="현재 화면에 표시된 대진표를 이미지(PNG)로 저장합니다"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> 그림저장</button>
+            <button type="button" class="ctrl-icon-btn" id="btnDownloadScheduleImage" title="현재 화면에 표시된 대진표를 이미지(PNG)로 저장합니다" aria-label="대진표 그림저장"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
+            <button type="button" class="ctrl-action-btn ctrl-btn-call" id="btnOpenCallList" style="display:none;" title="현재 경기 기준 호출 대상(7~15경기 전) 및 응원 목록(7경기 이내)"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> <span id="callListBtnLabel">호출</span></button>
             <button type="button" class="ctrl-action-btn ctrl-btn-goto" id="btnScrollCurrentRace" title="현재 진행 중인 경기로 스크롤 이동"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> 현재 경기</button>
             <button type="button" class="ctrl-countdown-badge is-toggle-btn active" id="btnAutoRefreshToggle" title="클릭하여 자동 갱신 켜기/끄기">
               <span id="countdownBadge">10s</span>
@@ -124,6 +124,6 @@
     </div>
   </div>
 
-  <script type="module" src="live-schedule.js?v=20261129v6"></script>
+  <script type="module" src="live-schedule.js?v=20261129v7"></script>
 </body>
 </html>

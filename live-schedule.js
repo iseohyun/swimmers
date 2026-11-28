@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v6";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v6";
+import { getRacesData } from "./races-data.js?v=20261129v7";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v7";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -15,7 +15,7 @@ import {
   getLocalPhone,
   callSwimmerByName,
   sendCallAlert
-} from "./user-team-store.js?v=20261129v6";
+} from "./user-team-store.js?v=20261129v7";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -47,7 +47,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v6";
+} from "./live-service.js?v=20261129v7";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -374,7 +374,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v6")
+  import("./auth.js?v=20261129v7")
     .then(mod => {
       liveAuthMod = mod;
       return mod.initAuth();
@@ -405,23 +405,20 @@ function renderVirtualModeBanner() {
   document.body.classList.toggle('is-virtual-mode', isVirtual);
 
   if (!elLiveControllerCard) return;
-  let bar = document.getElementById('virtualModeBanner');
+  let bar = document.getElementById('virtualModeHeader');
   if (!isVirtual) {
     if (bar) bar.remove();
     return;
   }
   if (!bar) {
     bar = document.createElement('div');
-    bar.id = 'virtualModeBanner';
-    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#fce7f3;border:1px solid #f9a8d4;color:#9d174d;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:12px;font-weight:800;';
+    bar.id = 'virtualModeHeader';
+    bar.className = 'virtual-mode-abs-header';
     bar.innerHTML = `
-      <span>가상모드 ON · 대진표 버튼 클릭 시 로컬에서만 동작합니다 (운영 DB 미반영)</span>
-      <div style="display:flex;gap:6px;">
-        <button type="button" id="btnVirtualReset" style="border:1px solid #93c5fd;background:#ffffff;color:#1d4ed8;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:800;cursor:pointer;">진행 초기화</button>
-        <button type="button" id="btnVirtualTurnOff" style="border:1px solid #fca5a5;background:#fef2f2;color:#dc2626;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:800;cursor:pointer;">가상모드 OFF</button>
-      </div>
+      <button type="button" id="btnVirtualReset" class="virtual-hdr-btn virtual-hdr-btn-reset">진행 초기화</button>
+      <button type="button" id="btnVirtualTurnOff" class="virtual-hdr-btn virtual-hdr-btn-off">가상모드 OFF</button>
     `;
-    elLiveControllerCard.prepend(bar);
+    elLiveControllerCard.appendChild(bar);
     bar.querySelector('#btnVirtualReset')?.addEventListener('click', () => {
       liveStatus = resetVirtualLiveStatus(currentDivision);
       updateUI();
@@ -439,7 +436,8 @@ function setupFixedControllerOffset() {
   const syncOffset = () => {
     const h = elLiveControllerCard.offsetHeight;
     if (h > 0) {
-      elLiveMainContainer.style.paddingTop = `${h + 10}px`;
+      const topExtra = isVirtualModeEnabled() ? 44 : 10;
+      elLiveMainContainer.style.paddingTop = `${h + topExtra}px`;
     }
   };
   syncOffset();
@@ -654,7 +652,7 @@ function updateCallListButtonVisibility() {
     if (totalCount > 0) {
       btn.style.display = 'inline-flex';
       btn.classList.add('is-alert-active');
-      if (lbl) lbl.textContent = `호출 선수 (${totalCount})`;
+      if (lbl) lbl.textContent = `호출 (${totalCount})`;
     } else {
       btn.style.display = 'none';
       btn.classList.remove('is-alert-active');
@@ -2145,9 +2143,9 @@ function bindEvents() {
     elBtnCopyStudentPhone.addEventListener('click', copyStudentPhone);
   }
 
-  // 스크롤 시 하단 플로팅 전체 종목 순서 바 표시 및 업데이트
-  window.addEventListener('scroll', () => {
-    const curY = window.scrollY || document.documentElement.scrollTop || 0;
+  // 스크롤 시 하단 플로팅 전체 종목 순서 바 표시 및 업데이트 (모바일 터치 스크롤 포함)
+  const handleScheduleScroll = () => {
+    const curY = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
     if (fsbClosedAtScrollY !== null && Math.abs(curY - fsbClosedAtScrollY) < 24) {
       return;
     }
@@ -2157,7 +2155,10 @@ function bindEvents() {
       fsbScrollRafId = null;
       updateFloatingStrokeOrderBar(true);
     });
-  }, { passive: true });
+  };
+  window.addEventListener('scroll', handleScheduleScroll, { passive: true });
+  document.addEventListener('scroll', handleScheduleScroll, { passive: true, capture: true });
+  window.addEventListener('touchmove', handleScheduleScroll, { passive: true });
 
   if (elBtnToggleFsbVertical) {
     elBtnToggleFsbVertical.addEventListener('click', () => {

@@ -42,7 +42,7 @@ service cloud.firestore {
       allow write: if getPerms().rosterEdit == 'all' || isAdmin();
     }
 
-    // 5. 운영기록 (회의록) 및 훈련 일정표 연동 데이터 (신규 추가!)
+    // 5. 운영기록 (회의록) 및 훈련 일정표 연동 데이터
     match /gmdc_operation_logs/{logId} {
       allow read: if getPerms().operationView == 'all' || isAdmin();
       allow write: if getPerms().operationEdit == 'all' || isAdmin();
@@ -66,7 +66,7 @@ service cloud.firestore {
       allow write: if true;
     }
 
-    // 7. 대회 당일 실시간 진행 상태 (성인부 및 학생부)
+    // 7. 대회 당일 실시간 진행 상태 및 호출 알람 (Swimmers)
     match /competition_live_status/{docId} {
       allow read: if true;
       allow write: if true;

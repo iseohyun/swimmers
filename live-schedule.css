@@ -24,6 +24,47 @@
   gap: 8px;
 }
 
+body.is-virtual-mode .live-controller-card {
+  top: 40px;
+}
+
+.virtual-mode-abs-header {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 4px;
+  z-index: 520;
+}
+
+.virtual-hdr-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+}
+
+.virtual-hdr-btn-reset {
+  border: 1px solid #93c5fd;
+  background: #ffffff;
+  color: #1d4ed8;
+}
+
+.virtual-hdr-btn-off {
+  border: 1px solid #f472b6;
+  background: #fce7f3;
+  color: #be185d;
+}
+
 /* 1행: [현재순번] [현재 종목] [평균 경기 진행속도] [현재 경기 이동] [휴게 시작] [자동갱신여부] [갱신대기시간(초)][즉시 새로고침 아이콘] */
 .ctrl-row-top {
   display: flex;
@@ -311,7 +352,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-bottom: 40px;
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
 }
 
 .race-card {
@@ -1143,7 +1184,7 @@
 /* ─── 스크롤 시 하단 플로팅 전체 종목 순서 네비게이터 바 ─────────────────── */
 .floating-stroke-bar {
   position: fixed;
-  bottom: 14px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 1450;

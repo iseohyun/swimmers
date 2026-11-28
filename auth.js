@@ -2,8 +2,8 @@
 // Geoje Swimmers - Google Authentication & Role-Based Access Control
 // ==================================================================
 
-import { firebaseApp, authFirebaseApp } from "./firebase-config.js?v=20261129v6";
-import { ADMIN_EMAILS, DEADLINE_ISO } from "./constants.js?v=20261129v6";
+import { firebaseApp, authFirebaseApp } from "./firebase-config.js?v=20261129v7";
+import { ADMIN_EMAILS, DEADLINE_ISO } from "./constants.js?v=20261129v7";
 import { 
   getAuth, 
   GoogleAuthProvider, 
@@ -205,15 +205,17 @@ export async function recordUserLogin(user) {
   if (!user || !user.email) return;
   try {
     const emailKey = user.email.toLowerCase().trim().replace(/[./@]/g, '_');
-    const userDocRef = doc(db, "users", emailKey);
+    const userDocRef = doc(db, "competition_live_status", "swimmers_users");
     await setDoc(userDocRef, {
-      email: user.email.toLowerCase().trim(),
-      displayName: user.displayName || '',
-      photoURL: user.photoURL || '',
-      lastLoginAt: Date.now()
+      [emailKey]: {
+        email: user.email.toLowerCase().trim(),
+        displayName: user.displayName || '',
+        photoURL: user.photoURL || '',
+        lastLoginAt: Date.now()
+      }
     }, { merge: true });
   } catch (err) {
-    console.warn("Could not record user login history to Firestore:", err);
+    // Firestore 권한 또는 오프라인 시 무시
   }
 }
 

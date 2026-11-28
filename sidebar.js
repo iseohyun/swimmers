@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v6";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v6";
-import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261129v6";
+} from "./competitions.js?v=20261129v7";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v7";
+import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261129v7";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -760,6 +760,19 @@ export function initSidebar() {
   backdropEl.id = "sidebarBackdrop";
   backdropEl.className = "sidebar-backdrop";
 
+  const expandFloatBtn = document.createElement("button");
+  expandFloatBtn.type = "button";
+  expandFloatBtn.id = "btnExpandSidebarFloat";
+  expandFloatBtn.className = "btn-sidebar-expand-float";
+  expandFloatBtn.title = "사이드바 펼치기";
+  expandFloatBtn.setAttribute("aria-label", "사이드바 펼치기");
+  expandFloatBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`;
+  expandFloatBtn.addEventListener("click", () => {
+    document.body.classList.remove("sidebar-collapsed");
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, "false");
+  });
+
+  document.body.prepend(expandFloatBtn);
   document.body.prepend(backdropEl);
   document.body.prepend(sidebarEl);
   applyCategoryCollapsedStates();
