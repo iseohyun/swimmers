@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v12";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v12";
+import { getRacesData } from "./races-data.js?v=20261129v13";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v13";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -17,7 +17,7 @@ import {
   saveLocalPhone,
   callSwimmerByName,
   sendCallAlert
-} from "./user-team-store.js?v=20261129v12";
+} from "./user-team-store.js?v=20261129v13";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -49,7 +49,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v12";
+} from "./live-service.js?v=20261129v13";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -376,7 +376,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v12")
+  import("./auth.js?v=20261129v13")
     .then(mod => {
       liveAuthMod = mod;
       return mod.initAuth();

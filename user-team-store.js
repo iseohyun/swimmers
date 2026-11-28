@@ -445,8 +445,10 @@ export function setCallAlertReceiveEnabled(enabled) {
   return Boolean(enabled);
 }
 
+const ONLINE_TTL_MS = 240000; // 4분 (모바일 절전·기기 시계 오차 보정)
+
 /**
- * 현재 온라인(최근 2분 30초 이내)인 선수 이름 Set 조회
+ * 현재 온라인(최근 4분 이내)인 선수 이름 Set 조회
  */
 export async function fetchOnlineSwimmerNames(compId) {
   const result = new Set();
@@ -458,7 +460,7 @@ export async function fetchOnlineSwimmerNames(compId) {
     const data = snap.data() || {};
     const now = Date.now();
     for (const entry of Object.values(data)) {
-      if (entry && entry.name && now - Number(entry.lastSeen || 0) <= 150000) {
+      if (entry && entry.name && now - Number(entry.lastSeen || 0) <= ONLINE_TTL_MS) {
         result.add(String(entry.name).trim());
       }
     }
@@ -467,24 +469,44 @@ export async function fetchOnlineSwimmerNames(compId) {
 }
 
 /**
- * 대상 이름의 사용자가 최근 2분 30초 이내 온라인인지 확인
+ * 현재 온라인 선수 목록 실시간 구독 (onSnapshot)
+ */
+export function subscribeOnlineSwimmerNames(compId, onChange) {
+  let unsub = null;
+  let cancelled = false;
+  if (!compId || typeof onChange !== "function") return () => {};
+
+  getFsDeps().then(({ db, doc, onSnapshot }) => {
+    if (cancelled) return;
+    unsub = onSnapshot(doc(db, "competition_live_status", `swimmers_online_${compId}`), (snap) => {
+      const set = new Set();
+      if (snap.exists()) {
+        const data = snap.data() || {};
+        const now = Date.now();
+        for (const entry of Object.values(data)) {
+          if (entry && entry.name && now - Number(entry.lastSeen || 0) <= ONLINE_TTL_MS) {
+            set.add(String(entry.name).trim());
+          }
+        }
+      }
+      onChange(set);
+    }, () => {});
+  }).catch(() => {});
+
+  return () => {
+    cancelled = true;
+    if (typeof unsub === "function") unsub();
+  };
+}
+
+/**
+ * 대상 이름의 사용자가 최근 4분 이내 온라인인지 확인
  */
 export async function isSwimmerOnline(compId, targetName) {
   const clean = String(targetName || "").trim();
   if (!compId || !clean) return false;
-  try {
-    const { db, doc, getDoc } = await getFsDeps();
-    const snap = await getDoc(doc(db, "competition_live_status", `swimmers_online_${compId}`));
-    if (!snap.exists()) return false;
-    const data = snap.data() || {};
-    const now = Date.now();
-    for (const entry of Object.values(data)) {
-      if (entry && String(entry.name || "").trim() === clean && now - Number(entry.lastSeen || 0) <= 150000) {
-        return true;
-      }
-    }
-  } catch (e) {}
-  return false;
+  const set = await fetchOnlineSwimmerNames(compId);
+  return set.has(clean);
 }
 
 /**
@@ -531,7 +553,7 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v12"),
+      import("./firebase-config.js?v=20261129v13"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
@@ -648,7 +670,7 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
 
   try {
     const [cfg, msgMod] = await Promise.all([
-      import("./firebase-config.js?v=20261129v12"),
+      import("./firebase-config.js?v=20261129v13"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js")
     ]);
     const supported = await msgMod.isSupported().catch(() => false);
@@ -715,7 +737,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     isSwimmerOnline(compId, payload.targetName).catch(() => false),
     (async () => {
       try {
-        const cfg = await import("./firebase-config.js?v=20261129v12");
+        const cfg = await import("./firebase-config.js?v=20261129v13");
         const diffText = numericDiff === 0 ? "현재 진행중" : (numericDiff !== null ? `${numericDiff}경기 전` : "");
         const detail = [
           payload.matchNo ? `${payload.matchNo}번` : "",

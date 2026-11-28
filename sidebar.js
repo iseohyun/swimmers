@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v12";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v12";
-import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled } from "./user-team-store.js?v=20261129v12";
+} from "./competitions.js?v=20261129v13";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v13";
+import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled } from "./user-team-store.js?v=20261129v13";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -344,21 +344,27 @@ function openCompetitionModal() {
       const nextCompId = btn.getAttribute("data-select-comp");
       closeModal();
       if (nextCompId && nextCompId !== activeCompId) {
-        const nextComp = getCompetitionById(nextCompId);
-        const spaFrame = document.getElementById("spaFrame");
-        prefetchCompetitionDbWithProgress(nextCompId).then(() => {
-          if (spaFrame) {
-            const onDone = () => {
-              spaFrame.removeEventListener("load", onDone);
-              finishDbLoadingToast(nextComp.shortTitle);
-            };
-            spaFrame.addEventListener("load", onDone, { once: true });
-            setTimeout(() => finishDbLoadingToast(nextComp.shortTitle), 4500);
-          } else {
-            finishDbLoadingToast(nextComp.shortTitle);
-          }
+        if (isCompDbAlreadyCached(nextCompId)) {
+          // 이미 이 버전의 DB를 받아둔 대회는 재다운로드·토스트 없이 즉시 전환
           navigateTo(nextCompId, "adult-live");
-        });
+        } else {
+          const nextComp = getCompetitionById(nextCompId);
+          const spaFrame = document.getElementById("spaFrame");
+          prefetchCompetitionDbWithProgress(nextCompId).then(() => {
+            markCompDbCached(nextCompId);
+            if (spaFrame) {
+              const onDone = () => {
+                spaFrame.removeEventListener("load", onDone);
+                finishDbLoadingToast(nextComp.shortTitle);
+              };
+              spaFrame.addEventListener("load", onDone, { once: true });
+              setTimeout(() => finishDbLoadingToast(nextComp.shortTitle), 4500);
+            } else {
+              finishDbLoadingToast(nextComp.shortTitle);
+            }
+            navigateTo(nextCompId, "adult-live");
+          });
+        }
       }
       document.getElementById("gmdcSidebar")?.classList.remove("mobile-open");
       document.getElementById("sidebarBackdrop")?.classList.remove("active");
@@ -528,6 +534,30 @@ const COMP_DB_URLS = {
   "busan-2026": `./races-data-busan.js?v=${CACHE_TAG}`,
   "geoje-2026": `./races-data-geoje.js?v=${CACHE_TAG}`
 };
+const LOADED_DB_STORAGE_KEY = "swimmers_loaded_db_tags_v1";
+
+function getLoadedCompDbSet() {
+  try {
+    const raw = localStorage.getItem(LOADED_DB_STORAGE_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return new Set(arr);
+    }
+  } catch (e) {}
+  return new Set();
+}
+
+function isCompDbAlreadyCached(compId) {
+  return getLoadedCompDbSet().has(`${compId}@${CACHE_TAG}`);
+}
+
+function markCompDbCached(compId) {
+  const set = getLoadedCompDbSet();
+  set.add(`${compId}@${CACHE_TAG}`);
+  try {
+    localStorage.setItem(LOADED_DB_STORAGE_KEY, JSON.stringify(Array.from(set).slice(-12)));
+  } catch (e) {}
+}
 
 let dbToastHideTimer = null;
 
@@ -628,6 +658,9 @@ export function navigateTo(compId, viewKey) {
   if (compChanged) {
     updateBrandAndMenuUI(comp);
     attachCallAlertListener(activeCompId);
+    markCompDbCached(activeCompId);
+    const curName = getMySwimmerName(activeCompId);
+    if (curName) updateSwimmerPresence(activeCompId, curName).catch(() => {});
   }
 
   const route = buildRouteInfo(activeCompId, activeViewKey);
@@ -984,24 +1017,30 @@ export function initSidebar() {
   });
 
   // 최초 방문 시 최신 대회(부산체육회장배) 성인부 대진표로 이동 + 실시간 호출 알람 구독
+  markCompDbCached(activeCompId);
   navigateTo(activeCompId, activeViewKey);
   attachCallAlertListener(activeCompId);
   startAppUpdateWatcher();
 
   // 알림 권한이 이미 허용되어 있고 내 이름이 설정되어 있으면 백그라운드 푸시 토큰 자동 등록 + 온라인 하트비트
+  const sendPresenceNow = () => {
+    const curName = getMySwimmerName(activeCompId);
+    if (curName) updateSwimmerPresence(activeCompId, curName).catch(() => {});
+  };
   const savedMyName = getMySwimmerName(activeCompId);
   if (savedMyName) {
-    updateSwimmerPresence(activeCompId, savedMyName).catch(() => {});
+    sendPresenceNow();
     if (typeof Notification !== "undefined" && Notification.permission === "granted") {
       registerSwimmersPushToken(activeCompId, savedMyName).catch(() => {});
     }
   }
   setInterval(() => {
-    if (document.visibilityState === "visible") {
-      const curName = getMySwimmerName(activeCompId);
-      if (curName) updateSwimmerPresence(activeCompId, curName).catch(() => {});
-    }
-  }, 60000);
+    if (document.visibilityState === "visible") sendPresenceNow();
+  }, 50000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") sendPresenceNow();
+  });
+  window.addEventListener("focus", sendPresenceNow);
 
   // Auth 백그라운드 초기화 + 소셜 로그인 시 저장된 내 이름·팀 설정 자동 복원
   const syncProfileFromAccount = async (user) => {

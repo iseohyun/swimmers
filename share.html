@@ -8,9 +8,9 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v12">
-  <link rel="stylesheet" href="style.css?v=20261129v12">
-  <link rel="stylesheet" href="sidebar.css?v=20261129v12">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v13">
+  <link rel="stylesheet" href="style.css?v=20261129v13">
+  <link rel="stylesheet" href="sidebar.css?v=20261129v13">
   <style>
     html, body {
       margin: 0;
@@ -552,8 +552,8 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v12";
-    import { getRacesData } from "./races-data.js?v=20261129v12";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v13";
+    import { getRacesData } from "./races-data.js?v=20261129v13";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -574,6 +574,7 @@
       isCallAlertReceiveEnabled,
       setCallAlertReceiveEnabled,
       fetchOnlineSwimmerNames,
+      subscribeOnlineSwimmerNames,
       registerSwimmersPushToken,
       getSwimmersPushTokenStatus,
       getLocalPhone,
@@ -582,7 +583,7 @@
       isContactPickerSupported,
       pickContactsFromDevice,
       resolveMatchedTeamSwimmers
-    } from "./user-team-store.js?v=20261129v12";
+    } from "./user-team-store.js?v=20261129v13";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -618,7 +619,20 @@
       document.getElementById("settingsSubheading").textContent = `${comp.fullTitle} 포털 및 사진 공유`;
     }
 
-    document.getElementById("btnShareInstallApp")?.addEventListener("click", async () => {
+    const btnShareInstall = document.getElementById("btnShareInstallApp");
+    const isInStandaloneMode = () => {
+      try {
+        return window.matchMedia("(display-mode: standalone)").matches ||
+          Boolean(window.navigator.standalone) ||
+          Boolean(window.top && window.top.matchMedia && window.top.matchMedia("(display-mode: standalone)").matches);
+      } catch (e) {
+        return false;
+      }
+    };
+    if (btnShareInstall && isInStandaloneMode()) {
+      btnShareInstall.closest(".share-install-footer")?.remove();
+    }
+    btnShareInstall?.addEventListener("click", async () => {
       try {
         const promptEvt = window.top && window.top.__swimmersInstallPrompt;
         if (promptEvt) {
@@ -629,11 +643,10 @@
           return;
         }
       } catch (err) {}
-      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || Boolean(window.navigator.standalone);
-      if (isStandalone) {
+      if (isInStandaloneMode()) {
         showToast("이미 Swimmers 독립 앱으로 실행 중입니다.");
       } else {
-        showToast("브라우저 메뉴(⋮ 또는 공유)에서 '앱 설치 / 홈 화면에 추가'를 선택해 주세요.");
+        showToast("이미 설치되어 있다면 홈 화면의 Swimmers 앱으로 실행해 주세요. 미설치 시 브라우저 메뉴(⋮) → '앱 설치'를 눌러주세요.");
       }
     });
 
@@ -1047,7 +1060,7 @@
     refreshNotifToggleButton();
 
     if (activeTab === "team") {
-      import("./auth.js?v=20261129v12").then(authMod => {
+      import("./auth.js?v=20261129v13").then(authMod => {
         const applyLoggedInAccountUI = (u) => {
           const isLoggedIn = Boolean(u && (u.uid || u.email));
           const provider = isLoggedIn ? getLoginProviderLabel(u) : "";
@@ -1387,11 +1400,11 @@
 
     renderPhoneSection(initCfg.entries);
     if (activeTab === "team") {
-      fetchOnlineSwimmerNames(comp.id).then((set) => {
+      subscribeOnlineSwimmerNames(comp.id, (set) => {
         onlineSwimmerSet = set;
         const curEntries = inputTeam.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
         renderPhoneSection(curEntries);
-      }).catch(() => {});
+      });
     }
 
     btnSaveTeam.addEventListener("click", async () => {

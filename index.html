@@ -15,13 +15,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0f172a">
   <meta name="description" content="수영대회 실시간 대진표, 모집요강, 감독자회의 및 대회결과 통합 기록 포털">
-  <link rel="manifest" href="manifest.json?v=20261129v12">
-  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=20261129v12">
+  <link rel="manifest" href="manifest.json?v=20261129v13">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=20261129v13">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" media="print" onload="this.media='all'">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v12">
-  <link rel="stylesheet" href="style.css?v=20261129v12">
-  <link rel="stylesheet" href="sidebar.css?v=20261129v12">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v13">
+  <link rel="stylesheet" href="style.css?v=20261129v13">
+  <link rel="stylesheet" href="sidebar.css?v=20261129v13">
   <style>
     html, body {
       margin: 0;
@@ -165,6 +165,33 @@
       font-size: 10px;
       font-weight: 900;
     }
+    .btn-mobile-install-app {
+      margin-left: auto;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      background: rgba(2, 132, 199, 0.25);
+      color: #e0f2fe;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .btn-mobile-install-app:hover {
+      background: #0284c7;
+      color: #ffffff;
+    }
+    .spa-mobile-header-actions.is-visible ~ .btn-mobile-install-app,
+    body.is-standalone-app .btn-mobile-install-app {
+      display: none !important;
+    }
+    @media (display-mode: standalone) {
+      .btn-mobile-install-app { display: none !important; }
+    }
     @media (max-width: 900px) {
       .spa-mobile-header { display: flex; }
     }
@@ -183,7 +210,7 @@
         </svg>
       </button>
       <button type="button" class="mobile-app-title" id="btnMobileCompSwitcher" title="등록된 대회 목록 보기">
-        <img src="logo-swimmer.svg?v=20261129v12" alt="" width="22" height="22" style="display:block;flex-shrink:0;background:#ffffff;border-radius:6px;padding:2px;box-sizing:border-box;" />
+        <img src="logo-swimmer.svg?v=20261129v13" alt="" width="22" height="22" style="display:block;flex-shrink:0;background:#ffffff;border-radius:6px;padding:2px;box-sizing:border-box;" />
         <span id="mobileCompTitleText">부산체육회장배 2026</span>
         <span class="mobile-comp-caret">▾</span>
       </button>
@@ -217,18 +244,38 @@
           </svg>
         </button>
       </div>
+      <button type="button" class="btn-mobile-install-app" id="btnMobileInstallApp" title="Swimmers 앱 설치" aria-label="Swimmers 앱 설치">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="2" width="14" height="20" rx="2"></rect>
+          <line x1="12" y1="7" x2="12" y2="14"></line>
+          <polyline points="9 11 12 14 15 11"></polyline>
+          <line x1="12" y1="18" x2="12.01" y2="18"></line>
+        </svg>
+      </button>
     </header>
 
     <!-- Embedded View Frame -->
     <iframe id="spaFrame" class="spa-embedded-frame" title="Swimmers 메인 콘텐츠" src="about:blank"></iframe>
   </div>
 
-  <script type="module" src="sidebar.js?v=20261129v12"></script>
+  <script type="module" src="sidebar.js?v=20261129v13"></script>
   <script>
     window.__swimmersInstallPrompt = null;
+    const isStandaloneApp = () =>
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean(window.navigator.standalone);
+
+    const syncStandaloneClass = () => {
+      document.body.classList.toggle('is-standalone-app', isStandaloneApp());
+    };
+
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       window.__swimmersInstallPrompt = e;
+    });
+    window.addEventListener('appinstalled', () => {
+      window.__swimmersInstallPrompt = null;
+      document.body.classList.add('is-standalone-app');
     });
 
     if ('serviceWorker' in navigator) {
@@ -238,10 +285,27 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      syncStandaloneClass();
       const trigger = document.getElementById('btnMobileMenuTrigger');
       trigger?.addEventListener('click', () => {
         document.getElementById('gmdcSidebar')?.classList.add('mobile-open');
         document.getElementById('sidebarBackdrop')?.classList.add('active');
+      });
+
+      const installBtn = document.getElementById('btnMobileInstallApp');
+      installBtn?.addEventListener('click', async () => {
+        if (window.__swimmersInstallPrompt) {
+          try {
+            window.__swimmersInstallPrompt.prompt();
+            const choice = await window.__swimmersInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+              window.__swimmersInstallPrompt = null;
+              document.body.classList.add('is-standalone-app');
+            }
+            return;
+          } catch (err) {}
+        }
+        alert("이미 Swimmers 앱이 설치되어 있다면 홈 화면의 Swimmers 아이콘으로 실행해 주세요.\n아직 미설치 상태라면 브라우저 메뉴(⋮ 또는 공유)에서 '앱 설치 / 홈 화면에 추가'를 눌러주세요.");
       });
     });
   </script>
