@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261128v11";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v11";
+import { getRacesData } from "./races-data.js?v=20261129v3";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v3";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -15,7 +15,7 @@ import {
   getLocalPhone,
   callSwimmerByName,
   sendCallAlert
-} from "./user-team-store.js?v=20261128v11";
+} from "./user-team-store.js?v=20261129v3";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -45,8 +45,9 @@ import {
   subscribeLiveStatus, subscribeRosterDoc, fetchLiveStatus, getDefaultLiveStatus, getInitialLiveStatus,
   startRaceAt, cancelRaceAt, startBreak, endBreak, cancelBreak,
   finishAllRaces, cancelFinishAllRaces,
-  calculateScheduleEstimates, formatMMSS, formatTimeHM
-} from "./live-service.js?v=20261128v11";
+  calculateScheduleEstimates, formatMMSS, formatTimeHM,
+  isVirtualModeEnabled, setVirtualModeEnabled, resetVirtualLiveStatus
+} from "./live-service.js?v=20261129v3";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -368,15 +369,47 @@ function init() {
     btnSource.href = ACTIVE_COMP.scheduleSourceUrl;
     btnSource.style.display = 'inline-flex';
   }
+  renderVirtualModeBanner();
   setupFixedControllerOffset();
   setupDivisionView(currentDivision);
   bindEvents();
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261128v11")
+  import("./auth.js?v=20261129v3")
     .then(mod => mod.initAuth())
     .catch(err => console.warn("[LiveSchedule] Auth init delayed:", err));
+}
+
+function renderVirtualModeBanner() {
+  if (!elLiveControllerCard) return;
+  let bar = document.getElementById('virtualModeBanner');
+  if (!isVirtualModeEnabled()) {
+    if (bar) bar.remove();
+    return;
+  }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'virtualModeBanner';
+    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#eff6ff;border:1px solid #93c5fd;color:#1e40af;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:12px;font-weight:800;';
+    bar.innerHTML = `
+      <span>가상모드 ON · 대진표 버튼 클릭 시 로컬에서만 동작합니다 (운영 DB 미반영)</span>
+      <div style="display:flex;gap:6px;">
+        <button type="button" id="btnVirtualReset" style="border:1px solid #93c5fd;background:#ffffff;color:#1d4ed8;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:800;cursor:pointer;">진행 초기화</button>
+        <button type="button" id="btnVirtualTurnOff" style="border:1px solid #fca5a5;background:#fef2f2;color:#dc2626;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:800;cursor:pointer;">가상모드 OFF</button>
+      </div>
+    `;
+    elLiveControllerCard.prepend(bar);
+    bar.querySelector('#btnVirtualReset')?.addEventListener('click', () => {
+      liveStatus = resetVirtualLiveStatus(currentDivision);
+      updateUI();
+      showToast('가상모드 진행 상태를 초기화했습니다.');
+    });
+    bar.querySelector('#btnVirtualTurnOff')?.addEventListener('click', () => {
+      setVirtualModeEnabled(false);
+      window.location.reload();
+    });
+  }
 }
 
 function setupFixedControllerOffset() {
@@ -541,11 +574,77 @@ function formatProspectusCurrentEvent(race, division) {
 //  UI Rendering
 // ──────────────────────────────────────────────────────────────────────────
 
+function computeCallAndCheerLists() {
+  reloadUserTeamConfig();
+  const simOverrideIdx = Number(localStorage.getItem(`swimmers_sim_override_${ACTIVE_COMP_ID}_${currentDivision}`) || 0);
+  const rawCurIdx = simOverrideIdx > 0
+    ? simOverrideIdx
+    : Number(calculatedSchedule?.currentRaceIndex || liveStatus?.current_race_index || 0);
+  const baseIdx = rawCurIdx > 0 ? rawCurIdx : 1;
+  const callTargets = [];
+  const cheerTargets = [];
+
+  for (const race of (currentRaces || [])) {
+    const diff = race.race_index - baseIdx;
+    if (diff < 0 || diff > 15) continue;
+
+    const matchedEntries = [];
+    for (const l of (race.lanes || [])) {
+      if (race.is_relay) {
+        if (ACTIVE_OUR_TEAMS.has(l.team)) {
+          const relaySws = getOurRelaySwimmers(race, l.team);
+          if (Array.isArray(relaySws) && relaySws.length > 0) {
+            relaySws.forEach(sw => matchedEntries.push({ name: sw, team: l.team, lane: l.lane }));
+          } else {
+            matchedEntries.push({ name: l.name || l.team, team: l.team, lane: l.lane });
+          }
+        }
+      } else if (isOurEntry(l)) {
+        matchedEntries.push({ name: l.name, team: l.team, lane: l.lane });
+      }
+    }
+
+    if (matchedEntries.length === 0) continue;
+    for (const me of matchedEntries) {
+      const rec = {
+        diff,
+        raceIndex: race.race_index,
+        matchNo: race.primary_match_no,
+        eventLabel: `${race.gender || ''} ${formatCompactEventTitle(race)}`.trim(),
+        lane: me.lane,
+        name: me.name,
+        team: me.team
+      };
+      if (diff >= 7) callTargets.push(rec);
+      else cheerTargets.push(rec);
+    }
+  }
+
+  return { simOverrideIdx, rawCurIdx, baseIdx, callTargets, cheerTargets };
+}
+
+function updateCallListButtonVisibility() {
+  const btn = document.getElementById('btnOpenCallList');
+  const lbl = document.getElementById('callListBtnLabel');
+  if (!btn) return;
+  const { callTargets, cheerTargets } = computeCallAndCheerLists();
+  const totalCount = callTargets.length + cheerTargets.length;
+  if (totalCount > 0) {
+    btn.style.display = 'inline-flex';
+    btn.classList.add('is-alert-active');
+    if (lbl) lbl.textContent = `호출 선수 (${totalCount})`;
+  } else {
+    btn.style.display = 'none';
+    btn.classList.remove('is-alert-active');
+  }
+}
+
 function updateUI() {
   if (!liveStatus) return;
 
   calculatedSchedule = calculateScheduleEstimates(currentRaces, liveStatus, new Date());
   renderControllerHeader(calculatedSchedule);
+  updateCallListButtonVisibility();
   renderRacesList(calculatedSchedule.races, calculatedSchedule.breaks || []);
 }
 

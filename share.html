@@ -8,9 +8,9 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261128v11">
-  <link rel="stylesheet" href="style.css?v=20261128v11">
-  <link rel="stylesheet" href="sidebar.css?v=20261128v11">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v3">
+  <link rel="stylesheet" href="style.css?v=20261129v3">
+  <link rel="stylesheet" href="sidebar.css?v=20261129v3">
   <style>
     html, body {
       margin: 0;
@@ -406,7 +406,7 @@
     <!-- 3. 관리자 전용 가상 테스트 섹션 -->
     <section class="settings-section-card" id="secVirtualTest" style="display:none;">
       <div class="settings-section-title">
-        <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg> 관리자 가상 테스트</h2>
+        <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg> 가상 테스트</h2>
         <span class="local-only-pill" style="background:#eff6ff;color:#0369a1;border-color:#bae6fd;">로컬 시뮬레이션 · 운영 DB 미변경</span>
       </div>
       <div id="virtualTestMount"></div>
@@ -416,8 +416,8 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v11";
-    import { getRacesData } from "./races-data.js?v=20261128v11";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v3";
+    import { getRacesData } from "./races-data.js?v=20261129v3";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -433,7 +433,7 @@
       isContactPickerSupported,
       pickContactsFromDevice,
       resolveMatchedTeamSwimmers
-    } from "./user-team-store.js?v=20261128v11";
+    } from "./user-team-store.js?v=20261129v3";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -466,112 +466,76 @@
       document.getElementById("settingsSubheading").textContent = `${comp.fullTitle} 포털 및 사진 공유`;
     }
 
-    // ─── 3. 관리자 전용 가상 테스트 시뮬레이터 ────────────────────────────
+    // ─── 3. 관리자 전용 가상모드 ON/OFF 제어 페이지 ─────────────────────────
     if (activeTab === "test") {
       const mount = document.getElementById("virtualTestMount");
-      let simDiv = "adult";
-      let simRaceIdx = 1;
+      const VIRTUAL_MODE_KEY = "swimmers_virtual_mode_v1";
 
-      function getSimStorageKey(div) {
-        return `swimmers_sim_override_${comp.id}_${div}`;
+      function isVirtualOn() {
+        try { return localStorage.getItem(VIRTUAL_MODE_KEY) === "true"; } catch (e) { return false; }
       }
 
-      function renderVirtualTestUI(isAdminUser) {
+      function renderVirtualTestUI() {
         if (!mount) return;
-        if (!isAdminUser) {
-          mount.innerHTML = `<div class="empty-share-box"><strong>관리자 전용 페이지</strong><span>좌측 하단에서 Google 관리자 계정으로 로그인해 주세요.</span></div>`;
-          return;
-        }
-        const races = getRacesData(comp.id, simDiv) || [];
-        const maxIdx = Math.max(1, races.length);
-        simRaceIdx = Math.max(1, Math.min(maxIdx, simRaceIdx));
-        const curRace = races[simRaceIdx - 1];
-        const cfg = getUserTeamConfig(comp.id, comp.ourTeams || []);
-        const ourSet = new Set(cfg.entries.length ? cfg.entries : (comp.ourTeams || []));
-        const savedSim = Number(localStorage.getItem(getSimStorageKey(simDiv)) || 0);
-
-        const calls = [];
-        const cheers = [];
-        for (const r of races) {
-          const diff = r.race_index - simRaceIdx;
-          if (diff < 0 || diff > 15) continue;
-          for (const l of (r.lanes || [])) {
-            const matched = r.is_relay ? ourSet.has(l.team) : (ourSet.has(l.team) || ourSet.has(l.name));
-            if (!matched) continue;
-            const item = { diff, idx: r.race_index, no: r.primary_match_no, title: r.title, lane: l.lane, name: l.name || l.team, team: l.team };
-            if (diff >= 7) calls.push(item);
-            else cheers.push(item);
-          }
-        }
-
-        const renderMiniList = (arr, emptyMsg) => arr.length
-          ? arr.map(it => `<div class="phone-row-card" style="justify-content:space-between;"><span><strong>#${it.idx} (${escapeHtml(it.no)}번)</strong> ${escapeHtml(it.name)} (${escapeHtml(it.team)} · ${it.lane}레인)</span><span style="font-size:12px;font-weight:800;color:#0284c7;">${it.diff === 0 ? "진행중" : `${it.diff}경기 전`}</span></div>`).join("")
-          : `<div class="empty-share-box"><span>${emptyMsg}</span></div>`;
-
+        const on = isVirtualOn();
         mount.innerHTML = `
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-            <button type="button" class="btn-setting-secondary" data-sim-div="adult" style="${simDiv === 'adult' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : ''}">성인부 (${(getRacesData(comp.id, 'adult') || []).length}경기)</button>
-            <button type="button" class="btn-setting-secondary" data-sim-div="student" style="${simDiv === 'student' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : ''}">학생부 (${(getRacesData(comp.id, 'student') || []).length}경기)</button>
-          </div>
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-              <strong>가상 현재 경기: #${simRaceIdx} / ${maxIdx}</strong>
-              <span style="font-size:12.5px;color:#475569;font-weight:700;">${curRace ? `${escapeHtml(curRace.primary_match_no)}번 ${escapeHtml(curRace.title)}` : ""}</span>
-            </div>
-            <input type="range" id="simRaceSlider" min="1" max="${maxIdx}" value="${simRaceIdx}" style="width:100%;margin-bottom:10px;" />
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-setting-secondary" id="btnSimPrev">-1 경기</button>
-              <button type="button" class="btn-setting-secondary" id="btnSimNext">+1 경기</button>
-              <button type="button" class="btn-setting-secondary" id="btnSimNext5">+5 경기</button>
-              <button type="button" class="btn-setting-primary" style="height:36px;" id="btnSimApply">대진표에 가상 적용 (${savedSim > 0 ? `현재 #${savedSim} 적용중` : "미적용"})</button>
-              <button type="button" class="btn-setting-secondary" id="btnSimClear" style="color:#dc2626;border-color:#fca5a5;">가상 테스트 해제</button>
-            </div>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+          <div style="background:${on ? '#eff6ff' : '#f8fafc'};border:1.5px solid ${on ? '#0284c7' : '#e2e8f0'};border-radius:14px;padding:18px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
             <div>
-              <h4 style="margin:0 0 8px;font-size:14px;">호출 대상 (7~15경기 전 · ${calls.length}명)</h4>
-              <div style="display:flex;flex-direction:column;gap:6px;">${renderMiniList(calls, "호출 대상 없음")}</div>
+              <div style="font-size:16px;font-weight:900;color:${on ? '#0369a1' : '#0f172a'};margin-bottom:4px;">
+                가상모드 상태: ${on ? 'ON (활성화됨)' : 'OFF (운영 DB 연동 중)'}
+              </div>
+              <div style="font-size:13px;color:#475569;font-weight:600;line-height:1.5;">
+                ${on
+                  ? '실제 대진표 화면에서 플레이(시작)·취소·휴게·호출 선수 기능을 운영 DB 영향 없이 본인 브라우저에서 자유롭게 테스트할 수 있습니다.'
+                  : '가상모드를 켜면 실제 대진표의 모든 버튼이 운영 DB로 전송되지 않고 본인 브라우저에서만 가상으로 동작합니다.'}
+              </div>
             </div>
-            <div>
-              <h4 style="margin:0 0 8px;font-size:14px;">응원 목록 (7경기 이내 · ${cheers.length}명)</h4>
-              <div style="display:flex;flex-direction:column;gap:6px;">${renderMiniList(cheers, "응원 대상 없음")}</div>
-            </div>
+            <button type="button" id="btnToggleVirtualMode" class="btn-setting-primary" style="min-width:130px;background:${on ? '#dc2626' : '#0284c7'};">
+              ${on ? '가상모드 OFF' : '가상모드 ON'}
+            </button>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-setting-secondary" data-go-live="adult">성인부 대진표에서 테스트하기</button>
+            <button type="button" class="btn-setting-secondary" data-go-live="student">학생부 대진표에서 테스트하기</button>
+            <button type="button" class="btn-setting-secondary" id="btnResetAllVirtualData" style="color:#dc2626;border-color:#fca5a5;">가상 진행 기록 초기화</button>
           </div>
         `;
       }
 
-      import("./auth.js?v=20261128v11").then(authMod => {
-        authMod.initAuth({
-          onAuthChange: (info) => renderVirtualTestUI(Boolean(info && info.isAdmin))
-        });
-        renderVirtualTestUI(authMod.isAdmin());
-      }).catch(() => renderVirtualTestUI(false));
+      renderVirtualTestUI();
 
-      mount?.addEventListener("input", (e) => {
-        if (e.target.id === "simRaceSlider") {
-          simRaceIdx = Number(e.target.value) || 1;
-          renderVirtualTestUI(true);
-        }
-      });
       mount?.addEventListener("click", (e) => {
-        const divBtn = e.target.closest("[data-sim-div]");
-        if (divBtn) {
-          simDiv = divBtn.getAttribute("data-sim-div");
-          simRaceIdx = Number(localStorage.getItem(getSimStorageKey(simDiv)) || 1);
-          renderVirtualTestUI(true);
+        if (e.target.closest("#btnToggleVirtualMode")) {
+          const next = !isVirtualOn();
+          try {
+            if (next) localStorage.setItem(VIRTUAL_MODE_KEY, "true");
+            else localStorage.removeItem(VIRTUAL_MODE_KEY);
+          } catch (err) {}
+          showToast(next ? "가상모드가 ON 되었습니다. 대진표에서 버튼을 눌러 테스트해 보세요." : "가상모드가 OFF 되었습니다.");
+          renderVirtualTestUI();
           return;
         }
-        if (e.target.id === "btnSimPrev") { simRaceIdx = Math.max(1, simRaceIdx - 1); renderVirtualTestUI(true); }
-        else if (e.target.id === "btnSimNext") { simRaceIdx += 1; renderVirtualTestUI(true); }
-        else if (e.target.id === "btnSimNext5") { simRaceIdx += 5; renderVirtualTestUI(true); }
-        else if (e.target.id === "btnSimApply") {
-          localStorage.setItem(getSimStorageKey(simDiv), String(simRaceIdx));
-          showToast(`#${simRaceIdx} 가상 테스트가 ${simDiv === "adult" ? "성인부" : "학생부"} 대진표에 적용되었습니다.`);
-          renderVirtualTestUI(true);
-        } else if (e.target.id === "btnSimClear") {
-          localStorage.removeItem(getSimStorageKey(simDiv));
-          showToast("가상 테스트 모드가 해제되었습니다.");
-          renderVirtualTestUI(true);
+        if (e.target.closest("#btnResetAllVirtualData")) {
+          try {
+            localStorage.removeItem(`swimmers_virtual_live_${comp.id}_adult`);
+            localStorage.removeItem(`swimmers_virtual_live_${comp.id}_student`);
+            localStorage.removeItem(`swimmers_sim_override_${comp.id}_adult`);
+            localStorage.removeItem(`swimmers_sim_override_${comp.id}_student`);
+          } catch (err) {}
+          showToast("가상모드 진행 기록이 초기화되었습니다.");
+          return;
+        }
+        const goLive = e.target.closest("[data-go-live]");
+        if (goLive) {
+          const div = goLive.getAttribute("data-go-live");
+          const targetHash = `#/${comp.id}/${div}-live`;
+          try {
+            if (window.top && window.top !== window) window.top.location.hash = targetHash;
+            else window.location.href = `index.html${targetHash}`;
+          } catch (err) {
+            window.location.href = `index.html${targetHash}`;
+          }
         }
       });
     }
@@ -624,7 +588,7 @@
     refreshNotifPermText();
 
     if (activeTab === "team") {
-      import("./auth.js?v=20261128v11").then(authMod => {
+      import("./auth.js?v=20261129v3").then(authMod => {
         const handleUser = async (u) => {
           loggedInUserRef = u || null;
           if (u && u.email) {

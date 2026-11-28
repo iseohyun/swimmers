@@ -96,6 +96,15 @@ export const COMPETITIONS = [
         { key: "접영", label: "접영 50m", shortLabel: "접영", cls: "seg-fly", swatchCls: "swatch-fly" }
       ]
     },
+    registrationFields: {
+      birthDate: { required: true, needed: true },
+      gender: { required: true, needed: true },
+      name: { required: true, needed: true },
+      event1: { required: true, needed: true },
+      event2: { required: false, needed: true },
+      phone: { required: false, needed: true, note: "팀 연락용 (선택)" },
+      address: { required: false, needed: false, note: "모집요강상 필요없음" }
+    },
     photoShare: null
   },
   {
@@ -191,6 +200,15 @@ export const COMPETITIONS = [
         { key: "평영", label: "평영 50m", shortLabel: "평영", cls: "seg-breast", swatchCls: "swatch-breast" },
         { key: "자유형", label: "자유형 50m", shortLabel: "자유형", cls: "seg-free", swatchCls: "swatch-free" }
       ]
+    },
+    registrationFields: {
+      birthDate: { required: true, needed: true },
+      gender: { required: true, needed: true },
+      name: { required: true, needed: true },
+      event1: { required: true, needed: true },
+      event2: { required: false, needed: true },
+      phone: { required: true, needed: true },
+      address: { required: true, needed: true, note: "거제시민 우선접수 확인용" }
     },
     photoShare: {
       title: "'거시배 영상_사진' 네이버 밴드",

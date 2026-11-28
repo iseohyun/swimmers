@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261128v11";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261128v11";
-import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261128v11";
+} from "./competitions.js?v=20261129v3";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v3";
+import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261129v3";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 
@@ -38,8 +38,10 @@ function buildRouteInfo(compId, viewKey) {
   const comp = getCompetitionById(compId);
   const v = CACHE_TAG;
   const routes = {
-    "prospectus":       { url: `prospectus.html?comp=${comp.id}&v=${v}`, title: "모집요강", itemId: "prospectus", catId: null },
-    "coach-meeting":    { url: `coach-meeting.html?comp=${comp.id}&v=${v}`, title: "감독자회의", itemId: "coach-meeting", catId: null },
+    "recruit-form":     { url: `recruit.html?comp=${comp.id}&tab=form&v=${v}`, title: "모집서 작성", itemId: "recruit-form", catId: "cat-recruit" },
+    "recruit-status":   { url: `recruit.html?comp=${comp.id}&tab=status&v=${v}`, title: "모집현황", itemId: "recruit-status", catId: "cat-recruit" },
+    "prospectus":       { url: `prospectus.html?comp=${comp.id}&v=${v}`, title: "모집요강", itemId: "prospectus", catId: "cat-guide" },
+    "coach-meeting":    { url: `coach-meeting.html?comp=${comp.id}&v=${v}`, title: "감독자회의", itemId: "coach-meeting", catId: "cat-guide" },
     "student-live":     { url: `live-schedule.html?comp=${comp.id}&div=student&v=${v}`, title: `학생부 대진표`, itemId: "student-live", catId: "cat-student" },
     "student-entry":    { url: `competition-result.html?comp=${comp.id}&div=student&tab=entry&v=${v}`, title: "학생부 접수분석", itemId: "student-entry", catId: "cat-student", div: "student", tab: "entry" },
     "student-progress": { url: `competition-result.html?comp=${comp.id}&div=student&tab=progress&v=${v}`, title: "학생부 진행요약", itemId: "student-progress", catId: "cat-student", div: "student", tab: "progress" },
@@ -72,15 +74,44 @@ function buildSidebarMenuHTML(comp) {
   const aduDay = comp.divisionDateLabels?.adult ? ` (${comp.divisionDateLabels.adult})` : "";
 
   return `
-    <div class="sidebar-top-direct-links">
-      <a href="#/${cid}/prospectus" class="sidebar-item-link sidebar-top-link" id="navItem-prospectus" data-view="prospectus">
-        <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
-        <span class="item-title">1. 모집요강</span>
-      </a>
-      <a href="#/${cid}/coach-meeting" class="sidebar-item-link sidebar-top-link" id="navItem-coach-meeting" data-view="coach-meeting">
-        <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>
-        <span class="item-title">2. 감독자회의</span>
-      </a>
+    <div class="sidebar-category" id="cat-recruit">
+      <div class="sidebar-cat-header" data-cat-id="cat-recruit">
+        <div class="cat-title-wrap">
+          <span class="cat-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
+          <span>1. 모집</span>
+        </div>
+        <span class="cat-arrow">▼</span>
+      </div>
+      <div class="sidebar-submenu">
+        <a href="#/${cid}/recruit-form" class="sidebar-item-link" id="navItem-recruit-form" data-view="recruit-form">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span>
+          <span class="item-title">모집서 작성</span>
+        </a>
+        <a href="#/${cid}/recruit-status" class="sidebar-item-link" id="navItem-recruit-status" data-view="recruit-status">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg></span>
+          <span class="item-title">모집현황</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="sidebar-category" id="cat-guide">
+      <div class="sidebar-cat-header" data-cat-id="cat-guide">
+        <div class="cat-title-wrap">
+          <span class="cat-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+          <span>2. 대회요강</span>
+        </div>
+        <span class="cat-arrow">▼</span>
+      </div>
+      <div class="sidebar-submenu">
+        <a href="#/${cid}/prospectus" class="sidebar-item-link" id="navItem-prospectus" data-view="prospectus">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+          <span class="item-title">모집요강</span>
+        </a>
+        <a href="#/${cid}/coach-meeting" class="sidebar-item-link" id="navItem-coach-meeting" data-view="coach-meeting">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>
+          <span class="item-title">감독자회의</span>
+        </a>
+      </div>
     </div>
 
     <div class="sidebar-category" id="cat-student">
@@ -164,7 +195,7 @@ function buildSidebarMenuHTML(comp) {
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>
           <span class="item-title">공유</span>
         </a>
-        <a href="#/${cid}/settings-test" class="sidebar-item-link" id="navItem-settings-test" data-view="settings-test" style="display:none;">
+        <a href="#/${cid}/settings-test" class="sidebar-item-link" id="navItem-settings-test" data-view="settings-test">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg></span>
           <span class="item-title">가상 테스트</span>
         </a>
@@ -282,12 +313,7 @@ function updateBrandAndMenuUI(comp) {
   if (titleEl) titleEl.innerHTML = `${comp.shortTitle} <span class="brand-caret">▾</span>`;
   if (subEl) subEl.textContent = comp.subtitle;
   if (mobileTitleEl) mobileTitleEl.textContent = comp.shortTitle;
-  if (navEl) {
-    navEl.innerHTML = buildSidebarMenuHTML(comp);
-    const isUserAdmin = Boolean(authModRef && authModRef.isAdmin());
-    const testNavItem = document.getElementById("navItem-settings-test");
-    if (testNavItem) testNavItem.style.display = isUserAdmin ? "flex" : "none";
-  }
+  if (navEl) navEl.innerHTML = buildSidebarMenuHTML(comp);
   document.title = `${comp.shortTitle} - Swimmers`;
 }
 
@@ -515,10 +541,6 @@ function openLoginProviderModal() {
 export function updateSidebarUserProfile(user) {
   const card = document.getElementById("sidebarUserCard");
   const isUserAdmin = Boolean(user && user.email && authModRef && authModRef.isAdmin());
-  const testNavItem = document.getElementById("navItem-settings-test");
-  if (testNavItem) {
-    testNavItem.style.display = isUserAdmin ? "flex" : "none";
-  }
   if (!card) return;
 
   if (user && (user.email || user.displayName || user.uid)) {

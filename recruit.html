@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>모집 - Swimmers</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v3">
+  <link rel="stylesheet" href="style.css?v=20261129v3">
+  <link rel="stylesheet" href="sidebar.css?v=20261129v3">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    body.with-sidebar { padding-left: 0 !important; }
+    .gmdc-sidebar, #sidebarBackdrop, .btn-mobile-sidebar-toggle { display: none !important; }
+
+    .recruit-container {
+      max-width: 1040px;
+      margin: 22px auto 64px;
+      padding: 0 16px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .recruit-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    .recruit-header h1 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 900;
+      color: #0f172a;
+    }
+    .recruit-header p {
+      margin: 0;
+      font-size: 13px;
+      color: #64748b;
+      font-weight: 600;
+    }
+    .recruit-tab-switch {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+    .recruit-tab-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .recruit-tab-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28);
+    }
+
+    .recruit-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .field-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+    }
+    .field-box.is-not-needed {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      opacity: 0.72;
+    }
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .field-label {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #334155;
+    }
+    .field-badge-req {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #0284c7;
+      background: #e0f2fe;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .field-badge-none {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #64748b;
+      background: #e2e8f0;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .field-input, .field-select {
+      height: 38px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      font-family: inherit;
+    }
+    .field-input:focus, .field-select:focus {
+      outline: none;
+      border-color: #0284c7;
+      background: #ffffff;
+    }
+    .field-input:disabled, .field-select:disabled {
+      background: #e2e8f0;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+    .field-sub-note {
+      font-size: 11px;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid #f1f5f9;
+    }
+    .btn-primary-solid {
+      height: 42px;
+      padding: 0 22px;
+      border-radius: 11px;
+      border: none;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-primary-solid:hover { background: #0369a1; }
+    .btn-secondary-outline {
+      height: 42px;
+      padding: 0 16px;
+      border-radius: 11px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .status-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .status-team-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .status-chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .status-chip.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+    .recruit-table-wrap {
+      overflow-x: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+    }
+    table.recruit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      min-width: 720px;
+    }
+    table.recruit-table th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 800;
+      padding: 10px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: center;
+      white-space: nowrap;
+    }
+    table.recruit-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #1e293b;
+      font-weight: 600;
+      text-align: center;
+      white-space: nowrap;
+    }
+    table.recruit-table tbody tr:hover { background: #f8fafc; }
+    .src-badge-form {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .src-badge-entry {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+    .btn-del-row {
+      border: 1px solid #fca5a5;
+      background: #fef2f2;
+      color: #dc2626;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .recruit-toast {
+      position: fixed;
+      bottom: 26px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 9999;
+    }
+    .recruit-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+
+<body>
+  <div class="recruit-container">
+    <header class="recruit-header">
+      <div>
+        <h1 id="recruitHeading">모집</h1>
+        <p id="recruitSubheading">대회 신청서 작성 및 팀별 모집현황</p>
+      </div>
+      <div class="recruit-tab-switch">
+        <button type="button" class="recruit-tab-btn" id="btnTabForm" data-tab="form">모집서 작성</button>
+        <button type="button" class="recruit-tab-btn" id="btnTabStatus" data-tab="status">모집현황</button>
+      </div>
+    </header>
+
+    <!-- 1. 모집서 작성 -->
+    <section class="recruit-card" id="secRecruitForm" style="display:none;">
+      <form id="recruitFormEl" autocomplete="off">
+        <div class="form-grid" id="recruitFormGrid"></div>
+        <div class="form-actions">
+          <button type="reset" class="btn-secondary-outline">초기화</button>
+          <button type="submit" class="btn-primary-solid">모집서 제출</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 2. 모집현황 -->
+    <section class="recruit-card" id="secRecruitStatus" style="display:none;">
+      <div class="status-toolbar">
+        <div class="status-team-chips" id="statusTeamChips"></div>
+        <div style="font-size:12.5px;font-weight:800;color:#475569;" id="statusCountSummary">총 0명</div>
+      </div>
+      <div class="recruit-table-wrap">
+        <table class="recruit-table">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>구분</th>
+              <th>부문</th>
+              <th>소속팀</th>
+              <th>이름</th>
+              <th>성별</th>
+              <th>생년월일 / 구간</th>
+              <th>출전종목1</th>
+              <th>출전종목2</th>
+              <th>전화번호</th>
+              <th>주소</th>
+              <th>관리</th>
+            </tr>
+          </thead>
+          <tbody id="recruitStatusTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="recruit-toast" id="recruitToast">저장되었습니다.</div>
+
+  <script type="module">
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v3";
+    import { getRacesData } from "./races-data.js?v=20261129v3";
+    import { getUserTeamConfig, getAllTeamsFromRaces } from "./user-team-store.js?v=20261129v3";
+
+    const compId = getActiveCompetitionIdFromUrlOrStorage();
+    const comp = getCompetitionById(compId);
+    const urlParams = new URLSearchParams(window.location.search);
+    let currentTab = urlParams.get("tab") === "status" ? "status" : "form";
+
+    const STORAGE_KEY = `swimmers_recruit_entries_v1_${comp.id}`;
+    const adultRaces = getRacesData(comp.id, "adult") || [];
+    const studentRaces = getRacesData(comp.id, "student") || [];
+    const allRaces = [...studentRaces, ...adultRaces];
+
+    const userTeamCfg = getUserTeamConfig(comp.id, comp.ourTeams || []);
+    const defaultTeamName = userTeamCfg.entries[0] || (comp.ourTeams && comp.ourTeams[0]) || "";
+    let selectedTeamFilter = defaultTeamName || "ALL";
+    let formDivision = "adult";
+
+    document.title = `모집 - ${comp.shortTitle}`;
+    document.getElementById("recruitHeading").textContent = `${comp.shortTitle} 모집`;
+    document.getElementById("recruitSubheading").textContent = `${comp.fullTitle} · 대회 신청서 작성 및 팀별 모집현황`;
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("recruitToast");
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 2300);
+    }
+
+    function loadSubmittedEntries() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveSubmittedEntries(arr) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+      } catch (e) {}
+    }
+
+    function inferAgeGroupFromBirth(birthStr, divKey) {
+      if (!birthStr) return "";
+      const y = Number(String(birthStr).slice(0, 4));
+      if (!y || Number.isNaN(y)) return "";
+      const age = 2026 - y;
+      if (comp.id === "busan-2026") {
+        if (divKey === "student") {
+          if (age <= 7) return "유아부";
+          if (age <= 9) return "1~2학년";
+          if (age <= 11) return "3~4학년";
+          if (age <= 13) return "5~6학년";
+          return "중등부";
+        }
+        if (y >= 1997) return "29세이하";
+        if (y >= 1987) return "30~39세";
+        if (y >= 1977) return "40~49세";
+        if (y >= 1967) return "50~59세";
+        return "60세이상";
+      } else {
+        if (divKey === "student") return "학생부";
+        if (y >= 2007) return "1그룹";
+        if (y >= 1997) return "2그룹";
+        if (y >= 1987) return "3그룹";
+        if (y >= 1977) return "4그룹";
+        if (y >= 1967) return "5그룹";
+        return "6그룹";
+      }
+    }
+
+    function buildFormHtml() {
+      const cfg = comp.registrationFields || {};
+      const f = (key) => cfg[key] || { required: false, needed: true };
+      const strokes = (comp.strokes && comp.strokes[formDivision]) || [];
+      const eventOpts = strokes.map(s => `<option value="${escapeHtml(s.label)}">${escapeHtml(s.label)}</option>`).join("");
+
+      const renderField = (key, label, inputHtml) => {
+        const meta = f(key);
+        const notNeeded = meta.needed === false;
+        const badge = notNeeded
+          ? `<span class="field-badge-none">필요없음</span>`
+          : (meta.required ? `<span class="field-badge-req">필수</span>` : `<span class="field-badge-none">선택</span>`);
+        return `
+          <div class="field-box ${notNeeded ? "is-not-needed" : ""}">
+            <div class="field-label-row">
+              <label class="field-label">${label}</label>
+              ${badge}
+            </div>
+            ${inputHtml(notNeeded, meta.required)}
+            ${meta.note ? `<span class="field-sub-note">${escapeHtml(meta.note)}</span>` : ""}
+          </div>
+        `;
+      };
+
+      document.getElementById("recruitFormGrid").innerHTML = `
+        <div class="field-box">
+          <div class="field-label-row"><label class="field-label">부문</label><span class="field-badge-req">필수</span></div>
+          <select id="fDivision" class="field-select">
+            <option value="adult" ${formDivision === "adult" ? "selected" : ""}>성인부</option>
+            <option value="student" ${formDivision === "student" ? "selected" : ""}>학생부</option>
+          </select>
+        </div>
+        <div class="field-box">
+          <div class="field-label-row"><label class="field-label">소속팀</label><span class="field-badge-req">필수</span></div>
+          <input type="text" id="fTeam" class="field-input" value="${escapeHtml(defaultTeamName)}" placeholder="팀 이름 (예: 파닥)" required />
+        </div>
+        ${renderField("name", "이름", (dis, req) => `<input type="text" id="fName" class="field-input" placeholder="성명 입력" ${dis ? "disabled value='필요없음'" : ""} ${req && !dis ? "required" : ""} />`)}
+        ${renderField("gender", "성별", (dis, req) => `<select id="fGender" class="field-select" ${dis ? "disabled" : ""} ${req && !dis ? "required" : ""}><option value="남">남</option><option value="여">여</option></select>`)}
+        ${renderField("birthDate", "생년월일", (dis, req) => `<input type="date" id="fBirthDate" class="field-input" ${dis ? "disabled" : ""} ${req && !dis ? "required" : ""} /><span class="field-sub-note" id="birthGroupHint">생년월일 입력 시 연령 구간 자동 표시</span>`)}
+        ${renderField("event1", "출전종목 1", (dis, req) => `<select id="fEvent1" class="field-select" ${dis ? "disabled" : ""} ${req && !dis ? "required" : ""}><option value="">선택하세요</option>${eventOpts}</select>`)}
+        ${renderField("event2", "출전종목 2", (dis) => `<select id="fEvent2" class="field-select" ${dis ? "disabled" : ""}><option value="">선택 안 함</option>${eventOpts}</select>`)}
+        ${renderField("phone", "전화번호", (dis, req) => `<input type="tel" id="fPhone" class="field-input" placeholder="${dis ? "필요없음" : "010-0000-0000"}" ${dis ? "disabled" : ""} ${req && !dis ? "required" : ""} />`)}
+        ${renderField("address", "주소", (dis, req) => `<input type="text" id="fAddress" class="field-input" placeholder="${dis ? "필요없음" : "거주지 주소 입력"}" ${dis ? "disabled value='필요없음'" : ""} ${req && !dis ? "required" : ""} />`)}
+      `;
+
+      document.getElementById("fDivision")?.addEventListener("change", (e) => {
+        formDivision = e.target.value;
+        buildFormHtml();
+      });
+      document.getElementById("fBirthDate")?.addEventListener("change", (e) => {
+        const grp = inferAgeGroupFromBirth(e.target.value, formDivision);
+        const hint = document.getElementById("birthGroupHint");
+        if (hint) hint.textContent = grp ? `자동 판정 구간: ${grp}` : "생년월일 입력 시 연령 구간 자동 표시";
+      });
+    }
+
+    function extractRosterRowsFromRaces() {
+      const map = new Map();
+      for (const r of allRaces) {
+        if (r.is_relay) continue;
+        for (const l of (r.lanes || [])) {
+          const name = String(l.name || "").trim();
+          const team = String(l.team || "개인").trim();
+          if (!name) continue;
+          const key = `${r.division}|${team}|${name}`;
+          if (!map.has(key)) {
+            map.set(key, {
+              source: "entry",
+              division: r.division || "",
+              team,
+              name,
+              gender: r.gender === "여자" ? "여" : (r.gender === "남자" ? "남" : ""),
+              birthOrGroup: r.group || "",
+              events: [],
+              phone: "",
+              address: ""
+            });
+          }
+          const ev = `${r.stroke || ""} ${r.distance || ""}`.trim();
+          const row = map.get(key);
+          if (ev && !row.events.includes(ev)) row.events.push(ev);
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    const raceRosterRows = extractRosterRowsFromRaces();
+
+    function renderStatusTable() {
+      const submitted = loadSubmittedEntries();
+      const allTeamsSet = new Set();
+      (userTeamCfg.entries || []).forEach(t => allTeamsSet.add(t));
+      submitted.forEach(s => { if (s.team) allTeamsSet.add(s.team); });
+      getAllTeamsFromRaces(allRaces).forEach(t => allTeamsSet.add(t.team));
+
+      const chipsEl = document.getElementById("statusTeamChips");
+      const teamList = Array.from(allTeamsSet);
+      if (chipsEl) {
+        chipsEl.innerHTML = [
+          `<button type="button" class="status-chip ${selectedTeamFilter === "ALL" ? "active" : ""}" data-status-team="ALL">전체 팀</button>`,
+          ...teamList.map(t => `<button type="button" class="status-chip ${selectedTeamFilter === t ? "active" : ""}" data-status-team="${escapeHtml(t)}">${escapeHtml(t)}</button>`)
+        ].join("");
+      }
+
+      // 신청서 데이터 + 대진표 기반 팀 데이터 병합 (신청서 작성본 우선)
+      const merged = [];
+      const submittedKeys = new Set();
+
+      for (const s of submitted) {
+        if (selectedTeamFilter !== "ALL" && s.team !== selectedTeamFilter) continue;
+        submittedKeys.add(`${s.division}|${s.team}|${s.name}`);
+        const grp = inferAgeGroupFromBirth(s.birthDate, s.division === "학생부" ? "student" : "adult");
+        merged.push({
+          id: s.id,
+          source: "form",
+          division: s.division || "",
+          team: s.team || "",
+          name: s.name || "",
+          gender: s.gender || "",
+          birthOrGroup: s.birthDate ? (grp ? `${s.birthDate} (${grp})` : s.birthDate) : grp,
+          event1: s.event1 || "",
+          event2: s.event2 || "",
+          phone: s.phone || "",
+          address: s.address || ""
+        });
+      }
+
+      for (const r of raceRosterRows) {
+        if (selectedTeamFilter !== "ALL" && r.team !== selectedTeamFilter) continue;
+        const k = `${r.division}|${r.team}|${r.name}`;
+        if (submittedKeys.has(k)) continue;
+        merged.push({
+          id: null,
+          source: "entry",
+          division: r.division,
+          team: r.team,
+          name: r.name,
+          gender: r.gender,
+          birthOrGroup: r.birthOrGroup,
+          event1: r.events[0] || "",
+          event2: r.events[1] || "",
+          phone: "",
+          address: ""
+        });
+      }
+
+      document.getElementById("statusCountSummary").textContent =
+        `${selectedTeamFilter === "ALL" ? "전체 팀" : selectedTeamFilter} · 총 ${merged.length}명`;
+
+      const tbody = document.getElementById("recruitStatusTbody");
+      if (!merged.length) {
+        tbody.innerHTML = `<tr><td colspan="12" style="padding:36px;color:#94a3b8;">등록된 모집현황 자료가 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = merged.map((row, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${row.source === "form" ? '<span class="src-badge-form">신청서</span>' : '<span class="src-badge-entry">대진표</span>'}</td>
+          <td>${escapeHtml(row.division)}</td>
+          <td style="font-weight:800;">${escapeHtml(row.team)}</td>
+          <td style="font-weight:800;color:#0f172a;">${escapeHtml(row.name)}</td>
+          <td>${escapeHtml(row.gender)}</td>
+          <td>${escapeHtml(row.birthOrGroup)}</td>
+          <td>${escapeHtml(row.event1)}</td>
+          <td>${escapeHtml(row.event2)}</td>
+          <td>${escapeHtml(row.phone)}</td>
+          <td>${escapeHtml(row.address)}</td>
+          <td>${row.id ? `<button type="button" class="btn-del-row" data-del-id="${escapeHtml(row.id)}">삭제</button>` : ""}</td>
+        </tr>
+      `).join("");
+    }
+
+    function switchTab(nextTab) {
+      currentTab = nextTab === "status" ? "status" : "form";
+      document.getElementById("btnTabForm").classList.toggle("active", currentTab === "form");
+      document.getElementById("btnTabStatus").classList.toggle("active", currentTab === "status");
+      document.getElementById("secRecruitForm").style.display = currentTab === "form" ? "block" : "none";
+      document.getElementById("secRecruitStatus").style.display = currentTab === "status" ? "block" : "none";
+      if (currentTab === "form") buildFormHtml();
+      else renderStatusTable();
+    }
+
+    document.getElementById("btnTabForm")?.addEventListener("click", () => switchTab("form"));
+    document.getElementById("btnTabStatus")?.addEventListener("click", () => switchTab("status"));
+
+    document.getElementById("recruitFormEl")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cfg = comp.registrationFields || {};
+      const entry = {
+        id: `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        division: formDivision === "student" ? "학생부" : "성인부",
+        team: (document.getElementById("fTeam")?.value || "").trim(),
+        name: (document.getElementById("fName")?.value || "").trim(),
+        gender: document.getElementById("fGender")?.value || "",
+        birthDate: cfg.birthDate?.needed === false ? "" : (document.getElementById("fBirthDate")?.value || ""),
+        event1: document.getElementById("fEvent1")?.value || "",
+        event2: document.getElementById("fEvent2")?.value || "",
+        phone: cfg.phone?.needed === false ? "" : (document.getElementById("fPhone")?.value || "").trim(),
+        address: cfg.address?.needed === false ? "" : (document.getElementById("fAddress")?.value || "").trim(),
+        createdAt: Date.now()
+      };
+      if (!entry.name || !entry.team || !entry.event1) {
+        showToast("필수 항목(소속팀, 이름, 출전종목1)을 입력해 주세요.");
+        return;
+      }
+      const list = loadSubmittedEntries();
+      list.unshift(entry);
+      saveSubmittedEntries(list);
+      selectedTeamFilter = entry.team;
+      showToast(`'${entry.name}' 님의 모집서가 저장되었습니다.`);
+      switchTab("status");
+    });
+
+    document.getElementById("statusTeamChips")?.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-status-team]");
+      if (!chip) return;
+      selectedTeamFilter = chip.getAttribute("data-status-team");
+      renderStatusTable();
+    });
+
+    document.getElementById("recruitStatusTbody")?.addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del-id]");
+      if (!del) return;
+      const id = del.getAttribute("data-del-id");
+      const next = loadSubmittedEntries().filter(x => x.id !== id);
+      saveSubmittedEntries(next);
+      renderStatusTable();
+      showToast("신청서가 삭제되었습니다.");
+    });
+
+    switchTab(currentTab);
+  </script>
+</body>
+</html>
