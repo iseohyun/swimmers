@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v15";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v15";
-import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled } from "./user-team-store.js?v=20261129v15";
+} from "./competitions.js?v=20261129v16";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v16";
+import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled } from "./user-team-store.js?v=20261129v16";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -1090,8 +1090,9 @@ function maybeShowFirstVisitNameModal(compId) {
   overlay.style.cssText = "position:fixed;inset:0;z-index:100040;background:rgba(15,23,42,0.62);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;";
   overlay.innerHTML = `
     <div style="width:100%;max-width:410px;background:#ffffff;border-radius:18px;border:1px solid #e2e8f0;box-shadow:0 24px 52px rgba(15,23,42,0.34);overflow:hidden;font-family:'Pretendard',-apple-system,BlinkMacSystemFont,sans-serif;">
-      <div style="padding:18px 20px 14px;background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#ffffff;">
+      <div style="padding:16px 18px 14px;background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#ffffff;display:flex;align-items:center;justify-content:space-between;gap:10px;">
         <div style="font-size:17px;font-weight:900;letter-spacing:-0.02em;">이름을 입력해 주세요</div>
+        <button type="button" id="btnOnboardCloseX" aria-label="닫기" style="width:30px;height:30px;border-radius:8px;border:none;background:rgba(255,255,255,0.14);color:#ffffff;font-size:15px;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>
       </div>
       <div style="padding:16px 20px 18px;display:flex;flex-direction:column;gap:12px;">
         <div style="font-size:13px;line-height:1.62;color:#334155;font-weight:600;">
@@ -1105,12 +1106,16 @@ function maybeShowFirstVisitNameModal(compId) {
         <div id="onboardTeamCandidatesWrap" style="display:none;flex-direction:column;gap:6px;"></div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#0f172a;cursor:pointer;">
           <input type="checkbox" id="onboardAllowNotifChk" checked style="width:16px;height:16px;accent-color:#0284c7;cursor:pointer;" />
-          <span>저장 시 알림 권한도 함께 허용하기</span>
+          <span>설정 시 알림 권한도 함께 허용하기</span>
         </label>
-        <div style="display:flex;gap:8px;margin-top:4px;">
+        <div style="display:flex;gap:8px;margin-top:2px;">
           <button type="button" id="btnOnboardSkip" style="flex:1;height:40px;border-radius:10px;border:1.5px solid #cbd5e1;background:#ffffff;color:#475569;font-size:13px;font-weight:800;cursor:pointer;">아니요, 둘러볼게요</button>
-          <button type="button" id="btnOnboardSave" style="flex:1;height:40px;border-radius:10px;border:none;background:#0284c7;color:#ffffff;font-size:13.5px;font-weight:800;cursor:pointer;">저장</button>
+          <button type="button" id="btnOnboardSave" style="flex:1;height:40px;border-radius:10px;border:none;background:#0284c7;color:#ffffff;font-size:13.5px;font-weight:800;cursor:pointer;">설정</button>
         </div>
+        <label style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;color:#64748b;cursor:pointer;margin-top:2px;">
+          <input type="checkbox" id="onboardDontShowChk" style="width:14px;height:14px;accent-color:#64748b;cursor:pointer;" />
+          <span>다시 띄우지 않습니다</span>
+        </label>
       </div>
     </div>
   `;
@@ -1119,8 +1124,16 @@ function maybeShowFirstVisitNameModal(compId) {
   const nameInput = overlay.querySelector("#onboardMyNameInput");
   const candWrap = overlay.querySelector("#onboardTeamCandidatesWrap");
   const notifChk = overlay.querySelector("#onboardAllowNotifChk");
+  const dontShowChk = overlay.querySelector("#onboardDontShowChk");
   let selectedCandidateTeam = "";
   let cachedRacesPromise = null;
+
+  const closeOnboarding = (forceDismiss = false) => {
+    if (forceDismiss || (dontShowChk && dontShowChk.checked)) {
+      try { localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true"); } catch (e) {}
+    }
+    overlay.remove();
+  };
 
   const getAllCompRaces = () => {
     if (!cachedRacesPromise) {
@@ -1169,9 +1182,16 @@ function maybeShowFirstVisitNameModal(compId) {
     });
   });
 
+  overlay.querySelector("#btnOnboardCloseX")?.addEventListener("click", () => {
+    closeOnboarding(false);
+  });
+
   overlay.querySelector("#btnOnboardSkip")?.addEventListener("click", () => {
-    try { localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true"); } catch (e) {}
-    overlay.remove();
+    closeOnboarding(false);
+  });
+
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeOnboarding(false);
   });
 
   overlay.querySelector("#btnOnboardSave")?.addEventListener("click", async () => {
