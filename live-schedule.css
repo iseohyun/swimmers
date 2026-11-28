@@ -200,6 +200,29 @@ body.is-virtual-mode .live-controller-card {
   color: #ffffff;
 }
 
+.ctrl-btn-goto.is-following {
+  background: #0284c7;
+  border-color: #7dd3fc;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+}
+
+.ctrl-btn-goto.is-following::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ade80;
+  margin-left: 2px;
+  box-shadow: 0 0 6px #4ade80;
+  animation: gotoFollowPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes gotoFollowPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.75); }
+}
+
 .ctrl-btn-break {
   background: rgba(16, 185, 129, 0.22);
   border: 1px solid rgba(52, 211, 153, 0.5);

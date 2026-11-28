@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v21";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v21";
+import { getRacesData } from "./races-data.js?v=20261129v22";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v22";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -18,7 +18,7 @@ import {
   callSwimmerByName,
   sendCallAlert,
   sendAutoRaceCallNotifications
-} from "./user-team-store.js?v=20261129v21";
+} from "./user-team-store.js?v=20261129v22";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -50,7 +50,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v21";
+} from "./live-service.js?v=20261129v22";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -377,7 +377,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v21")
+  import("./auth.js?v=20261129v22")
     .then(mod => {
       liveAuthMod = mod;
       return mod.initAuth();
@@ -486,6 +486,12 @@ function setupDivisionView(div) {
   unsubscribeStatus = subscribeLiveStatus(currentDivision, (status) => {
     liveStatus = status;
     updateUI();
+    if (isAutoFollowCurrentRace) {
+      const nextTargetId = getCurrentRaceTargetId();
+      if (nextTargetId && nextTargetId !== lastFollowedTargetId) {
+        scrollToCurrentRace({ silent: true, fromAutoFollow: true });
+      }
+    }
   });
 
   // 명부(DB) 단체전 영자 및 연락처 실시간 구독 (거제시장배 전용)
@@ -1175,17 +1181,59 @@ async function copyStudentPhone() {
 //  Event Handlers
 // ──────────────────────────────────────────────────────────────────────────
 
-function scrollToCurrentRace() {
+let isAutoFollowCurrentRace = false;
+let lastFollowedTargetId = '';
+let isProgrammaticAutoScroll = false;
+let programmaticScrollResetTimer = null;
+
+function getCurrentRaceTargetId() {
+  if (!liveStatus) return '';
+  const activeBreak = Array.isArray(liveStatus.breaks)
+    ? liveStatus.breaks.find(b => b.state === 'running')
+    : null;
+  return activeBreak
+    ? `break-card-${activeBreak.id}`
+    : `race-card-${liveStatus.current_race_index || 1}`;
+}
+
+function setAutoFollowCurrentRace(enabled) {
+  const next = Boolean(enabled);
+  if (isAutoFollowCurrentRace === next) return;
+  isAutoFollowCurrentRace = next;
+  if (!next) {
+    lastFollowedTargetId = '';
+  }
+  if (elBtnScrollCurrentRace) {
+    elBtnScrollCurrentRace.classList.toggle('is-following', next);
+    elBtnScrollCurrentRace.setAttribute('aria-pressed', next ? 'true' : 'false');
+    elBtnScrollCurrentRace.title = next
+      ? '현재 경기 실시간 따라가기 ON (스크롤하거나 다시 누르면 해제)'
+      : '현재 진행 중인 경기로 스크롤 이동 및 실시간 따라가기';
+  }
+}
+
+function markProgrammaticScrollWindow(durationMs = 950) {
+  isProgrammaticAutoScroll = true;
+  if (programmaticScrollResetTimer) {
+    clearTimeout(programmaticScrollResetTimer);
+  }
+  programmaticScrollResetTimer = setTimeout(() => {
+    isProgrammaticAutoScroll = false;
+    programmaticScrollResetTimer = null;
+  }, durationMs);
+}
+
+function scrollToCurrentRace(options = {}) {
   if (!liveStatus) return;
+  const { silent = false, fromAutoFollow = false } = options;
 
   // 검색 필터로 인해 현재 경기 카드가 숨겨져 있다면 필터 해제 후 스크롤
   const activeBreak = Array.isArray(liveStatus.breaks)
     ? liveStatus.breaks.find(b => b.state === 'running')
     : null;
 
-  const targetId = activeBreak
-    ? `break-card-${activeBreak.id}`
-    : `race-card-${liveStatus.current_race_index || 1}`;
+  const targetId = getCurrentRaceTargetId();
+  if (!targetId) return;
 
   let targetEl = document.getElementById(targetId);
   if (!targetEl && searchQuery) {
@@ -1197,10 +1245,25 @@ function scrollToCurrentRace() {
   }
 
   if (targetEl) {
+    lastFollowedTargetId = targetId;
+    markProgrammaticScrollWindow(950);
     targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    if (!liveStatus.current_race_index && !activeBreak) {
+    if (!silent && !fromAutoFollow && !liveStatus.current_race_index && !activeBreak) {
       showToast('아직 시작된 경기가 없어 1번째 경기로 이동했습니다.');
     }
+  }
+}
+
+function handleClickCurrentRaceFollow() {
+  if (isAutoFollowCurrentRace) {
+    setAutoFollowCurrentRace(false);
+    showToast('현재 경기 실시간 따라가기가 해제되었습니다.');
+    return;
+  }
+  setAutoFollowCurrentRace(true);
+  scrollToCurrentRace();
+  if (liveStatus && (liveStatus.current_race_index || (Array.isArray(liveStatus.breaks) && liveStatus.breaks.some(b => b.state === 'running')))) {
+    showToast('현재 경기 실시간 따라가기 ON (스크롤하면 해제됩니다)');
   }
 }
 
@@ -1646,13 +1709,37 @@ function bindEvents() {
     elBtnDownloadScheduleImage.addEventListener('click', () => downloadScheduleImage());
   }
 
-  // 상단 [현재순번] 및 [ 현재 경기] 버튼 클릭 시 현재 진행 중인 카드로 스크롤 이동
+  // 상단 [현재순번] 및 [현재 경기] 버튼 클릭 시 현재 진행 중인 카드로 스크롤 + 실시간 따라가기 ON/OFF
   if (elCtrlCurrentNo) {
-    elCtrlCurrentNo.addEventListener('click', scrollToCurrentRace);
+    elCtrlCurrentNo.addEventListener('click', handleClickCurrentRaceFollow);
   }
   if (elBtnScrollCurrentRace) {
-    elBtnScrollCurrentRace.addEventListener('click', scrollToCurrentRace);
+    elBtnScrollCurrentRace.addEventListener('click', handleClickCurrentRaceFollow);
   }
+
+  // 사용자가 직접 스크롤(휠·터치·스크롤바 드래그·방향키)하면 현재 경기 자동 따라가기 즉시 해제
+  const cancelAutoFollowOnUserScroll = (e) => {
+    if (!isAutoFollowCurrentRace) return;
+    const target = e?.target;
+    if (target && target.closest && target.closest('.call-list-modal-overlay, .student-modal-overlay, .swimmer-suggest-dropdown, .fsb-steps-track')) {
+      return;
+    }
+    if (e.type === 'scroll' && isProgrammaticAutoScroll) return;
+    isProgrammaticAutoScroll = false;
+    setAutoFollowCurrentRace(false);
+  };
+  window.addEventListener('wheel', cancelAutoFollowOnUserScroll, { passive: true });
+  window.addEventListener('touchmove', cancelAutoFollowOnUserScroll, { passive: true });
+  window.addEventListener('scroll', cancelAutoFollowOnUserScroll, { passive: true });
+  document.documentElement.addEventListener('scroll', cancelAutoFollowOnUserScroll, { passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (!isAutoFollowCurrentRace) return;
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) {
+      if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      isProgrammaticAutoScroll = false;
+      setAutoFollowCurrentRace(false);
+    }
+  });
 
   // [자동갱신여부] 아이콘 토글
   if (elBtnAutoRefreshToggle) {

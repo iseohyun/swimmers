@@ -3,8 +3,8 @@
 // 대회 당일 실시간 경기 순서, 시간 추론, 로컬 우선(Offline-First) & 스마트 병합 서비스
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v21";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v21";
+import { getRacesData } from "./races-data.js?v=20261129v22";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v22";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -14,8 +14,8 @@ let RESTORED_STUDENT_LIVE_STATUS_2026 = null;
 let RESTORED_ADULT_LIVE_STATUS_2026 = null;
 if (ACTIVE_COMP_ID === "geoje-2026") {
   const [stuMod, aduMod] = await Promise.all([
-    import("./student-live-restored-2026.js?v=20261129v21"),
-    import("./adult-live-restored-2026.js?v=20261129v21")
+    import("./student-live-restored-2026.js?v=20261129v22"),
+    import("./adult-live-restored-2026.js?v=20261129v22")
   ]);
   RESTORED_STUDENT_LIVE_STATUS_2026 = stuMod.RESTORED_STUDENT_LIVE_STATUS_2026;
   RESTORED_ADULT_LIVE_STATUS_2026 = aduMod.RESTORED_ADULT_LIVE_STATUS_2026;
@@ -31,7 +31,7 @@ let firestoreDepsPromise = null;
 async function getFirestoreDeps() {
   if (!firestoreDepsPromise) {
     firestoreDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v21"),
+      import("./firebase-config.js?v=20261129v22"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfgMod, fsMod]) => {
       const db = fsMod.getFirestore(cfgMod.firebaseApp);
@@ -563,7 +563,10 @@ export function mergeLiveStatuses(remoteData, localData, division = 'adult') {
 // ──────────────────────────────────────────────────────────────────────────
 
 export function scheduleBackgroundSync(division = 'adult', delayMs = 0) {
-  if (isVirtualModeEnabled()) return;
+  if (isVirtualSoloMode()) {
+    logLiveSync(`[LiveSync] SEND SKIPPED (가상 단독모드)`, { division });
+    return;
+  }
   if (syncTimers[division]) {
     clearTimeout(syncTimers[division]);
     syncTimers[division] = null;
@@ -574,6 +577,16 @@ export function scheduleBackgroundSync(division = 'adult', delayMs = 0) {
   }, delayMs);
 }
 
+function logLiveSync(...args) {
+  try {
+    if (window.top && window.top.console && window.top.console.log) {
+      window.top.console.log(...args);
+      return;
+    }
+  } catch (e) {}
+  console.log(...args);
+}
+
 async function runBackgroundSync(division = 'adult') {
   if (isSyncingNow[division]) return;
   const localBefore = readLocalCache(division);
@@ -582,7 +595,15 @@ async function runBackgroundSync(division = 'adult') {
   isSyncingNow[division] = true;
   try {
     const { db, doc, getDoc, setDoc } = await withTimeout(getFirestoreDeps(), 5000);
-    const docRef = doc(db, getActiveLiveColName(), getLiveDocId(division));
+    const colName = getActiveLiveColName();
+    const docId = getLiveDocId(division);
+    const docRef = doc(db, colName, docId);
+    logLiveSync(`[LiveSync] SEND start → ${colName}/${docId}`, {
+      raceIdx: localBefore.current_race_index,
+      status: localBefore.status,
+      virtual: isVirtualModeEnabled(),
+      virtualLink: isVirtualLinkEnabled()
+    });
 
     // 1. 서버의 이전 경기 시작 정보가 아직 로컬에 병합되지 않았다면 먼저 조회하여 스마트 병합 수행
     let remoteData = null;
@@ -611,15 +632,20 @@ async function runBackgroundSync(division = 'adult') {
       ? mergeLiveStatuses(remoteData, latestLocal, division)
       : { ...latestLocal };
 
-    const syncedPayload = {
+    const syncedPayload = JSON.parse(JSON.stringify({
       ...mergedToSave,
       pending_sync: false,
       has_unmerged_interpolation: false,
       updated_at: new Date().toISOString()
-    };
+    }));
 
     // 3. Firestore에 병합본 저장 시도
     await withTimeout(setDoc(docRef, syncedPayload, { merge: true }), 4500);
+    logLiveSync(`[LiveSync] SEND OK → ${colName}/${docId}`, {
+      raceIdx: syncedPayload.current_race_index,
+      status: syncedPayload.status,
+      updatedAt: syncedPayload.updated_at
+    });
 
     // 4. 저장 도중 사용자가 또 다른 버튼을 누르지 않았는지 확인 후 동기화 완료(파란색 전환) 처리
     const currentLocalAfterWrite = readLocalCache(division);
@@ -634,7 +660,7 @@ async function runBackgroundSync(division = 'adult') {
       scheduleBackgroundSync(division, 300);
     }
   } catch (err) {
-    console.warn(`[LiveSync] Background sync retry scheduled (${division}):`, err.message || err);
+    logLiveSync(`[LiveSync] SEND ERROR (${division}):`, err.message || err);
     scheduleBackgroundSync(division, 3500);
   } finally {
     isSyncingNow[division] = false;
@@ -656,6 +682,7 @@ export function subscribeLiveStatus(division, callback) {
 
   // 가상 단독모드 시 Firestore 구독/쓰기를 완전히 차단하고 로컬 전용으로 동작 (가상 링크모드는 전용 가상 문서로 동기화)
   if (isVirtualSoloMode()) {
+    logLiveSync(`[LiveSync] SUBSCRIBE SKIPPED (가상 단독모드)`, { division });
     return () => {
       if (statusListeners[division]) statusListeners[division].delete(callback);
     };
@@ -668,13 +695,26 @@ export function subscribeLiveStatus(division, callback) {
   getFirestoreDeps()
     .then(({ db, doc, setDoc, onSnapshot }) => {
       if (isCancelled) return;
-      const docRef = doc(db, getActiveLiveColName(), getLiveDocId(division));
+      const colName = getActiveLiveColName();
+      const docId = getLiveDocId(division);
+      const docRef = doc(db, colName, docId);
+      logLiveSync(`[LiveSync] SUBSCRIBE → ${colName}/${docId}`, {
+        virtual: isVirtualModeEnabled(),
+        virtualLink: isVirtualLinkEnabled()
+      });
       unsubFirestore = onSnapshot(docRef, (snap) => {
         hasEverFetchedRemote[division] = true;
         const localData = readLocalCache(division);
 
         if (snap.exists()) {
           const remoteData = snap.data();
+          logLiveSync(`[LiveSync] RECV ← ${colName}/${docId}`, {
+            remoteRaceIdx: remoteData.current_race_index,
+            remoteStatus: remoteData.status,
+            remoteUpdatedAt: remoteData.updated_at,
+            localPendingSync: Boolean(localData && localData.pending_sync),
+            fromCache: snap.metadata?.fromCache
+          });
           // 로컬에 미전송 조작(pending_sync)이 없으면 서버에서 방금 도착한 remoteData를 권위 상태로 즉시 채택
           // (기기 간 시계 오차로 인해 다른 기기의 순번 업데이트가 무시되는 버그 방지)
           let merged = (localData && localData.pending_sync)
@@ -697,6 +737,7 @@ export function subscribeLiveStatus(division, callback) {
             scheduleBackgroundSync(division, 100);
           }
         } else {
+          logLiveSync(`[LiveSync] RECV EMPTY (문서 없음) ← ${colName}/${docId}`);
           const fallback = getInitialLiveStatus(division);
           notifyStatusListeners(division, fallback);
           if (fallback.pending_sync) {
@@ -704,12 +745,12 @@ export function subscribeLiveStatus(division, callback) {
           }
         }
       }, (err) => {
-        console.warn(`[LiveStatus] Snapshot warning (${division}):`, err);
+        logLiveSync(`[LiveSync] SUBSCRIBE ERROR (${division}):`, err.message || err);
         notifyStatusListeners(division, getInitialLiveStatus(division));
       });
     })
     .catch((err) => {
-      console.warn(`[LiveStatus] Firestore init delayed (${division}):`, err);
+      logLiveSync(`[LiveSync] FIRESTORE INIT ERROR (${division}):`, err.message || err);
     });
 
   return () => {

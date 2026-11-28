@@ -3,8 +3,8 @@
 // 구조: 대회결과 > [학생부 / 성인부] > [접수 분석 / 진행 요약 / 결과 분석]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v21";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v21";
+import { getRacesData } from "./races-data.js?v=20261129v22";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v22";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -18,7 +18,7 @@ import {
   VERIFIED_SHEET_RESULTS,
   ADULT_VERIFIED_SHEET_RESULTS,
   DEFAULT_ADULT_OFFICIAL_INPUTS
-} from "./student-result-data.js?v=20261129v21";
+} from "./student-result-data.js?v=20261129v22";
 
 const ADULT_GROUPS = (ACTIVE_COMP.groups && ACTIVE_COMP.groups.adult) || ["1그룹", "2그룹", "3그룹", "4그룹", "5그룹", "6그룹"];
 const STUDENT_GROUPS = (ACTIVE_COMP.groups && ACTIVE_COMP.groups.student) || ["1그룹", "2그룹", "3그룹", "4그룹", "5그룹", "6그룹", "7그룹"];
