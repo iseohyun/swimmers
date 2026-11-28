@@ -471,7 +471,7 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v10"),
+      import("./firebase-config.js?v=20261129v11"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
@@ -548,13 +548,13 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
 
   try {
     const [cfg, msgMod] = await Promise.all([
-      import("./firebase-config.js?v=20261129v10"),
+      import("./firebase-config.js?v=20261129v11"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js")
     ]);
     const supported = await msgMod.isSupported().catch(() => false);
     if (!supported) return { ok: false, reason: "unsupported" };
 
-    const reg = await navigator.serviceWorker.register("./sw.js?v=20261129v10").catch(() => navigator.serviceWorker.ready);
+    const reg = await navigator.serviceWorker.register("./sw.js?v=20261129v11").catch(() => navigator.serviceWorker.ready);
     await navigator.serviceWorker.ready;
     const messaging = msgMod.getMessaging(cfg.authFirebaseApp);
     const token = await msgMod.getToken(messaging, {
@@ -615,7 +615,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     isSwimmerOnline(compId, payload.targetName).catch(() => false),
     (async () => {
       try {
-        const cfg = await import("./firebase-config.js?v=20261129v10");
+        const cfg = await import("./firebase-config.js?v=20261129v11");
         const diffText = numericDiff === 0 ? "현재 진행중" : (numericDiff !== null ? `${numericDiff}경기 전` : "");
         const detail = [
           payload.matchNo ? `${payload.matchNo}번` : "",
@@ -701,6 +701,39 @@ export function subscribeCallAlerts(compId, onAlert) {
     cancelled = true;
     if (typeof unsub === "function") unsub();
   };
+}
+
+/**
+ * Android Chrome/PWA 및 데스크톱 브라우저 모두 호환되는 시스템 알림 표시
+ * (Android Chrome에서는 new Notification()이 Illegal constructor 오류를 발생시키므로
+ *  반드시 ServiceWorkerRegistration.showNotification()을 우선 호출해야 함)
+ */
+export async function showSystemNotification(title, options = {}) {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") {
+    return false;
+  }
+  const opts = {
+    icon: "icon-192.png",
+    badge: "icon-192.png",
+    vibrate: [200, 100, 200],
+    renotify: true,
+    ...options
+  };
+  try {
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && typeof reg.showNotification === "function") {
+        await reg.showNotification(title, opts);
+        return true;
+      }
+    }
+  } catch (e) {}
+  try {
+    new Notification(title, opts);
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 export function playAlertBeep() {

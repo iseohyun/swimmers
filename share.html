@@ -8,9 +8,9 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v10">
-  <link rel="stylesheet" href="style.css?v=20261129v10">
-  <link rel="stylesheet" href="sidebar.css?v=20261129v10">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v11">
+  <link rel="stylesheet" href="style.css?v=20261129v11">
+  <link rel="stylesheet" href="sidebar.css?v=20261129v11">
   <style>
     html, body {
       margin: 0;
@@ -425,8 +425,8 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v10";
-    import { getRacesData } from "./races-data.js?v=20261129v10";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v11";
+    import { getRacesData } from "./races-data.js?v=20261129v11";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -437,6 +437,7 @@
       fetchUserMappedSwimmerName,
       sendCallAlert,
       playAlertBeep,
+      showSystemNotification,
       registerSwimmersPushToken,
       getSwimmersPushTokenStatus,
       getLocalPhone,
@@ -445,7 +446,7 @@
       isContactPickerSupported,
       pickContactsFromDevice,
       resolveMatchedTeamSwimmers
-    } from "./user-team-store.js?v=20261129v10";
+    } from "./user-team-store.js?v=20261129v11";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -685,15 +686,11 @@
         if (e.target.closest("#btnPermTestNotif")) {
           playAlertBeep();
           if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-            try {
-              new Notification("[Swimmers 알림 테스트]", {
-                body: "호출 알람이 정상적으로 도착합니다.",
-                icon: "icon-192.png"
-              });
-              showToast("테스트 알림을 발송했습니다.");
-            } catch (err) {
-              showToast("소리·진동 테스트가 실행되었습니다.");
-            }
+            const shown = await showSystemNotification("[Swimmers 알림 테스트]", {
+              body: "호출 알람이 정상적으로 도착합니다.",
+              tag: "swimmers-test-notif"
+            });
+            showToast(shown ? "테스트 알림을 발송했습니다." : "소리·진동 테스트가 실행되었습니다.");
           } else {
             showToast("먼저 [알림 권한 허용하기] 버튼을 눌러 권한을 허용해 주세요.");
           }
@@ -869,7 +866,7 @@
     refreshNotifPermText();
 
     if (activeTab === "team") {
-      import("./auth.js?v=20261129v10").then(authMod => {
+      import("./auth.js?v=20261129v11").then(authMod => {
         const handleUser = async (u) => {
           loggedInUserRef = u || null;
           if (u && u.email) {

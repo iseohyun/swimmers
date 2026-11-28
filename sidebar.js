@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v10";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v10";
-import { getMySwimmerName, subscribeCallAlerts, playAlertBeep, registerSwimmersPushToken, updateSwimmerPresence } from "./user-team-store.js?v=20261129v10";
+} from "./competitions.js?v=20261129v11";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v11";
+import { getMySwimmerName, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence } from "./user-team-store.js?v=20261129v11";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -434,14 +434,10 @@ function showIncomingCallBanner(alertBatch) {
   const detailLines = Array.from(detailMap.values()).filter(Boolean);
   const notificationBody = [senderLine, ...detailLines].join("\n");
 
-  if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-    try {
-      new Notification(`[Swimmers 호출] ${targetName}`, {
-        body: notificationBody,
-        icon: "logo-swimmer.svg"
-      });
-    } catch (e) {}
-  }
+  showSystemNotification(`[Swimmers 호출] ${targetName}`, {
+    body: notificationBody,
+    tag: `swimmers-call-${activeCompId}`
+  }).catch(() => {});
 
   const detailsHtml = detailLines
     .map(line => `<div style="font-size:13px;font-weight:700;color:#e2e8f0;line-height:1.45;">· ${escapeAlertHtml(line)}</div>`)
@@ -449,7 +445,7 @@ function showIncomingCallBanner(alertBatch) {
 
   const banner = document.createElement("div");
   banner.id = "swimmersCallAlertBanner";
-  banner.style.cssText = "position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100000;width:min(460px,calc(100vw - 24px));background:#0f172a;color:#ffffff;border:2px solid #38bdf8;border-radius:14px;padding:14px 16px;box-shadow:0 18px 40px rgba(15,23,42,0.45);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;";
+  banner.style.cssText = "position:fixed;top:calc(14px + env(safe-area-inset-top, 0px));left:50%;transform:translateX(-50%);z-index:100000;width:min(460px,calc(100vw - 24px));background:#0f172a;color:#ffffff;border:2px solid #38bdf8;border-radius:14px;padding:14px 16px;box-shadow:0 18px 40px rgba(15,23,42,0.45);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;";
   banner.innerHTML = `
     <div style="min-width:0;">
       <div style="font-size:13px;font-weight:900;color:#38bdf8;margin-bottom:4px;">${isTest ? "[테스트 알람]" : "[선수 소집 호출]"} ${escapeAlertHtml(targetName)} 님</div>
