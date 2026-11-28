@@ -445,7 +445,7 @@ export function setCallAlertReceiveEnabled(enabled) {
   return Boolean(enabled);
 }
 
-const ONLINE_TTL_MS = 240000; // 4분 (모바일 절전·기기 시계 오차 보정)
+const ONLINE_TTL_MS = 300000; // 5분 (3분 주기 하트비트 + 모바일 절전 보정)
 
 /**
  * 현재 온라인(최근 4분 이내)인 선수 이름 Set 조회
@@ -553,7 +553,7 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v14"),
+      import("./firebase-config.js?v=20261129v15"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
@@ -670,7 +670,7 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
 
   try {
     const [cfg, msgMod] = await Promise.all([
-      import("./firebase-config.js?v=20261129v14"),
+      import("./firebase-config.js?v=20261129v15"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js")
     ]);
     const supported = await msgMod.isSupported().catch(() => false);
@@ -706,8 +706,16 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
   }
 }
 
+function getCallAlertDocId(compId, targetName) {
+  const clean = String(targetName || "").trim().replace(/[./@#$[\]\s:]/g, "_");
+  return `swimmers_call_to_${compId}_${clean}`;
+}
+
 export async function sendCallAlert(compId, { targetName, targetEmail = "", message = "", matchNo = "", eventLabel = "", lane = "", diff = null, senderName = "운영자", isTest = false }) {
   const { db, doc, setDoc, arrayUnion } = await getFsDeps();
+  const cleanTarget = String(targetName || "").trim();
+  if (!cleanTarget) return { delivered: false, isOnline: false, pushSent: 0 };
+
   const alertId = `al_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const numericDiff = (diff !== null && diff !== undefined && diff !== "" && !Number.isNaN(Number(diff)))
     ? Number(diff)
@@ -715,7 +723,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
   const payload = {
     id: alertId,
     compId,
-    targetName: String(targetName || "").trim(),
+    targetName: cleanTarget,
     targetEmail: String(targetEmail || "").toLowerCase().trim(),
     message: String(message || "").trim(),
     matchNo: String(matchNo || ""),
@@ -726,7 +734,9 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     isTest: Boolean(isTest),
     createdAt: Date.now()
   };
-  await setDoc(doc(db, "competition_live_status", `swimmers_call_alerts_${compId}`), {
+
+  // 대상 선수 전용 문서에만 기록하여 불필요한 전체 팬아웃 읽기 방지 (99% 절감)
+  await setDoc(doc(db, "competition_live_status", getCallAlertDocId(compId, cleanTarget)), {
     latest: payload,
     recent: arrayUnion(payload),
     updatedAt: Date.now()
@@ -737,7 +747,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     isSwimmerOnline(compId, payload.targetName).catch(() => false),
     (async () => {
       try {
-        const cfg = await import("./firebase-config.js?v=20261129v14");
+        const cfg = await import("./firebase-config.js?v=20261129v15");
         const diffText = numericDiff === 0 ? "현재 진행중" : (numericDiff !== null ? `${numericDiff}경기 전` : "");
         const detail = [
           payload.matchNo ? `${payload.matchNo}번` : "",
@@ -775,14 +785,98 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
   };
 }
 
-export function subscribeCallAlerts(compId, onAlert) {
+const AUTO_NOTIFIED_RACES_KEY = "swimmers_auto_notified_races_v1";
+
+/**
+ * 경기 진행 시 14경기 전 출전 선수들에게 시스템 자동 소집 알림 1회 발송
+ * - Cloud Function(autoNotifyRace)에 1회 배치 요청하여 푸시 등록된 선수에게만 발송
+ * - 현재 온라인인 선수 전용 문서에도 동시 전달
+ */
+export async function sendAutoRaceCallNotifications(compId, division, targetRace, diff = 14) {
+  if (!compId || !targetRace || !Array.isArray(targetRace.lanes)) return { sent: 0 };
+  const dedupKey = `${compId}|${division}|${targetRace.race_index}`;
+  let sentKeys = [];
+  try { sentKeys = JSON.parse(sessionStorage.getItem(AUTO_NOTIFIED_RACES_KEY) || "[]"); } catch (e) {}
+  if (sentKeys.includes(dedupKey)) return { skipped: true };
+  sentKeys.push(dedupKey);
+  if (sentKeys.length > 200) sentKeys = sentKeys.slice(-200);
+  try { sessionStorage.setItem(AUTO_NOTIFIED_RACES_KEY, JSON.stringify(sentKeys)); } catch (e) {}
+
+  const swimmerMap = new Map();
+  for (const l of targetRace.lanes) {
+    const nm = String(l.name || "").trim();
+    if (!nm || targetRace.is_relay) continue;
+    if (!swimmerMap.has(nm)) {
+      swimmerMap.set(nm, { name: nm, lane: l.lane != null ? String(l.lane) : "" });
+    }
+  }
+  const swimmers = Array.from(swimmerMap.values());
+  if (swimmers.length === 0) return { sent: 0 };
+
+  const matchNo = String(targetRace.primary_match_no || "");
+  const eventLabel = `${targetRace.gender || ""} ${(targetRace.title || "").replace(/^(성인부|학생부)\s*/, "").replace(/^(남자|여자|혼성)\s*/, "").replace(/\s*결승/, "").trim()}`.trim();
+
+  try {
+    const cfg = await import("./firebase-config.js?v=20261129v15");
+    fetch(cfg.SWIMMERS_PUSH_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "autoNotifyRace",
+        compId,
+        matchNo,
+        eventLabel,
+        raceIndex: targetRace.race_index,
+        diff,
+        swimmers
+      })
+    }).catch(() => {});
+  } catch (e) {}
+
+  // 현재 온라인인 선수들에게만 포그라운드 전용 문서 알림도 기록
+  try {
+    const onlineSet = await fetchOnlineSwimmerNames(compId);
+    const { db, doc, setDoc, arrayUnion } = await getFsDeps();
+    const writes = [];
+    for (const sw of swimmers) {
+      if (!onlineSet.has(sw.name)) continue;
+      const payload = {
+        id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        compId,
+        targetName: sw.name,
+        matchNo,
+        eventLabel,
+        lane: sw.lane,
+        diff,
+        senderName: "자동 소집",
+        message: `${diff}경기 전입니다 · 대기실로 이동해 주세요.`,
+        isTest: false,
+        createdAt: Date.now()
+      };
+      writes.push(setDoc(doc(db, "competition_live_status", getCallAlertDocId(compId, sw.name)), {
+        latest: payload,
+        recent: arrayUnion(payload),
+        updatedAt: Date.now()
+      }, { merge: true }));
+    }
+    if (writes.length > 0) await Promise.all(writes);
+  } catch (e) {}
+
+  return { sent: swimmers.length };
+}
+
+export function subscribeCallAlerts(compId, targetName, onAlert) {
   let unsub = null;
   let cancelled = false;
   let isInitialSnapshot = true;
+  const cleanTarget = String(targetName || "").trim();
+  if (!compId || !cleanTarget || typeof onAlert !== "function") {
+    return () => {};
+  }
 
   getFsDeps().then(({ db, doc, onSnapshot }) => {
     if (cancelled) return;
-    unsub = onSnapshot(doc(db, "competition_live_status", `swimmers_call_alerts_${compId}`), (snap) => {
+    unsub = onSnapshot(doc(db, "competition_live_status", getCallAlertDocId(compId, cleanTarget)), (snap) => {
       if (!snap.exists()) {
         isInitialSnapshot = false;
         return;

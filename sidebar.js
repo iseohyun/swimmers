@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v14";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v14";
-import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled } from "./user-team-store.js?v=20261129v14";
+} from "./competitions.js?v=20261129v15";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v15";
+import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled } from "./user-team-store.js?v=20261129v15";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -510,23 +510,13 @@ function attachCallAlertListener(compId) {
   }
   pendingCallAlerts = [];
 
-  unsubscribeCallAlertsRef = subscribeCallAlerts(compId, (alertData) => {
+  const myName = getMySwimmerName(compId);
+  if (!myName) return;
+
+  // 본인 전용 문서(swimmers_call_to_{compId}_{myName})만 구독하여 전체 팬아웃 읽기 방지
+  unsubscribeCallAlertsRef = subscribeCallAlerts(compId, myName, (alertData) => {
     if (!isCallAlertReceiveEnabled()) return;
-    const myName = getMySwimmerName(compId);
-    const curUser = authModRef ? authModRef.getCurrentUser() : null;
-    const myEmail = curUser && curUser.email ? curUser.email.toLowerCase().trim() : "";
-    const myDisplay = curUser && authModRef ? authModRef.formatUserDisplayName(curUser) : "";
-
-    const targetName = String(alertData.targetName || "").trim();
-    const targetEmail = String(alertData.targetEmail || "").toLowerCase().trim();
-
-    const matched = (myName && targetName === myName) ||
-      (myEmail && targetEmail && targetEmail === myEmail) ||
-      (myDisplay && targetName === myDisplay);
-
-    if (matched) {
-      enqueueIncomingCallAlert(alertData);
-    }
+    enqueueIncomingCallAlert(alertData);
   });
 }
 
@@ -1036,11 +1026,19 @@ export function initSidebar() {
   }
   setInterval(() => {
     if (document.visibilityState === "visible") sendPresenceNow();
-  }, 50000);
+  }, 180000);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") sendPresenceNow();
   });
   window.addEventListener("focus", sendPresenceNow);
+  window.addEventListener("storage", (e) => {
+    if (e.key && e.key.startsWith("swimmers_my_name_v1_")) {
+      attachCallAlertListener(activeCompId);
+      sendPresenceNow();
+    }
+  });
+
+  maybeShowFirstVisitNameModal(activeCompId);
 
   // Auth 백그라운드 초기화 + 소셜 로그인 시 저장된 내 이름·팀 설정 자동 복원
   const syncProfileFromAccount = async (user) => {
@@ -1049,10 +1047,12 @@ export function initSidebar() {
     if (!prof) return;
     if (prof.swimmerName) {
       saveMySwimmerName(activeCompId, prof.swimmerName);
+      attachCallAlertListener(activeCompId);
       updateSwimmerPresence(activeCompId, prof.swimmerName).catch(() => {});
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         registerSwimmersPushToken(activeCompId, prof.swimmerName).catch(() => {});
       }
+      document.getElementById("swimmersFirstVisitModal")?.remove();
     }
     if (prof.teamsByComp && typeof prof.teamsByComp[activeCompId] === "string" && prof.teamsByComp[activeCompId]) {
       saveUserTeamConfig(activeCompId, prof.teamsByComp[activeCompId]);
@@ -1074,6 +1074,144 @@ export function initSidebar() {
     notifySpaFrameAdminStatus();
     if (curU) syncProfileFromAccount(curU).catch(() => {});
   }).catch(() => {});
+}
+
+const ONBOARDING_DISMISSED_KEY = "swimmers_onboarding_dismissed_v1";
+
+function maybeShowFirstVisitNameModal(compId) {
+  try {
+    if (localStorage.getItem(ONBOARDING_DISMISSED_KEY) === "true") return;
+  } catch (e) {}
+  if (getMySwimmerName(compId)) return;
+  if (document.getElementById("swimmersFirstVisitModal")) return;
+
+  const overlay = document.createElement("div");
+  overlay.id = "swimmersFirstVisitModal";
+  overlay.style.cssText = "position:fixed;inset:0;z-index:100040;background:rgba(15,23,42,0.62);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;";
+  overlay.innerHTML = `
+    <div style="width:100%;max-width:410px;background:#ffffff;border-radius:18px;border:1px solid #e2e8f0;box-shadow:0 24px 52px rgba(15,23,42,0.34);overflow:hidden;font-family:'Pretendard',-apple-system,BlinkMacSystemFont,sans-serif;">
+      <div style="padding:18px 20px 14px;background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#ffffff;">
+        <div style="font-size:17px;font-weight:900;letter-spacing:-0.02em;">이름을 입력해 주세요</div>
+      </div>
+      <div style="padding:16px 20px 18px;display:flex;flex-direction:column;gap:12px;">
+        <div style="font-size:13px;line-height:1.62;color:#334155;font-weight:600;">
+          입력하신 이름은 <mark style="background:#fef08a;color:#0f172a;padding:1px 5px;border-radius:4px;font-weight:800;">14경기 전 대기실 이동 알림</mark>과 같은 팀원의 호출 알림을 받기 위해 사용됩니다.<br/>
+          <mark style="background:#e0f2fe;color:#0369a1;padding:1px 5px;border-radius:4px;font-weight:800;">알림 설정을 허용해 두셔야</mark> 앱을 닫아 둔 상태에서도 실시간으로 대기실 이동 알림을 받으실 수 있습니다.
+        </div>
+        <div style="font-size:12px;line-height:1.52;color:#64748b;font-weight:600;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;">
+          설정은 기본적으로 이 기기에 보관되며, 로그인하시면 계정에 이름과 팀 설정을 기억해 다음에도 바로 사용할 수 있습니다. 나중에 설정에서 언제든 수정할 수 있습니다.
+        </div>
+        <input type="text" id="onboardMyNameInput" placeholder="이름 입력 (예: 홍길동)" autocomplete="off" style="width:100%;height:42px;padding:0 12px;border-radius:10px;border:1.5px solid #cbd5e1;font-size:14px;font-weight:700;color:#0f172a;box-sizing:border-box;" />
+        <div id="onboardTeamCandidatesWrap" style="display:none;flex-direction:column;gap:6px;"></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#0f172a;cursor:pointer;">
+          <input type="checkbox" id="onboardAllowNotifChk" checked style="width:16px;height:16px;accent-color:#0284c7;cursor:pointer;" />
+          <span>저장 시 알림 권한도 함께 허용하기</span>
+        </label>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button type="button" id="btnOnboardSkip" style="flex:1;height:40px;border-radius:10px;border:1.5px solid #cbd5e1;background:#ffffff;color:#475569;font-size:13px;font-weight:800;cursor:pointer;">아니요, 둘러볼게요</button>
+          <button type="button" id="btnOnboardSave" style="flex:1;height:40px;border-radius:10px;border:none;background:#0284c7;color:#ffffff;font-size:13.5px;font-weight:800;cursor:pointer;">저장</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const nameInput = overlay.querySelector("#onboardMyNameInput");
+  const candWrap = overlay.querySelector("#onboardTeamCandidatesWrap");
+  const notifChk = overlay.querySelector("#onboardAllowNotifChk");
+  let selectedCandidateTeam = "";
+  let cachedRacesPromise = null;
+
+  const getAllCompRaces = () => {
+    if (!cachedRacesPromise) {
+      cachedRacesPromise = import(`./races-data.js?v=${CACHE_TAG}`)
+        .then((m) => [...(m.getRacesData(compId, "student") || []), ...(m.getRacesData(compId, "adult") || [])])
+        .catch(() => []);
+    }
+    return cachedRacesPromise;
+  };
+
+  nameInput?.addEventListener("input", async () => {
+    const val = nameInput.value.trim();
+    selectedCandidateTeam = "";
+    if (!val || !candWrap) {
+      if (candWrap) candWrap.style.display = "none";
+      return;
+    }
+    const races = await getAllCompRaces();
+    const matched = findTeamsBySwimmerName(races, val);
+    if (matched.length === 1) {
+      selectedCandidateTeam = matched[0].team;
+      candWrap.style.display = "flex";
+      candWrap.innerHTML = `<div style="font-size:12px;font-weight:800;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:6px 10px;">소속 팀 자동 매칭: ${escapeAlertHtml(selectedCandidateTeam)}</div>`;
+    } else if (matched.length >= 2) {
+      candWrap.style.display = "flex";
+      candWrap.innerHTML = `
+        <div style="font-size:11.5px;font-weight:800;color:#0369a1;">동명이인 후보 팀 (${matched.length}곳) — 본인 팀을 선택해 주세요</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${matched.map((t) => `<button type="button" data-onboard-team="${escapeAlertHtml(t.team)}" style="padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;">${escapeAlertHtml(t.team)} (${t.count})</button>`).join("")}
+        </div>
+      `;
+    } else {
+      candWrap.style.display = "none";
+    }
+  });
+
+  candWrap?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-onboard-team]");
+    if (!btn) return;
+    selectedCandidateTeam = btn.getAttribute("data-onboard-team") || "";
+    candWrap.querySelectorAll("[data-onboard-team]").forEach((el) => {
+      const isAct = el.getAttribute("data-onboard-team") === selectedCandidateTeam;
+      el.style.background = isAct ? "#0284c7" : "#f8fafc";
+      el.style.color = isAct ? "#ffffff" : "#334155";
+      el.style.borderColor = isAct ? "#0284c7" : "#cbd5e1";
+    });
+  });
+
+  overlay.querySelector("#btnOnboardSkip")?.addEventListener("click", () => {
+    try { localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true"); } catch (e) {}
+    overlay.remove();
+  });
+
+  overlay.querySelector("#btnOnboardSave")?.addEventListener("click", async () => {
+    const cleanName = (nameInput?.value || "").trim();
+    if (!cleanName) {
+      nameInput?.focus();
+      return;
+    }
+    saveMySwimmerName(compId, cleanName);
+    if (selectedCandidateTeam) {
+      saveUserTeamConfig(compId, selectedCandidateTeam);
+    } else {
+      const races = await getAllCompRaces();
+      const matched = findTeamsBySwimmerName(races, cleanName);
+      if (matched.length === 1) {
+        saveUserTeamConfig(compId, matched[0].team);
+      }
+    }
+
+    if (notifChk && notifChk.checked && typeof Notification !== "undefined") {
+      try {
+        const perm = Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
+        if (perm === "granted") {
+          registerSwimmersPushToken(compId, cleanName).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    attachCallAlertListener(compId);
+    updateSwimmerPresence(compId, cleanName).catch(() => {});
+    try { localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true"); } catch (e) {}
+    overlay.remove();
+
+    const spaFrame = document.getElementById("spaFrame");
+    if (spaFrame && spaFrame.contentWindow) {
+      try { spaFrame.contentWindow.location.reload(); } catch (e) {}
+    }
+  });
 }
 
 let dismissedUpdateTag = null;

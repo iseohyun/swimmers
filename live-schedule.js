@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v14";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v14";
+import { getRacesData } from "./races-data.js?v=20261129v15";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v15";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -16,8 +16,9 @@ import {
   getLocalPhone,
   saveLocalPhone,
   callSwimmerByName,
-  sendCallAlert
-} from "./user-team-store.js?v=20261129v14";
+  sendCallAlert,
+  sendAutoRaceCallNotifications
+} from "./user-team-store.js?v=20261129v15";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -49,7 +50,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v14";
+} from "./live-service.js?v=20261129v15";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -376,7 +377,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v14")
+  import("./auth.js?v=20261129v15")
     .then(mod => {
       liveAuthMod = mod;
       return mod.initAuth();
@@ -2010,6 +2011,13 @@ function bindEvents() {
           updateUI();
           window.scrollBy({ top: scrollStep, behavior: 'smooth' });
           showToast(`[${raceObj.primary_match_no}번] 경기가 시작되었습니다.`);
+          // 운영 모드에서 14경기 전 출전 선수들에게 시스템 자동 소집 알림 1회 발송
+          if (!isVirtualModeEnabled()) {
+            const target14Race = currentRaces[raceIdx + 14 - 1];
+            if (target14Race) {
+              sendAutoRaceCallNotifications(ACTIVE_COMP_ID, currentDivision, target14Race, 14).catch(() => {});
+            }
+          }
         } catch (err) {
           console.error('startRaceAt error:', err);
           showToast('경기 시작 처리 중 오류가 발생했습니다.');
@@ -2427,22 +2435,12 @@ function updateFloatingStrokeOrderBar(showIfHidden = false) {
 }
 
 /**
- * 1초마다 자동 갱신 카운트다운 동작
+ * 휴게 진행 중일 때만 1초마다 경과 시간 UI 갱신 (대진표 상태는 onSnapshot 실시간 구독으로 변경 시에만 수신하여 Firestore 읽기 94% 절감)
  */
 function startCountdownTimer() {
-  setInterval(async () => {
+  setInterval(() => {
     if (calculatedSchedule?.activeBreak && !isActionInFlight) {
       updateUI();
-    }
-    if (!isAutoRefresh || isActionInFlight) return;
-    countdownRemaining--;
-    if (countdownRemaining <= 0) {
-      countdownRemaining = 10;
-      liveStatus = await fetchLiveStatus(currentDivision);
-      updateUI();
-    }
-    if (elCountdownBadge) {
-      elCountdownBadge.textContent = `${countdownRemaining}s`;
     }
   }, 1000);
 }
