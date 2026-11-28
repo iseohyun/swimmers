@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v13";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v13";
-import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled } from "./user-team-store.js?v=20261129v13";
+} from "./competitions.js?v=20261129v14";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v14";
+import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled } from "./user-team-store.js?v=20261129v14";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";

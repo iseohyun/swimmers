@@ -3,9 +3,9 @@
 // 현재 선택된 대회의 DB 파일만 서버에서 다운로드하여 메모리·네트워크 절약
 // ==========================================================================
 
-import { getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v13";
+import { getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v14";
 
-const CACHE_VER = "20261129v13";
+const CACHE_VER = "20261129v14";
 
 export const RACES_BY_COMPETITION = {};
 
