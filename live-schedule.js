@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v5";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v5";
+import { getRacesData } from "./races-data.js?v=20261129v6";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v6";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -15,7 +15,7 @@ import {
   getLocalPhone,
   callSwimmerByName,
   sendCallAlert
-} from "./user-team-store.js?v=20261129v5";
+} from "./user-team-store.js?v=20261129v6";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -43,11 +43,11 @@ function isOurEntry(entry) {
 }
 import { 
   subscribeLiveStatus, subscribeRosterDoc, fetchLiveStatus, getDefaultLiveStatus, getInitialLiveStatus,
-  startRaceAt, cancelRaceAt, startBreak, endBreak, cancelBreak,
+  startRaceAt, cancelRaceAt, scheduleBreakAfter, startBreak, endBreak, cancelBreak,
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v5";
+} from "./live-service.js?v=20261129v6";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -374,22 +374,46 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v5")
-    .then(mod => mod.initAuth())
+  import("./auth.js?v=20261129v6")
+    .then(mod => {
+      liveAuthMod = mod;
+      return mod.initAuth();
+    })
     .catch(err => console.warn("[LiveSchedule] Auth init delayed:", err));
 }
 
+let liveAuthMod = null;
+
+function getAlertSenderName() {
+  const myName = getMySwimmerName(ACTIVE_COMP_ID);
+  if (myName) return myName;
+  if (liveAuthMod && typeof liveAuthMod.getCurrentUser === 'function') {
+    const u = liveAuthMod.getCurrentUser();
+    if (u) {
+      const disp = typeof liveAuthMod.formatUserDisplayName === 'function'
+        ? liveAuthMod.formatUserDisplayName(u)
+        : (u.displayName || (u.email ? u.email.split('@')[0] : ''));
+      if (disp) return disp;
+    }
+  }
+  return '동료';
+}
+
 function renderVirtualModeBanner() {
+  const isVirtual = isVirtualModeEnabled();
+  document.documentElement.classList.toggle('is-virtual-mode', isVirtual);
+  document.body.classList.toggle('is-virtual-mode', isVirtual);
+
   if (!elLiveControllerCard) return;
   let bar = document.getElementById('virtualModeBanner');
-  if (!isVirtualModeEnabled()) {
+  if (!isVirtual) {
     if (bar) bar.remove();
     return;
   }
   if (!bar) {
     bar = document.createElement('div');
     bar.id = 'virtualModeBanner';
-    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#eff6ff;border:1px solid #93c5fd;color:#1e40af;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:12px;font-weight:800;';
+    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#fce7f3;border:1px solid #f9a8d4;color:#9d174d;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:12px;font-weight:800;';
     bar.innerHTML = `
       <span>가상모드 ON · 대진표 버튼 클릭 시 로컬에서만 동작합니다 (운영 DB 미반영)</span>
       <div style="display:flex;gap:6px;">
@@ -624,17 +648,36 @@ function computeCallAndCheerLists() {
 function updateCallListButtonVisibility() {
   const btn = document.getElementById('btnOpenCallList');
   const lbl = document.getElementById('callListBtnLabel');
-  if (!btn) return;
-  const { callTargets, cheerTargets } = computeCallAndCheerLists();
+  const { callTargets, cheerTargets, baseIdx } = computeCallAndCheerLists();
   const totalCount = callTargets.length + cheerTargets.length;
-  if (totalCount > 0) {
-    btn.style.display = 'inline-flex';
-    btn.classList.add('is-alert-active');
-    if (lbl) lbl.textContent = `호출 선수 (${totalCount})`;
-  } else {
-    btn.style.display = 'none';
-    btn.classList.remove('is-alert-active');
+  if (btn) {
+    if (totalCount > 0) {
+      btn.style.display = 'inline-flex';
+      btn.classList.add('is-alert-active');
+      if (lbl) lbl.textContent = `호출 선수 (${totalCount})`;
+    } else {
+      btn.style.display = 'none';
+      btn.classList.remove('is-alert-active');
+    }
   }
+
+  // 등록한 내 이름이 호출 대상(0~15경기 이내)에 포함되면 화면 가장자리 붉은색 깜빡임 활성화
+  const myName = getMySwimmerName(ACTIVE_COMP_ID);
+  let isMyNameCalled = false;
+  if (myName) {
+    isMyNameCalled = [...callTargets, ...cheerTargets].some(t => String(t.name || '').trim() === myName);
+    if (!isMyNameCalled) {
+      for (const race of (currentRaces || [])) {
+        const diff = race.race_index - baseIdx;
+        if (diff < 0 || diff > 15) continue;
+        if ((race.lanes || []).some(l => String(l.name || '').trim() === myName)) {
+          isMyNameCalled = true;
+          break;
+        }
+      }
+    }
+  }
+  document.body.classList.toggle('is-my-call-alert', isMyNameCalled);
 }
 
 function updateUI() {
@@ -764,19 +807,24 @@ function renderRacesList(races, breaks = []) {
       const isBreakRunning = brk.state === 'running';
 
       if (isBreakScheduled) {
-        const schedSec = brk.duration_sec || brk.scheduled_duration_sec || 600;
-        const schedMin = Math.round(schedSec / 60);
+        const schedSec = Number(brk.duration_sec || brk.scheduled_duration_sec || 0);
+        const schedMin = schedSec > 0 ? Math.round(schedSec / 60) : 0;
         const estStart = brk.estimated_started_at ? new Date(brk.estimated_started_at) : null;
         const estEnd = brk.estimated_finished_at ? new Date(brk.estimated_finished_at) : null;
-        const estTimeStr = estStart
-          ? (estEnd ? `예상 ${formatTimeHM(estStart)}~${formatTimeHM(estEnd)}` : `예상 ${formatTimeHM(estStart)}`)
-          : `예정 ${schedMin}분`;
-        const descText = brk.label || `예정 휴식 (${formatMMSS(schedSec)})`;
+        const estTimeStr = schedSec > 0
+          ? (estStart
+              ? (estEnd ? `예상 ${formatTimeHM(estStart)}~${formatTimeHM(estEnd)}` : `예상 ${formatTimeHM(estStart)}`)
+              : `예정 ${schedMin}분`)
+          : '시작 대기';
+        const badgeText = schedSec > 0 ? `예정 휴식 (${schedMin}분)` : '휴게 대기';
+        const descText = schedSec > 0
+          ? (brk.label || `예정 휴식 (${formatMMSS(schedSec)})`)
+          : '휴게 시작을 누르면 시간을 체크합니다';
 
         return `
           <article class="race-card break-card state-break-scheduled" id="break-card-${escapeHtml(brk.id)}" data-break-id="${escapeHtml(brk.id)}">
             <div class="rc-row-1">
-              <span class="rc-break-badge"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 예정 휴식 (${schedMin}분)</span>
+              <span class="rc-break-badge"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> ${escapeHtml(badgeText)}</span>
               <span class="rc-break-title">#${race.race_index} (${escapeHtml(race.primary_match_no)}번) 다음 · ${escapeHtml(descText)}</span>
               <div class="rc-right-controls">
                 <span class="rc-time">${escapeHtml(estTimeStr)}</span>
@@ -1720,7 +1768,7 @@ function bindEvents() {
                   </div>
                   <div class="call-swimmer-event">#${item.raceIndex} (${escapeHtml(item.matchNo)}번) ${escapeHtml(item.eventLabel)}</div>
                 </div>
-                <button type="button" class="call-phone-pill" data-alert-swimmer="${escapeHtml(item.name)}" data-alert-match="${escapeHtml(item.matchNo)}" data-alert-event="${escapeHtml(item.eventLabel)}" data-alert-lane="${item.lane}" style="border:1px solid #0284c7;background:#eff6ff;color:#0284c7;cursor:pointer;" title="${escapeHtml(item.name)} 님에게 실시간 호출 알람 보내기">알람</button>
+                <button type="button" class="call-phone-pill" data-alert-swimmer="${escapeHtml(item.name)}" data-alert-match="${escapeHtml(item.matchNo)}" data-alert-event="${escapeHtml(item.eventLabel)}" data-alert-lane="${item.lane}" data-alert-diff="${item.diff}" style="border:1px solid #0284c7;background:#eff6ff;color:#0284c7;cursor:pointer;" title="${escapeHtml(item.name)} 님에게 실시간 호출 알람 보내기">알람</button>
                 <button type="button" class="call-phone-pill ${phone ? 'has-phone' : ''}" data-call-swimmer="${escapeHtml(item.name)}" style="border:none;cursor:pointer;" title="${escapeHtml(item.name)} 전화 연결">${phone ? '전화' : '번호연결'}</button>
               </div>
             `;
@@ -1802,13 +1850,19 @@ function bindEvents() {
         const matchNo = alertBtn.getAttribute('data-alert-match') || '';
         const eventLabel = alertBtn.getAttribute('data-alert-event') || '';
         const lane = alertBtn.getAttribute('data-alert-lane') || '';
+        const diffRaw = alertBtn.getAttribute('data-alert-diff');
+        const diff = (diffRaw !== null && diffRaw !== '' && !Number.isNaN(Number(diffRaw))) ? Number(diffRaw) : null;
+        const diffText = diff === 0 ? '현재 진행중' : (diff !== null ? `${diff}경기 전` : '');
+        const senderName = getAlertSenderName();
         try {
           await sendCallAlert(ACTIVE_COMP_ID, {
             targetName: swName,
             matchNo,
             eventLabel,
             lane,
-            message: `${matchNo}번 ${eventLabel} (${lane}레인) 소집 호출입니다.`
+            diff,
+            senderName,
+            message: `${matchNo}번 ${eventLabel} (${lane}레인)${diffText ? ` · ${diffText}` : ''} 소집 호출입니다.`
           });
           showToast(`'${swName}' 님에게 호출 알람을 보냈습니다.`);
         } catch (err) {
@@ -1941,21 +1995,12 @@ function bindEvents() {
         return;
       }
 
-      // 2-2. 각 경기 [(휴)] 버튼 클릭 -> 확인 후 해당 경기 이후 휴게 시작
+      // 2-2. 각 경기 [(휴)] 버튼 클릭 -> 확인 후 해당 경기 바로 뒤에 휴게 대기 카드 삽입 (시간 측정은 [▶ 휴게 시작] 클릭 시 시작)
       const breakAfterBtn = e.target.closest('[data-action="break-after-race"]');
       if (breakAfterBtn) {
         const raceIdx = Number(breakAfterBtn.getAttribute('data-index'));
         const raceObj = currentRaces[raceIdx - 1];
         if (!raceObj) return;
-
-        const existingBreak = Array.isArray(liveStatus?.breaks)
-          ? liveStatus.breaks.find(b => b.state === 'running')
-          : null;
-        if (existingBreak) {
-          scrollToCurrentRace();
-          showToast('이미 휴게가 진행 중입니다.');
-          return;
-        }
 
         if (!window.confirm('이 경기 이후로 휴식 시간을 가집니까?')) {
           return;
@@ -1964,13 +2009,12 @@ function bindEvents() {
         try {
           countdownRemaining = 10;
           if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
-          liveStatus = await startBreak(currentDivision, liveStatus, null, raceIdx);
+          liveStatus = await scheduleBreakAfter(currentDivision, raceIdx, liveStatus);
           updateUI();
-          scrollToCurrentRace();
-          showToast(`[${raceObj.primary_match_no}번] 경기 이후 휴게가 시작되었습니다.`);
+          showToast(`[${raceObj.primary_match_no}번] 경기 이후 휴게가 추가되었습니다. '▶ 휴게 시작'을 누르면 시간을 체크합니다.`);
         } catch (err) {
-          console.error('startBreak after race error:', err);
-          showToast('휴게 시작 처리 중 오류가 발생했습니다.');
+          console.error('scheduleBreakAfter error:', err);
+          showToast('휴게 추가 처리 중 오류가 발생했습니다.');
         }
         return;
       }

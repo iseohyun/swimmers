@@ -1764,3 +1764,26 @@
 .ctrl-btn-call.is-alert-active:hover {
   filter: brightness(1.06);
 }
+
+/* ─── 등록한 내 이름이 호출 선수일 때 화면 가장자리 붉은색 깜빡임 ───────────── */
+@keyframes my-call-edge-blink {
+  0%, 100% {
+    box-shadow: inset 0 0 18px 5px rgba(239, 68, 68, 0.25);
+    border-color: rgba(239, 68, 68, 0.32);
+  }
+  50% {
+    box-shadow: inset 0 0 38px 14px rgba(220, 38, 38, 0.78);
+    border-color: rgba(220, 38, 38, 0.92);
+  }
+}
+
+body.is-my-call-alert::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  border: 4px solid rgba(220, 38, 38, 0.85);
+  box-sizing: border-box;
+  animation: my-call-edge-blink 1.1s ease-in-out infinite;
+}

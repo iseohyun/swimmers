@@ -250,14 +250,15 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v5"),
+      import("./firebase-config.js?v=20261129v6"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
       doc: fs.doc,
       getDoc: fs.getDoc,
       setDoc: fs.setDoc,
-      onSnapshot: fs.onSnapshot
+      onSnapshot: fs.onSnapshot,
+      arrayUnion: fs.arrayUnion
     }));
   }
   return fsDepsPromise;
@@ -296,9 +297,12 @@ export async function fetchUserMappedSwimmerName(user) {
   return "";
 }
 
-export async function sendCallAlert(compId, { targetName, targetEmail = "", message = "", matchNo = "", eventLabel = "", lane = "", senderName = "운영자", isTest = false }) {
-  const { db, doc, setDoc } = await getFsDeps();
+export async function sendCallAlert(compId, { targetName, targetEmail = "", message = "", matchNo = "", eventLabel = "", lane = "", diff = null, senderName = "운영자", isTest = false }) {
+  const { db, doc, setDoc, arrayUnion } = await getFsDeps();
   const alertId = `al_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const numericDiff = (diff !== null && diff !== undefined && diff !== "" && !Number.isNaN(Number(diff)))
+    ? Number(diff)
+    : null;
   const payload = {
     id: alertId,
     compId,
@@ -308,12 +312,14 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     matchNo: String(matchNo || ""),
     eventLabel: String(eventLabel || ""),
     lane: String(lane || ""),
-    senderName: String(senderName || "운영자"),
+    diff: numericDiff,
+    senderName: String(senderName || "운영자").trim() || "운영자",
     isTest: Boolean(isTest),
     createdAt: Date.now()
   };
   await setDoc(doc(db, "competition_live_status", `swimmers_call_alerts_${compId}`), {
     latest: payload,
+    recent: arrayUnion(payload),
     updatedAt: Date.now()
   }, { merge: true });
   return payload;
@@ -328,19 +334,36 @@ export function subscribeCallAlerts(compId, onAlert) {
     if (cancelled) return;
     unsub = onSnapshot(doc(db, "competition_live_status", `swimmers_call_alerts_${compId}`), (snap) => {
       if (!snap.exists()) return;
-      const latest = snap.data()?.latest;
-      if (!latest || !latest.id || !latest.createdAt) return;
-      if (latest.createdAt < pageBootTime) return;
-      if (Date.now() - latest.createdAt > 120000) return;
+      const data = snap.data() || {};
+      const candidates = [];
+      if (Array.isArray(data.recent) && data.recent.length > 0) {
+        candidates.push(...data.recent);
+      } else if (data.latest) {
+        candidates.push(data.latest);
+      }
 
       let seen = [];
       try { seen = JSON.parse(sessionStorage.getItem(SEEN_ALERTS_KEY) || "[]"); } catch (e) {}
-      if (seen.includes(latest.id)) return;
-      seen.push(latest.id);
-      if (seen.length > 50) seen = seen.slice(-50);
+      const seenSet = new Set(seen);
+      const freshAlerts = [];
+
+      for (const item of candidates) {
+        if (!item || !item.id || !item.createdAt) continue;
+        if (item.createdAt < pageBootTime) continue;
+        if (Date.now() - item.createdAt > 120000) continue;
+        if (seenSet.has(item.id)) continue;
+        seenSet.add(item.id);
+        seen.push(item.id);
+        freshAlerts.push(item);
+      }
+
+      if (freshAlerts.length === 0) return;
+      if (seen.length > 80) seen = seen.slice(-80);
       try { sessionStorage.setItem(SEEN_ALERTS_KEY, JSON.stringify(seen)); } catch (e) {}
 
-      onAlert(latest);
+      freshAlerts
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+        .forEach(al => onAlert(al));
     }, (err) => {
       console.warn("[CallAlert] listener warning:", err);
     });

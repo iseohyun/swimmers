@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v5";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v5";
-import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261129v5";
+} from "./competitions.js?v=20261129v6";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v6";
+import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261129v6";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -372,29 +372,84 @@ function highlightActiveItem(itemId) {
 }
 
 let unsubscribeCallAlertsRef = null;
+const ALERT_THROTTLE_MS = 10000;
+let lastCallAlertFiredAt = 0;
+let pendingCallAlerts = [];
+let pendingCallAlertTimer = null;
 
-function showIncomingCallBanner(alertData) {
+function escapeAlertHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatAlertDetailLine(alertData) {
+  const parts = [];
+  if (alertData.matchNo) parts.push(`${alertData.matchNo}번`);
+  if (alertData.eventLabel) parts.push(alertData.eventLabel);
+  if (alertData.lane) parts.push(`(${alertData.lane}레인)`);
+
+  let diffLabel = "";
+  if (alertData.diff === 0 || alertData.diff === "0") {
+    diffLabel = "현재 진행중";
+  } else if (alertData.diff !== null && alertData.diff !== undefined && alertData.diff !== "" && !Number.isNaN(Number(alertData.diff))) {
+    diffLabel = `${Number(alertData.diff)}경기 전`;
+  }
+
+  const base = parts.join(" ").trim() || String(alertData.message || "").trim();
+  return diffLabel ? `${base} · ${diffLabel}` : base;
+}
+
+function showIncomingCallBanner(alertBatch) {
+  const list = Array.isArray(alertBatch) ? alertBatch : [alertBatch];
+  if (list.length === 0) return;
+
   const existing = document.getElementById("swimmersCallAlertBanner");
   if (existing) existing.remove();
 
   playAlertBeep();
 
+  const targetName = list[list.length - 1].targetName || "";
+  const isTest = list.every(a => a.isTest);
+  const senders = Array.from(new Set(list.map(a => String(a.senderName || "동료").trim()).filter(Boolean)));
+  const senderLine = senders.length > 0
+    ? `${senders.join(", ")}에게서 알람이 왔습니다.`
+    : "호출 알람이 왔습니다.";
+
+  // 동일 출전종목(순번+종목+레인)은 최신 항목으로 중복 제거
+  const detailMap = new Map();
+  list.forEach(a => {
+    const key = (a.matchNo || a.eventLabel || a.lane)
+      ? `${a.matchNo || ""}|${a.eventLabel || ""}|${a.lane || ""}`
+      : String(a.message || a.id);
+    detailMap.set(key, formatAlertDetailLine(a));
+  });
+  const detailLines = Array.from(detailMap.values()).filter(Boolean);
+  const notificationBody = [senderLine, ...detailLines].join("\n");
+
   if (typeof Notification !== "undefined" && Notification.permission === "granted") {
     try {
-      new Notification(`[Swimmers 호출] ${alertData.targetName}`, {
-        body: alertData.message || `${alertData.matchNo}번 ${alertData.eventLabel}`,
+      new Notification(`[Swimmers 호출] ${targetName}`, {
+        body: notificationBody,
         icon: "logo-swimmer.svg"
       });
     } catch (e) {}
   }
 
+  const detailsHtml = detailLines
+    .map(line => `<div style="font-size:13px;font-weight:700;color:#e2e8f0;line-height:1.45;">· ${escapeAlertHtml(line)}</div>`)
+    .join("");
+
   const banner = document.createElement("div");
   banner.id = "swimmersCallAlertBanner";
   banner.style.cssText = "position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100000;width:min(460px,calc(100vw - 24px));background:#0f172a;color:#ffffff;border:2px solid #38bdf8;border-radius:14px;padding:14px 16px;box-shadow:0 18px 40px rgba(15,23,42,0.45);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;";
   banner.innerHTML = `
-    <div>
-      <div style="font-size:13px;font-weight:900;color:#38bdf8;margin-bottom:3px;">${alertData.isTest ? "[테스트 알람]" : "[선수 소집 호출]"} ${alertData.targetName} 님</div>
-      <div style="font-size:13.5px;font-weight:700;line-height:1.45;">${alertData.message || `${alertData.matchNo}번 ${alertData.eventLabel}`}</div>
+    <div style="min-width:0;">
+      <div style="font-size:13px;font-weight:900;color:#38bdf8;margin-bottom:4px;">${isTest ? "[테스트 알람]" : "[선수 소집 호출]"} ${escapeAlertHtml(targetName)} 님</div>
+      <div style="font-size:13.5px;font-weight:800;color:#ffffff;margin-bottom:4px;line-height:1.4;">${escapeAlertHtml(senderLine)}</div>
+      ${detailsHtml}
     </div>
     <button type="button" id="btnDismissCallBanner" style="background:#0284c7;color:#ffffff;border:none;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;">확인</button>
   `;
@@ -402,11 +457,38 @@ function showIncomingCallBanner(alertData) {
   banner.querySelector("#btnDismissCallBanner")?.addEventListener("click", () => banner.remove());
 }
 
+function flushPendingCallAlerts() {
+  if (pendingCallAlertTimer) {
+    clearTimeout(pendingCallAlertTimer);
+    pendingCallAlertTimer = null;
+  }
+  if (pendingCallAlerts.length === 0) return;
+  const batch = pendingCallAlerts.splice(0, pendingCallAlerts.length);
+  lastCallAlertFiredAt = Date.now();
+  showIncomingCallBanner(batch);
+}
+
+function enqueueIncomingCallAlert(alertData) {
+  pendingCallAlerts.push(alertData);
+  const elapsed = Date.now() - lastCallAlertFiredAt;
+  if (elapsed >= ALERT_THROTTLE_MS) {
+    flushPendingCallAlerts();
+  } else if (!pendingCallAlertTimer) {
+    pendingCallAlertTimer = setTimeout(flushPendingCallAlerts, ALERT_THROTTLE_MS - elapsed);
+  }
+}
+
 function attachCallAlertListener(compId) {
   if (unsubscribeCallAlertsRef) {
     unsubscribeCallAlertsRef();
     unsubscribeCallAlertsRef = null;
   }
+  if (pendingCallAlertTimer) {
+    clearTimeout(pendingCallAlertTimer);
+    pendingCallAlertTimer = null;
+  }
+  pendingCallAlerts = [];
+
   unsubscribeCallAlertsRef = subscribeCallAlerts(compId, (alertData) => {
     const myName = getMySwimmerName(compId);
     const curUser = authModRef ? authModRef.getCurrentUser() : null;
@@ -421,7 +503,7 @@ function attachCallAlertListener(compId) {
       (myDisplay && targetName === myDisplay);
 
     if (matched) {
-      showIncomingCallBanner(alertData);
+      enqueueIncomingCallAlert(alertData);
     }
   });
 }
