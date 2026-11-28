@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v18";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v18";
-import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive } from "./user-team-store.js?v=20261129v18";
+} from "./competitions.js?v=20261129v19";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v19";
+import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261129v19";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -515,11 +515,14 @@ function attachCallAlertListener(compId) {
   const myName = getMySwimmerName(compId);
   if (!myName) return;
 
-  // 일반 모드는 운영 전용 문서, 가상 모드는 가상 전용 문서를 구독 (두 가상모드 기기 간 송수신 지원)
+  // 가상 단독모드면 외부 알람 구독 생략; 가상 링크모드는 가상 전용 문서, 일반 모드는 운영 전용 문서 구독
+  const virtualOn = isVirtualModeActive();
+  if (virtualOn && !isVirtualLinkActive()) return;
+
   unsubscribeCallAlertsRef = subscribeCallAlerts(compId, myName, (alertData) => {
     if (!isCallAlertReceiveEnabled()) return;
     enqueueIncomingCallAlert(alertData);
-  }, { isVirtual: isVirtualModeActive() });
+  }, { isVirtual: virtualOn });
 }
 
 const COMP_DB_URLS = {
@@ -1039,7 +1042,7 @@ export function initSidebar() {
   });
   window.addEventListener("focus", sendPresenceNow);
   window.addEventListener("storage", (e) => {
-    if (e.key && (e.key.startsWith("swimmers_my_name_v1_") || e.key === "swimmers_virtual_mode_v1")) {
+    if (e.key && (e.key.startsWith("swimmers_my_name_v1_") || e.key === "swimmers_virtual_mode_v1" || e.key === "swimmers_virtual_link_v1")) {
       if (e.key.startsWith("swimmers_my_name_v1_") && !e.newValue) {
         onboardingClosedThisSession = false;
       }

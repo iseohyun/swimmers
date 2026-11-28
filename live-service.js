@@ -3,8 +3,8 @@
 // 대회 당일 실시간 경기 순서, 시간 추론, 로컬 우선(Offline-First) & 스마트 병합 서비스
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v18";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v18";
+import { getRacesData } from "./races-data.js?v=20261129v19";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v19";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -14,8 +14,8 @@ let RESTORED_STUDENT_LIVE_STATUS_2026 = null;
 let RESTORED_ADULT_LIVE_STATUS_2026 = null;
 if (ACTIVE_COMP_ID === "geoje-2026") {
   const [stuMod, aduMod] = await Promise.all([
-    import("./student-live-restored-2026.js?v=20261129v18"),
-    import("./adult-live-restored-2026.js?v=20261129v18")
+    import("./student-live-restored-2026.js?v=20261129v19"),
+    import("./adult-live-restored-2026.js?v=20261129v19")
   ]);
   RESTORED_STUDENT_LIVE_STATUS_2026 = stuMod.RESTORED_STUDENT_LIVE_STATUS_2026;
   RESTORED_ADULT_LIVE_STATUS_2026 = aduMod.RESTORED_ADULT_LIVE_STATUS_2026;
@@ -31,7 +31,7 @@ let firestoreDepsPromise = null;
 async function getFirestoreDeps() {
   if (!firestoreDepsPromise) {
     firestoreDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v18"),
+      import("./firebase-config.js?v=20261129v19"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfgMod, fsMod]) => {
       const db = fsMod.getFirestore(cfgMod.firebaseApp);
@@ -69,6 +69,7 @@ function withTimeout(promise, ms = 4500) {
 }
 
 export const VIRTUAL_MODE_KEY = "swimmers_virtual_mode_v1";
+export const VIRTUAL_LINK_KEY = "swimmers_virtual_link_v1";
 
 export function isVirtualModeEnabled() {
   try {
@@ -85,23 +86,59 @@ export function setVirtualModeEnabled(enabled) {
   } catch (e) {}
 }
 
+/**
+ * 가상모드 내 동기화 방식 (기본값: true = 가상 링크모드, false = 단독모드)
+ */
+export function isVirtualLinkEnabled() {
+  try {
+    return localStorage.getItem(VIRTUAL_LINK_KEY) !== "false";
+  } catch (e) {
+    return true;
+  }
+}
+
+export function setVirtualLinkEnabled(enabled) {
+  try {
+    localStorage.setItem(VIRTUAL_LINK_KEY, enabled ? "true" : "false");
+  } catch (e) {}
+}
+
+function isVirtualSoloMode() {
+  return isVirtualModeEnabled() && !isVirtualLinkEnabled();
+}
+
+function getActiveLiveColName() {
+  return (isVirtualModeEnabled() && isVirtualLinkEnabled()) ? "competition_live_status" : LIVE_COL_NAME;
+}
+
 export function resetVirtualLiveStatus(division = 'adult') {
   try {
-    localStorage.removeItem(`swimmers_virtual_live_${ACTIVE_COMP_ID}_${division}`);
+    localStorage.removeItem(getLocalCacheKey(division));
   } catch (e) {}
-  const fresh = getDefaultLiveStatus(division);
+  const fresh = {
+    ...getDefaultLiveStatus(division),
+    last_action_type: 'reset',
+    updated_at: new Date().toISOString()
+  };
   writeLocalCache(division, fresh);
   notifyStatusListeners(division, fresh);
+  if (isVirtualModeEnabled() && isVirtualLinkEnabled()) {
+    saveLiveStatus(division, fresh).catch(() => {});
+  }
   return fresh;
 }
 
 function getLiveDocId(division = 'adult') {
+  if (isVirtualModeEnabled() && isVirtualLinkEnabled()) {
+    return `virtual_live_status_${ACTIVE_COMP_ID}_${division}`;
+  }
   return (ACTIVE_COMP.liveDocIds && ACTIVE_COMP.liveDocIds[division]) || `live_status_${ACTIVE_COMP_ID}_${division}`;
 }
 
 function getLocalCacheKey(division = 'adult') {
   if (isVirtualModeEnabled()) {
-    return `swimmers_virtual_live_${ACTIVE_COMP_ID}_${division}`;
+    const suffix = isVirtualLinkEnabled() ? "vlink" : "vsolo";
+    return `swimmers_${suffix}_live_${ACTIVE_COMP_ID}_${division}`;
   }
   return (ACTIVE_COMP.localCacheKeys && ACTIVE_COMP.localCacheKeys[division]) || `swimmers_live_status_${ACTIVE_COMP_ID}_${division}`;
 }
@@ -544,7 +581,7 @@ async function runBackgroundSync(division = 'adult') {
   isSyncingNow[division] = true;
   try {
     const { db, doc, getDoc, setDoc } = await withTimeout(getFirestoreDeps(), 5000);
-    const docRef = doc(db, LIVE_COL_NAME, getLiveDocId(division));
+    const docRef = doc(db, getActiveLiveColName(), getLiveDocId(division));
 
     // 1. 서버의 이전 경기 시작 정보가 아직 로컬에 병합되지 않았다면 먼저 조회하여 스마트 병합 수행
     let remoteData = null;
@@ -616,8 +653,8 @@ export function subscribeLiveStatus(division, callback) {
   const initialStatus = getInitialLiveStatus(division);
   callback(initialStatus);
 
-  // 가상모드 ON 시 운영 Firestore 구독/쓰기를 완전히 차단하고 로컬 전용으로 동작
-  if (isVirtualModeEnabled()) {
+  // 가상 단독모드 시 Firestore 구독/쓰기를 완전히 차단하고 로컬 전용으로 동작 (가상 링크모드는 전용 가상 문서로 동기화)
+  if (isVirtualSoloMode()) {
     return () => {
       if (statusListeners[division]) statusListeners[division].delete(callback);
     };
@@ -630,7 +667,7 @@ export function subscribeLiveStatus(division, callback) {
   getFirestoreDeps()
     .then(({ db, doc, setDoc, onSnapshot }) => {
       if (isCancelled) return;
-      const docRef = doc(db, LIVE_COL_NAME, getLiveDocId(division));
+      const docRef = doc(db, getActiveLiveColName(), getLiveDocId(division));
       unsubFirestore = onSnapshot(docRef, (snap) => {
         hasEverFetchedRemote[division] = true;
         const localData = readLocalCache(division);
@@ -638,10 +675,10 @@ export function subscribeLiveStatus(division, callback) {
         if (snap.exists()) {
           const remoteData = snap.data();
           let merged = mergeLiveStatuses(remoteData, localData, division);
-          if (ACTIVE_COMP_ID === 'geoje-2026' && division === 'student' && (!Array.isArray(merged?.history) || merged.history.length < 232 || merged.status !== 'finished')) {
+          if (!isVirtualModeEnabled() && ACTIVE_COMP_ID === 'geoje-2026' && division === 'student' && (!Array.isArray(merged?.history) || merged.history.length < 232 || merged.status !== 'finished')) {
             merged = getDefaultLiveStatus('student');
           }
-          if (ACTIVE_COMP_ID === 'geoje-2026' && division === 'adult' && (!Array.isArray(merged?.history) || merged.history.length < 141 || merged.status !== 'finished')) {
+          if (!isVirtualModeEnabled() && ACTIVE_COMP_ID === 'geoje-2026' && division === 'adult' && (!Array.isArray(merged?.history) || merged.history.length < 141 || merged.status !== 'finished')) {
             merged = getDefaultLiveStatus('adult');
             if (!Array.isArray(remoteData?.history) || remoteData.history.length < 141 || remoteData.status !== 'finished') {
               setDoc(docRef, merged, { merge: true }).catch(() => {});
@@ -731,7 +768,7 @@ export function subscribeRosterDoc(division, callback) {
  * Firestore에서 1회 상태 조회 (폴링/수동 새로고침용 — 타임아웃 적용으로 블로킹 방지)
  */
 export async function fetchLiveStatus(division) {
-  if (isVirtualModeEnabled()) {
+  if (isVirtualSoloMode()) {
     const vData = getInitialLiveStatus(division);
     notifyStatusListeners(division, vData);
     return vData;
@@ -743,15 +780,15 @@ export async function fetchLiveStatus(division) {
 
   try {
     const { db, doc, getDoc } = await withTimeout(getFirestoreDeps(), 4000);
-    const docRef = doc(db, LIVE_COL_NAME, getLiveDocId(division));
+    const docRef = doc(db, getActiveLiveColName(), getLiveDocId(division));
     const snap = await withTimeout(getDoc(docRef), 4000);
     hasEverFetchedRemote[division] = true;
     if (snap.exists()) {
       let merged = mergeLiveStatuses(snap.data(), readLocalCache(division) || localData, division);
-      if (ACTIVE_COMP_ID === 'geoje-2026' && division === 'student' && (!Array.isArray(merged?.history) || merged.history.length < 232 || merged.status !== 'finished')) {
+      if (!isVirtualModeEnabled() && ACTIVE_COMP_ID === 'geoje-2026' && division === 'student' && (!Array.isArray(merged?.history) || merged.history.length < 232 || merged.status !== 'finished')) {
         merged = getDefaultLiveStatus('student');
       }
-      if (ACTIVE_COMP_ID === 'geoje-2026' && division === 'adult' && (!Array.isArray(merged?.history) || merged.history.length < 141 || merged.status !== 'finished')) {
+      if (!isVirtualModeEnabled() && ACTIVE_COMP_ID === 'geoje-2026' && division === 'adult' && (!Array.isArray(merged?.history) || merged.history.length < 141 || merged.status !== 'finished')) {
         merged = getDefaultLiveStatus('adult');
       }
       writeLocalCache(division, merged);
@@ -770,16 +807,16 @@ export async function fetchLiveStatus(division) {
  */
 export async function saveLiveStatus(division, newStatus) {
   const actionId = `act_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const virtualOn = isVirtualModeEnabled();
+  const soloVirtual = isVirtualSoloMode();
   const payload = {
     ...newStatus,
-    pending_sync: !virtualOn,
+    pending_sync: !soloVirtual,
     local_action_id: actionId,
     updated_at: new Date().toISOString()
   };
   writeLocalCache(division, payload);
   notifyStatusListeners(division, payload);
-  if (!virtualOn) {
+  if (!soloVirtual) {
     scheduleBackgroundSync(division, 0);
   }
   return payload;

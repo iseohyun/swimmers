@@ -65,6 +65,24 @@ body.is-virtual-mode .live-controller-card {
   color: #be185d;
 }
 
+.virtual-hdr-btn-link-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #38bdf8;
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.virtual-hdr-btn-link-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #64748b;
+}
+
 /* 1행: [현재순번] [현재 종목] [평균 경기 진행속도] [현재 경기 이동] [휴게 시작] [자동갱신여부] [갱신대기시간(초)][즉시 새로고침 아이콘] */
 .ctrl-row-top {
   display: flex;

@@ -559,7 +559,7 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v18"),
+      import("./firebase-config.js?v=20261129v19"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
@@ -676,7 +676,7 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
 
   try {
     const [cfg, msgMod] = await Promise.all([
-      import("./firebase-config.js?v=20261129v18"),
+      import("./firebase-config.js?v=20261129v19"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js")
     ]);
     const supported = await msgMod.isSupported().catch(() => false);
@@ -698,7 +698,7 @@ export async function registerSwimmersPushToken(compId, swimmerName) {
         action: "register",
         compId: compId || "",
         swimmerName: cleanName,
-        isVirtual: isVirtualModeActive(),
+        isVirtual: isVirtualModeActive() && isVirtualLinkActive(),
         token
       })
     });
@@ -718,6 +718,14 @@ export function isVirtualModeActive() {
     return localStorage.getItem("swimmers_virtual_mode_v1") === "true";
   } catch (e) {
     return false;
+  }
+}
+
+export function isVirtualLinkActive() {
+  try {
+    return localStorage.getItem("swimmers_virtual_link_v1") !== "false";
+  } catch (e) {
+    return true;
   }
 }
 
@@ -765,7 +773,7 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     isSwimmerOnline(compId, payload.targetName).catch(() => false),
     (async () => {
       try {
-        const cfg = await import("./firebase-config.js?v=20261129v18");
+        const cfg = await import("./firebase-config.js?v=20261129v19");
         const diffText = numericDiff === 0 ? "현재 진행중" : (numericDiff !== null ? `${numericDiff}경기 전` : "");
         const detail = [
           payload.matchNo ? `${payload.matchNo}번` : "",
@@ -837,7 +845,7 @@ export async function sendAutoRaceCallNotifications(compId, division, targetRace
   const eventLabel = `${targetRace.gender || ""} ${(targetRace.title || "").replace(/^(성인부|학생부)\s*/, "").replace(/^(남자|여자|혼성)\s*/, "").replace(/\s*결승/, "").trim()}`.trim();
 
   try {
-    const cfg = await import("./firebase-config.js?v=20261129v18");
+    const cfg = await import("./firebase-config.js?v=20261129v19");
     fetch(cfg.SWIMMERS_PUSH_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

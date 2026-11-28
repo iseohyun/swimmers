@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v18";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v18";
+import { getRacesData } from "./races-data.js?v=20261129v19";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v19";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -18,7 +18,7 @@ import {
   callSwimmerByName,
   sendCallAlert,
   sendAutoRaceCallNotifications
-} from "./user-team-store.js?v=20261129v18";
+} from "./user-team-store.js?v=20261129v19";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -49,8 +49,8 @@ import {
   startRaceAt, cancelRaceAt, scheduleBreakAfter, startBreak, endBreak, cancelBreak,
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
-  isVirtualModeEnabled, setVirtualModeEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v18";
+  isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
+} from "./live-service.js?v=20261129v19";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -377,7 +377,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v18")
+  import("./auth.js?v=20261129v19")
     .then(mod => {
       liveAuthMod = mod;
       return mod.initAuth();
@@ -414,14 +414,29 @@ function renderVirtualModeBanner() {
     return;
   }
   if (!bar) {
+    const linkOn = isVirtualLinkEnabled();
     bar = document.createElement('div');
     bar.id = 'virtualModeHeader';
     bar.className = 'virtual-mode-abs-header';
     bar.innerHTML = `
+      <button type="button" id="btnVirtualLinkToggle" class="virtual-hdr-btn ${linkOn ? 'virtual-hdr-btn-link-on' : 'virtual-hdr-btn-link-off'}" title="${linkOn ? '가상 링크모드 ON (가상모드 사용자끼리 순번·알림 동기화 · 클릭 시 단독모드)' : '가상 단독모드 (내 기기에서만 동작 · 클릭 시 가상 링크모드)'}" aria-label="가상 링크모드 전환">
+        <svg class="ui-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span>${linkOn ? '링크' : '단독'}</span>
+      </button>
       <button type="button" id="btnVirtualReset" class="virtual-hdr-btn virtual-hdr-btn-reset">진행 초기화</button>
       <button type="button" id="btnVirtualTurnOff" class="virtual-hdr-btn virtual-hdr-btn-off">가상모드 OFF</button>
     `;
     elLiveControllerCard.appendChild(bar);
+    bar.querySelector('#btnVirtualLinkToggle')?.addEventListener('click', () => {
+      const nextLink = !isVirtualLinkEnabled();
+      setVirtualLinkEnabled(nextLink);
+      try {
+        if (window.top && window.top !== window) {
+          window.top.dispatchEvent(new StorageEvent('storage', { key: 'swimmers_virtual_link_v1', newValue: nextLink ? 'true' : 'false' }));
+        }
+      } catch (err) {}
+      window.location.reload();
+    });
     bar.querySelector('#btnVirtualReset')?.addEventListener('click', () => {
       liveStatus = resetVirtualLiveStatus(currentDivision);
       updateUI();
@@ -429,6 +444,11 @@ function renderVirtualModeBanner() {
     });
     bar.querySelector('#btnVirtualTurnOff')?.addEventListener('click', () => {
       setVirtualModeEnabled(false);
+      try {
+        if (window.top && window.top !== window) {
+          window.top.dispatchEvent(new StorageEvent('storage', { key: 'swimmers_virtual_mode_v1', newValue: null }));
+        }
+      } catch (err) {}
       window.location.reload();
     });
   }
@@ -2005,19 +2025,30 @@ function bindEvents() {
         const scrollStep = clickedCard ? clickedCard.offsetHeight + 6 : 66;
 
         try {
+          const prevIdx = Number(liveStatus?.current_race_index || 0);
           countdownRemaining = 10;
           if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
           liveStatus = await startRaceAt(currentDivision, raceIdx, liveStatus);
           updateUI();
           window.scrollBy({ top: scrollStep, behavior: 'smooth' });
           showToast(`[${raceObj.primary_match_no}번] 경기가 시작되었습니다.`);
-          // 14경기 전 출전 선수들에게 시스템 자동 소집 알림 1회 발송
-          // (가상모드일 때는 가상모드 전용 채널로만 발송되어 가상모드 ON 기기들끼리 테스트 가능)
-          const target14Race = currentRaces[raceIdx + 14 - 1];
-          if (target14Race) {
-            sendAutoRaceCallNotifications(ACTIVE_COMP_ID, currentDivision, target14Race, 14, {
-              isVirtual: isVirtualModeEnabled()
-            }).catch(() => {});
+
+          // 순번이 앞으로 진행될 때(raceIdx > prevIdx): 14경기 전 구간에 새로 진입한 경기들(건너뛴 구간 포함, 이미 지나간 경기는 제외) 자동 알림 발송
+          // 가상 단독모드에서는 다른 기기로 자동 알림을 보내지 않음 (가상 링크모드에서는 가상 채널로 송수신)
+          const isVirtualOn = isVirtualModeEnabled();
+          const shouldSendAuto = !isVirtualOn || isVirtualLinkEnabled();
+          if (shouldSendAuto && raceIdx > prevIdx) {
+            const fromIdx = Math.max(raceIdx + 1, prevIdx > 0 ? prevIdx + 15 : raceIdx + 14);
+            const toIdx = Math.min(currentRaces.length, raceIdx + 14);
+            for (let tIdx = fromIdx; tIdx <= toIdx; tIdx++) {
+              const targetRace = currentRaces[tIdx - 1];
+              if (targetRace) {
+                const remainDiff = tIdx - raceIdx;
+                sendAutoRaceCallNotifications(ACTIVE_COMP_ID, currentDivision, targetRace, remainDiff, {
+                  isVirtual: isVirtualOn
+                }).catch(() => {});
+              }
+            }
           }
         } catch (err) {
           console.error('startRaceAt error:', err);
