@@ -23,8 +23,8 @@ export const COMPETITIONS = [
       "파닥": "primary"
     },
     divisionDateLabels: {
-      student: "29일",
-      adult: "29일"
+      student: "",
+      adult: ""
     },
     startTime: "08:30",
     scheduleSourceUrl: "http://www.busanswimming.kr/BoardView.asp?idx=873&gubun=notice&page=1&searchCode=&searchStr=",

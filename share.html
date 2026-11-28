@@ -5,12 +5,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <title>공유 - Swimmers</title>
+  <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg">
-  <link rel="stylesheet" href="style.css?v=20261128v1">
-  <link rel="stylesheet" href="sidebar.css?v=20261128v1">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261128v11">
+  <link rel="stylesheet" href="style.css?v=20261128v11">
+  <link rel="stylesheet" href="sidebar.css?v=20261128v11">
   <style>
     html, body {
       margin: 0;
@@ -22,47 +22,220 @@
     body.with-sidebar { padding-left: 0 !important; }
     .gmdc-sidebar, #sidebarBackdrop, .btn-mobile-sidebar-toggle { display: none !important; }
 
-    .share-container {
-      max-width: 960px;
-      margin: 28px auto 60px;
+    .settings-container {
+      max-width: 980px;
+      margin: 24px auto 64px;
       padding: 0 16px;
       box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
     }
-    .share-page-header {
+    .settings-page-header {
       text-align: center;
-      margin-bottom: 24px;
     }
-    .share-page-header h1 {
+    .settings-page-header h1 {
       font-size: 24px;
       font-weight: 900;
       color: #0f172a;
       margin: 0 0 6px;
       letter-spacing: -0.02em;
     }
-    .share-page-header p {
+    .settings-page-header p {
       font-size: 14px;
       font-weight: 600;
       color: #64748b;
       margin: 0;
     }
 
-    .share-cards-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 20px;
-      align-items: stretch;
-    }
-
-    .share-card {
+    .settings-section-card {
       background: #ffffff;
       border-radius: 20px;
       border: 1px solid #e2e8f0;
       box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
-      padding: 26px 24px;
+      padding: 24px;
+    }
+    .settings-section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .settings-section-title h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 900;
+      color: #0f172a;
+    }
+    .local-only-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #15803d;
+      background: #dcfce7;
+      border: 1px solid #86efac;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .team-input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .team-input-field {
+      flex: 1;
+      min-width: 220px;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      background: #f8fafc;
+      outline: none;
+    }
+    .team-input-field:focus {
+      border-color: #0284c7;
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+    }
+    .btn-setting-primary {
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 12px;
+      border: none;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-setting-primary:hover { background: #0369a1; }
+    .btn-setting-secondary {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-setting-secondary:hover { background: #f1f5f9; }
+
+    .team-hint-text {
+      font-size: 12.5px;
+      color: #64748b;
+      font-weight: 600;
+      margin: 0 0 14px;
+      line-height: 1.5;
+    }
+
+    .phone-table-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 16px 0 10px;
+      padding-top: 14px;
+      border-top: 1px dashed #e2e8f0;
+    }
+    .phone-table-hdr strong {
+      font-size: 14px;
+      font-weight: 800;
+      color: #1e293b;
+    }
+    .phone-list-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 10px;
+    }
+    .phone-row-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .phone-swimmer-meta {
+      min-width: 82px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .phone-swimmer-name {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .phone-swimmer-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+    }
+    .phone-input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      font-variant-numeric: tabular-nums;
+    }
+    .phone-input:focus {
+      outline: none;
+      border-color: #0284c7;
+    }
+    .btn-phone-call {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid #bbf7d0;
+      background: #dcfce7;
+      color: #15803d;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 14px;
+    }
+    .btn-phone-call:hover { background: #16a34a; color: #ffffff; }
+
+    .share-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+      align-items: stretch;
+    }
+    .share-card {
+      background: #ffffff;
+      border-radius: 18px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+      padding: 22px 20px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 18px;
+      gap: 14px;
     }
     .share-card.is-photo-card {
       border-color: #bbf7d0;
@@ -72,13 +245,6 @@
       border-color: #bfdbfe;
       background: linear-gradient(180deg, #eff6ff 0%, #ffffff 42%);
     }
-
-    .share-card-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-    }
     .share-badge {
       display: inline-flex;
       align-items: center;
@@ -86,145 +252,91 @@
       background: #e0f2fe;
       color: #0369a1;
       border: 1px solid #bae6fd;
-      padding: 4px 12px;
+      padding: 4px 11px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 800;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .share-badge.photo-badge {
       background: #dcfce7;
       color: #15803d;
       border-color: #86efac;
     }
-
     .share-title {
-      font-size: 19px;
+      font-size: 17px;
       font-weight: 900;
       color: #0f172a;
-      margin: 0 0 6px;
-      letter-spacing: -0.02em;
+      margin: 0 0 5px;
     }
     .share-subtitle {
-      font-size: 13.5px;
+      font-size: 13px;
       color: #475569;
       margin: 0;
-      line-height: 1.55;
-      word-break: keep-all;
+      line-height: 1.5;
       font-weight: 600;
     }
-
     .url-display-box {
       background: #f1f5f9;
       border: 1px solid #cbd5e1;
-      border-radius: 12px;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      border-radius: 10px;
+      padding: 10px 12px;
     }
     .url-text {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       color: #1e293b;
       word-break: break-all;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      flex: 1;
     }
-
     .share-icon-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
     .btn-icon-share {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      height: 44px;
-      padding: 0 16px;
-      border-radius: 12px;
-      font-size: 13.5px;
+      gap: 6px;
+      height: 40px;
+      padding: 0 14px;
+      border-radius: 10px;
+      font-size: 13px;
       font-weight: 800;
       cursor: pointer;
       border: 1px solid #cbd5e1;
       background: #ffffff;
       color: #1e293b;
       text-decoration: none;
-      transition: all 0.16s ease;
       flex: 1;
-      min-width: 130px;
+      min-width: 110px;
     }
-    .btn-icon-share:hover {
-      transform: translateY(-1px);
-      background: #f8fafc;
-      border-color: #94a3b8;
-    }
-    .btn-icon-share.primary {
-      background: #0284c7;
-      border-color: #0284c7;
-      color: #ffffff;
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.24);
-    }
-    .btn-icon-share.primary:hover {
-      background: #0369a1;
-    }
-    .btn-icon-share.photo-primary {
-      background: #16a34a;
-      border-color: #16a34a;
-      color: #ffffff;
-      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.22);
-    }
-    .btn-icon-share.photo-primary:hover {
-      background: #15803d;
-    }
-
-    .band-invite-box {
-      background: #f8fafc;
-      border: 1px solid #bbf7d0;
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 13px;
-      line-height: 1.6;
-      color: #1e293b;
-      font-weight: 600;
-      white-space: pre-wrap;
-      word-break: break-all;
-    }
+    .btn-icon-share:hover { background: #f8fafc; border-color: #94a3b8; }
+    .btn-icon-share.primary { background: #0284c7; border-color: #0284c7; color: #ffffff; }
+    .btn-icon-share.photo-primary { background: #16a34a; border-color: #16a34a; color: #ffffff; }
     .band-code-pill {
       display: inline-block;
-      margin-bottom: 8px;
-      font-size: 12px;
+      margin-bottom: 6px;
+      font-size: 11.5px;
       font-weight: 900;
       color: #0f172a;
       background: #fef9c3;
       border: 1px solid #fde047;
       padding: 2px 8px;
       border-radius: 6px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
-
     .empty-share-box {
       background: #f8fafc;
       border: 1px dashed #cbd5e1;
-      border-radius: 14px;
-      padding: 36px 20px;
+      border-radius: 12px;
+      padding: 28px 16px;
       text-align: center;
       color: #64748b;
     }
-    .empty-share-box strong {
-      display: block;
-      font-size: 16px;
-      font-weight: 800;
-      color: #334155;
-      margin-bottom: 4px;
-    }
-    .empty-share-box span {
-      font-size: 13px;
-    }
+    .empty-share-box strong { display: block; font-size: 15px; font-weight: 800; color: #334155; margin-bottom: 4px; }
+    .empty-share-box span { font-size: 12.5px; }
 
     .share-toast {
       position: fixed;
@@ -242,40 +354,487 @@
       transition: all 0.22s ease;
       z-index: 9999;
     }
-    .share-toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    @media (max-width: 720px) {
-      .share-cards-grid { grid-template-columns: 1fr; }
-      .share-card { padding: 22px 18px; }
-    }
+    .share-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 
 <body>
-  <div class="share-container">
-    <header class="share-page-header">
-      <h1 id="shareHeading">📤 공유</h1>
-      <p id="shareSubheading">포털 링크 및 경기 사진·영상 공유</p>
+  <div class="settings-container">
+    <header class="settings-page-header">
+      <h1 id="settingsHeading"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> 설정</h1>
+      <p id="settingsSubheading">우리팀 · 전화번호(브라우저 전용) 및 공유 관리</p>
     </header>
 
-    <div class="share-cards-grid" id="shareCardsGrid"></div>
+    <!-- 1. 우리팀 설정 (로컬 브라우저 전용) -->
+    <section class="settings-section-card" id="secTeamSettings" style="display:none;">
+      <div class="settings-section-title">
+        <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> 내 이름 설정 &amp; 호출 알람 테스트</h2>
+        <span class="local-only-pill" id="myAccountMatchBadge">로그인 미연결</span>
+      </div>
+      <div class="team-input-row">
+        <input type="text" id="inputMySwimmerName" class="team-input-field" placeholder="내 이름을 넣으세요 (예: 장정은)" autocomplete="off" />
+        <button type="button" id="btnSaveMyName" class="btn-setting-primary">내 이름 저장</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:18px;border-bottom:1px dashed #e2e8f0;">
+        <button type="button" id="btnReqNotifPerm" class="btn-setting-secondary">알림 권한 허용</button>
+        <button type="button" id="btnSendTestAlert" class="btn-setting-secondary" style="border-color:#0284c7;color:#0284c7;">나에게 테스트 알람 보내기</button>
+        <span id="notifPermStatus" style="font-size:12px;color:#64748b;font-weight:600;"></span>
+      </div>
+
+      <div class="settings-section-title">
+        <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> 우리팀 설정</h2>
+        <span class="local-only-pill"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> 서버 미전송 · 본인 브라우저에만 저장</span>
+      </div>
+      <div class="team-input-row">
+        <input type="text" id="inputMyTeamOrName" class="team-input-field" placeholder="팀이름이나 이름을 넣으세요 (예: 파닥 또는 홍길동, 김철수)" autocomplete="off" />
+        <button type="button" id="btnSaveTeamConfig" class="btn-setting-primary">저장</button>
+      </div>
+      <div id="participatingTeamsWrap" style="margin: 10px 0 14px;"></div>
+      <p class="team-hint-text">
+        • 위 출전 팀 이름을 클릭하거나 여러 팀·선수 이름을 쉼표(<code>,</code>)로 구분해 입력할 수 있습니다.<br/>
+        • 팀 이름을 입력하면 해당 팀 소속 선수 목록이 표시되며, 전화번호를 브라우저에만 보관해 대진표 <strong>호출 선수</strong> 목록에서 바로 전화 연결할 수 있습니다.
+      </p>
+
+      <div id="teamPhoneSection"></div>
+    </section>
+
+    <!-- 2. 공유 섹션 (이전과 동일한 공유 페이지) -->
+    <section id="secShareSection" style="display:none;">
+      <div class="share-cards-grid" id="shareCardsGrid"></div>
+    </section>
+
+    <!-- 3. 관리자 전용 가상 테스트 섹션 -->
+    <section class="settings-section-card" id="secVirtualTest" style="display:none;">
+      <div class="settings-section-title">
+        <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg> 관리자 가상 테스트</h2>
+        <span class="local-only-pill" style="background:#eff6ff;color:#0369a1;border-color:#bae6fd;">로컬 시뮬레이션 · 운영 DB 미변경</span>
+      </div>
+      <div id="virtualTestMount"></div>
+    </section>
   </div>
 
-  <div class="share-toast" id="shareToast">클립보드에 복사되었습니다.</div>
+  <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v1";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v11";
+    import { getRacesData } from "./races-data.js?v=20261128v11";
+    import {
+      getUserTeamConfig,
+      saveUserTeamConfig,
+      getMySwimmerName,
+      saveMySwimmerName,
+      getAllTeamsFromRaces,
+      saveUserEmailNameMapping,
+      fetchUserMappedSwimmerName,
+      sendCallAlert,
+      getLocalPhone,
+      saveLocalPhone,
+      callSwimmerByName,
+      isContactPickerSupported,
+      pickContactsFromDevice,
+      resolveMatchedTeamSwimmers
+    } from "./user-team-store.js?v=20261128v11";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
+    const allRaces = [
+      ...(getRacesData(comp.id, "student") || []),
+      ...(getRacesData(comp.id, "adult") || [])
+    ];
 
-    document.title = `공유 - ${comp.shortTitle}`;
-    document.getElementById("shareHeading").textContent = `📤 ${comp.shortTitle} 공유`;
-    document.getElementById("shareSubheading").textContent = `${comp.fullTitle} 포털 및 사진 공유`;
+    const urlParams = new URLSearchParams(window.location.search);
+    const activeTab = ["team", "share", "test"].includes(urlParams.get("tab")) ? urlParams.get("tab") : "share";
 
+    const secTeam = document.getElementById("secTeamSettings");
+    const secShare = document.getElementById("secShareSection");
+    const secTest = document.getElementById("secVirtualTest");
+
+    if (activeTab === "team") {
+      if (secTeam) secTeam.style.display = "block";
+      document.title = `우리팀 설정 - ${comp.shortTitle}`;
+      document.getElementById("settingsHeading").textContent = `${comp.shortTitle} 우리팀 설정`;
+      document.getElementById("settingsSubheading").textContent = "팀·선수 설정 및 브라우저 전용 전화번호부";
+    } else if (activeTab === "test") {
+      if (secTest) secTest.style.display = "block";
+      document.title = `가상 테스트 - ${comp.shortTitle}`;
+      document.getElementById("settingsHeading").textContent = `${comp.shortTitle} 가상 테스트`;
+      document.getElementById("settingsSubheading").textContent = "관리자 전용 · 경기 진행 및 호출/응원 목록 시뮬레이션";
+    } else {
+      if (secShare) secShare.style.display = "block";
+      document.title = `공유 - ${comp.shortTitle}`;
+      document.getElementById("settingsHeading").textContent = `${comp.shortTitle} 공유`;
+      document.getElementById("settingsSubheading").textContent = `${comp.fullTitle} 포털 및 사진 공유`;
+    }
+
+    // ─── 3. 관리자 전용 가상 테스트 시뮬레이터 ────────────────────────────
+    if (activeTab === "test") {
+      const mount = document.getElementById("virtualTestMount");
+      let simDiv = "adult";
+      let simRaceIdx = 1;
+
+      function getSimStorageKey(div) {
+        return `swimmers_sim_override_${comp.id}_${div}`;
+      }
+
+      function renderVirtualTestUI(isAdminUser) {
+        if (!mount) return;
+        if (!isAdminUser) {
+          mount.innerHTML = `<div class="empty-share-box"><strong>관리자 전용 페이지</strong><span>좌측 하단에서 Google 관리자 계정으로 로그인해 주세요.</span></div>`;
+          return;
+        }
+        const races = getRacesData(comp.id, simDiv) || [];
+        const maxIdx = Math.max(1, races.length);
+        simRaceIdx = Math.max(1, Math.min(maxIdx, simRaceIdx));
+        const curRace = races[simRaceIdx - 1];
+        const cfg = getUserTeamConfig(comp.id, comp.ourTeams || []);
+        const ourSet = new Set(cfg.entries.length ? cfg.entries : (comp.ourTeams || []));
+        const savedSim = Number(localStorage.getItem(getSimStorageKey(simDiv)) || 0);
+
+        const calls = [];
+        const cheers = [];
+        for (const r of races) {
+          const diff = r.race_index - simRaceIdx;
+          if (diff < 0 || diff > 15) continue;
+          for (const l of (r.lanes || [])) {
+            const matched = r.is_relay ? ourSet.has(l.team) : (ourSet.has(l.team) || ourSet.has(l.name));
+            if (!matched) continue;
+            const item = { diff, idx: r.race_index, no: r.primary_match_no, title: r.title, lane: l.lane, name: l.name || l.team, team: l.team };
+            if (diff >= 7) calls.push(item);
+            else cheers.push(item);
+          }
+        }
+
+        const renderMiniList = (arr, emptyMsg) => arr.length
+          ? arr.map(it => `<div class="phone-row-card" style="justify-content:space-between;"><span><strong>#${it.idx} (${escapeHtml(it.no)}번)</strong> ${escapeHtml(it.name)} (${escapeHtml(it.team)} · ${it.lane}레인)</span><span style="font-size:12px;font-weight:800;color:#0284c7;">${it.diff === 0 ? "진행중" : `${it.diff}경기 전`}</span></div>`).join("")
+          : `<div class="empty-share-box"><span>${emptyMsg}</span></div>`;
+
+        mount.innerHTML = `
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+            <button type="button" class="btn-setting-secondary" data-sim-div="adult" style="${simDiv === 'adult' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : ''}">성인부 (${(getRacesData(comp.id, 'adult') || []).length}경기)</button>
+            <button type="button" class="btn-setting-secondary" data-sim-div="student" style="${simDiv === 'student' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : ''}">학생부 (${(getRacesData(comp.id, 'student') || []).length}경기)</button>
+          </div>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+              <strong>가상 현재 경기: #${simRaceIdx} / ${maxIdx}</strong>
+              <span style="font-size:12.5px;color:#475569;font-weight:700;">${curRace ? `${escapeHtml(curRace.primary_match_no)}번 ${escapeHtml(curRace.title)}` : ""}</span>
+            </div>
+            <input type="range" id="simRaceSlider" min="1" max="${maxIdx}" value="${simRaceIdx}" style="width:100%;margin-bottom:10px;" />
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-setting-secondary" id="btnSimPrev">-1 경기</button>
+              <button type="button" class="btn-setting-secondary" id="btnSimNext">+1 경기</button>
+              <button type="button" class="btn-setting-secondary" id="btnSimNext5">+5 경기</button>
+              <button type="button" class="btn-setting-primary" style="height:36px;" id="btnSimApply">대진표에 가상 적용 (${savedSim > 0 ? `현재 #${savedSim} 적용중` : "미적용"})</button>
+              <button type="button" class="btn-setting-secondary" id="btnSimClear" style="color:#dc2626;border-color:#fca5a5;">가상 테스트 해제</button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+            <div>
+              <h4 style="margin:0 0 8px;font-size:14px;">호출 대상 (7~15경기 전 · ${calls.length}명)</h4>
+              <div style="display:flex;flex-direction:column;gap:6px;">${renderMiniList(calls, "호출 대상 없음")}</div>
+            </div>
+            <div>
+              <h4 style="margin:0 0 8px;font-size:14px;">응원 목록 (7경기 이내 · ${cheers.length}명)</h4>
+              <div style="display:flex;flex-direction:column;gap:6px;">${renderMiniList(cheers, "응원 대상 없음")}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      import("./auth.js?v=20261128v11").then(authMod => {
+        authMod.initAuth({
+          onAuthChange: (info) => renderVirtualTestUI(Boolean(info && info.isAdmin))
+        });
+        renderVirtualTestUI(authMod.isAdmin());
+      }).catch(() => renderVirtualTestUI(false));
+
+      mount?.addEventListener("input", (e) => {
+        if (e.target.id === "simRaceSlider") {
+          simRaceIdx = Number(e.target.value) || 1;
+          renderVirtualTestUI(true);
+        }
+      });
+      mount?.addEventListener("click", (e) => {
+        const divBtn = e.target.closest("[data-sim-div]");
+        if (divBtn) {
+          simDiv = divBtn.getAttribute("data-sim-div");
+          simRaceIdx = Number(localStorage.getItem(getSimStorageKey(simDiv)) || 1);
+          renderVirtualTestUI(true);
+          return;
+        }
+        if (e.target.id === "btnSimPrev") { simRaceIdx = Math.max(1, simRaceIdx - 1); renderVirtualTestUI(true); }
+        else if (e.target.id === "btnSimNext") { simRaceIdx += 1; renderVirtualTestUI(true); }
+        else if (e.target.id === "btnSimNext5") { simRaceIdx += 5; renderVirtualTestUI(true); }
+        else if (e.target.id === "btnSimApply") {
+          localStorage.setItem(getSimStorageKey(simDiv), String(simRaceIdx));
+          showToast(`#${simRaceIdx} 가상 테스트가 ${simDiv === "adult" ? "성인부" : "학생부"} 대진표에 적용되었습니다.`);
+          renderVirtualTestUI(true);
+        } else if (e.target.id === "btnSimClear") {
+          localStorage.removeItem(getSimStorageKey(simDiv));
+          showToast("가상 테스트 모드가 해제되었습니다.");
+          renderVirtualTestUI(true);
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("shareToast");
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove("show"), 2300);
+    }
+
+    // ─── 1. 내 이름 설정, 출전 팀 목록, 우리팀 설정 및 로컬 전화번호부 ────
+    const inputMyName = document.getElementById("inputMySwimmerName");
+    const btnSaveMyName = document.getElementById("btnSaveMyName");
+    const badgeAccountMatch = document.getElementById("myAccountMatchBadge");
+    const btnReqNotif = document.getElementById("btnReqNotifPerm");
+    const btnSendTestAlert = document.getElementById("btnSendTestAlert");
+    const notifPermStatus = document.getElementById("notifPermStatus");
+    const participatingTeamsWrap = document.getElementById("participatingTeamsWrap");
+
+    const inputTeam = document.getElementById("inputMyTeamOrName");
+    const btnSaveTeam = document.getElementById("btnSaveTeamConfig");
+    const phoneSection = document.getElementById("teamPhoneSection");
+
+    let loggedInUserRef = null;
+    if (inputMyName) inputMyName.value = getMySwimmerName(comp.id);
+
+    function refreshNotifPermText() {
+      if (!notifPermStatus) return;
+      if (typeof Notification === "undefined") {
+        notifPermStatus.textContent = "이 브라우저는 시스템 알림을 지원하지 않습니다 (화면 배너 알람은 동작).";
+      } else if (Notification.permission === "granted") {
+        notifPermStatus.textContent = "시스템 알림 허용됨";
+      } else if (Notification.permission === "denied") {
+        notifPermStatus.textContent = "시스템 알림 차단됨 (브라우저 설정에서 허용 가능 · 화면 배너 알람은 동작)";
+      } else {
+        notifPermStatus.textContent = "알림 권한을 허용하면 백그라운드에서도 호출 알림을 받을 수 있습니다.";
+      }
+    }
+    refreshNotifPermText();
+
+    if (activeTab === "team") {
+      import("./auth.js?v=20261128v11").then(authMod => {
+        const handleUser = async (u) => {
+          loggedInUserRef = u || null;
+          if (u && u.email) {
+            let myName = getMySwimmerName(comp.id);
+            if (!myName) {
+              const mapped = await fetchUserMappedSwimmerName(u);
+              myName = mapped || authMod.formatUserDisplayName(u) || "";
+              if (myName) {
+                saveMySwimmerName(comp.id, myName);
+                if (inputMyName) inputMyName.value = myName;
+              }
+            }
+            if (myName) {
+              saveUserEmailNameMapping(u, myName, comp.id);
+            }
+            if (badgeAccountMatch) {
+              badgeAccountMatch.textContent = `${u.email} 매칭됨`;
+            }
+          } else if (badgeAccountMatch) {
+            badgeAccountMatch.textContent = "로그인 미연결 (브라우저 로컬 저장)";
+          }
+        };
+        authMod.initAuth({ onAuthChange: (info) => handleUser(info?.user || null) });
+        handleUser(authMod.getCurrentUser());
+      }).catch(() => {});
+    }
+
+    btnSaveMyName?.addEventListener("click", async () => {
+      const savedName = saveMySwimmerName(comp.id, inputMyName?.value || "");
+      if (loggedInUserRef && savedName) {
+        await saveUserEmailNameMapping(loggedInUserRef, savedName, comp.id);
+      }
+      showToast(savedName ? `내 이름 '${savedName}' 저장 완료` : "내 이름이 초기화되었습니다.");
+    });
+
+    btnReqNotif?.addEventListener("click", async () => {
+      if (typeof Notification === "undefined") {
+        showToast("시스템 알림 미지원 브라우저입니다 (화면 배너 알람 사용).");
+        return;
+      }
+      try {
+        await Notification.requestPermission();
+        refreshNotifPermText();
+      } catch (e) {}
+    });
+
+    btnSendTestAlert?.addEventListener("click", async () => {
+      const targetName = (inputMyName?.value || getMySwimmerName(comp.id) || "").trim();
+      if (!targetName) {
+        showToast("먼저 내 이름을 입력하고 저장해 주세요.");
+        inputMyName?.focus();
+        return;
+      }
+      saveMySwimmerName(comp.id, targetName);
+      try {
+        await sendCallAlert(comp.id, {
+          targetName,
+          targetEmail: loggedInUserRef?.email || "",
+          message: "호출 알람 수신 테스트입니다. 이 알람이 보이면 상대방의 호출을 정상 수신할 수 있습니다.",
+          matchNo: "TEST",
+          eventLabel: "호출 알람 테스트",
+          senderName: loggedInUserRef?.displayName || "테스트 발신",
+          isTest: true
+        });
+        showToast(`'${targetName}' 님에게 테스트 알람을 발송했습니다.`);
+      } catch (err) {
+        console.error("Test alert error:", err);
+        showToast("알람 발송 중 오류가 발생했습니다.");
+      }
+    });
+
+    const allParticipatingTeams = getAllTeamsFromRaces(allRaces);
+    const initCfg = getUserTeamConfig(comp.id, comp.ourTeams);
+    inputTeam.value = initCfg.rawInput;
+
+    function renderParticipatingTeamChips(selectedEntries) {
+      if (!participatingTeamsWrap) return;
+      const selSet = new Set(selectedEntries || []);
+      if (allParticipatingTeams.length === 0) {
+        participatingTeamsWrap.innerHTML = "";
+        return;
+      }
+      participatingTeamsWrap.innerHTML = `
+        <div style="font-size:12px;font-weight:800;color:#475569;margin-bottom:6px;">출전 팀 목록 (${allParticipatingTeams.length}팀 · 클릭하여 선택/해제)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow-y:auto;padding:2px 0;">
+          ${allParticipatingTeams.map(t => {
+            const active = selSet.has(t.team);
+            return `<button type="button" data-pick-team="${escapeHtml(t.team)}" style="padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${active ? '#0284c7' : '#cbd5e1'};background:${active ? '#0284c7' : '#f8fafc'};color:${active ? '#ffffff' : '#334155'};">${escapeHtml(t.team)} <span style="opacity:0.78;font-size:11px;">(${t.count})</span></button>`;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    renderParticipatingTeamChips(initCfg.entries);
+
+    participatingTeamsWrap?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-pick-team]");
+      if (!btn) return;
+      const teamName = btn.getAttribute("data-pick-team");
+      const curEntries = inputTeam.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
+      const idx = curEntries.indexOf(teamName);
+      if (idx >= 0) curEntries.splice(idx, 1);
+      else curEntries.push(teamName);
+      inputTeam.value = curEntries.join(", ");
+      const saved = saveUserTeamConfig(comp.id, inputTeam.value);
+      renderParticipatingTeamChips(saved.entries);
+      renderPhoneSection(saved.entries);
+      showToast(`우리팀 설정이 '${saved.rawInput || "비어있음"}'으로 저장되었습니다.`);
+    });
+
+    function renderPhoneSection(entries) {
+      const { matchedTeams, swimmers } = resolveMatchedTeamSwimmers(allRaces, entries);
+
+      if (entries.length === 0) {
+        phoneSection.innerHTML = `<div class="empty-share-box"><strong>팀 이름이나 선수 이름을 입력해 주세요</strong><span>입력한 팀의 선수가 대진표와 호출 선수 목록에 강조 표시됩니다.</span></div>`;
+        return;
+      }
+
+      if (swimmers.length === 0) {
+        phoneSection.innerHTML = `<div class="empty-share-box"><strong>대진표에서 일치하는 선수가 없습니다</strong><span>입력값(${escapeHtml(entries.join(", "))})과 일치하는 팀·선수명을 대진표에서 찾지 못했습니다.</span></div>`;
+        return;
+      }
+
+      const contactBtnHtml = isContactPickerSupported()
+        ? `<button type="button" class="btn-setting-secondary" id="btnImportContacts"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg> 기기 연락처에서 불러오기</button>`
+        : `<span style="font-size:11.5px; color:#64748b; font-weight:600;">※ 번호 미입력 시 호출 목록에서 클릭할 때 연락처 권한 요청 또는 입력</span>`;
+
+      const teamSummary = matchedTeams.length > 0
+        ? `팀 매칭: ${matchedTeams.join(", ")} · 소속 선수 ${swimmers.length}명`
+        : `지정 선수 ${swimmers.length}명`;
+
+      phoneSection.innerHTML = `
+        <div class="phone-table-hdr">
+          <strong><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> ${escapeHtml(teamSummary)} 전화번호 (브라우저 전용)</strong>
+          ${contactBtnHtml}
+        </div>
+        <div class="phone-list-grid">
+          ${swimmers.map(sw => {
+            const savedPhone = getLocalPhone(sw.name);
+            return `
+              <div class="phone-row-card">
+                <div class="phone-swimmer-meta">
+                  <span class="phone-swimmer-name">${escapeHtml(sw.name)}</span>
+                  <span class="phone-swimmer-sub">${escapeHtml(sw.team)} · ${escapeHtml(sw.division)}</span>
+                </div>
+                <input type="tel" class="phone-input" data-phone-name="${escapeHtml(sw.name)}" value="${escapeHtml(savedPhone)}" placeholder="010-0000-0000" />
+                <button type="button" class="btn-phone-call" data-call-name="${escapeHtml(sw.name)}" title="${escapeHtml(sw.name)} 전화 걸기"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    renderPhoneSection(initCfg.entries);
+
+    btnSaveTeam.addEventListener("click", () => {
+      const saved = saveUserTeamConfig(comp.id, inputTeam.value);
+      renderParticipatingTeamChips(saved.entries);
+      renderPhoneSection(saved.entries);
+      showToast("우리팀 설정이 브라우저에 저장되었습니다.");
+    });
+
+    inputTeam.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") btnSaveTeam.click();
+    });
+
+    phoneSection.addEventListener("change", (e) => {
+      const inp = e.target.closest(".phone-input");
+      if (!inp) return;
+      const name = inp.getAttribute("data-phone-name");
+      saveLocalPhone(name, inp.value);
+      showToast(`${name} 전화번호가 브라우저에 저장되었습니다.`);
+    });
+
+    phoneSection.addEventListener("click", async (e) => {
+      const callBtn = e.target.closest("[data-call-name]");
+      if (callBtn) {
+        const name = callBtn.getAttribute("data-call-name");
+        const res = await callSwimmerByName(name);
+        if (res && (res.status === "picked_and_called" || res.status === "saved_and_called")) {
+          const inp = phoneSection.querySelector(`.phone-input[data-phone-name="${CSS.escape(name)}"]`);
+          if (inp) inp.value = res.phone;
+        }
+        return;
+      }
+
+      if (e.target.closest("#btnImportContacts")) {
+        const picked = await pickContactsFromDevice(true);
+        if (!picked || picked.length === 0) return;
+        let matchedCount = 0;
+        const inputs = phoneSection.querySelectorAll(".phone-input");
+        for (const c of picked) {
+          const cNames = (c.name || []).map(s => String(s || "").trim()).filter(Boolean);
+          const cTels = (c.tel || []).map(s => String(s || "").trim()).filter(Boolean);
+          if (!cTels.length) continue;
+          inputs.forEach(inp => {
+            const swName = inp.getAttribute("data-phone-name");
+            if (cNames.some(cn => cn.includes(swName))) {
+              inp.value = cTels[0];
+              saveLocalPhone(swName, cTels[0]);
+              matchedCount++;
+            }
+          });
+        }
+        showToast(matchedCount > 0 ? `${matchedCount}명의 전화번호를 불러왔습니다.` : "일치하는 이름의 연락처를 찾지 못했습니다.");
+      }
+    });
+
+    // ─── 2. 공유 섹션 (포털 공유 / 사진 공유 / 공식 대진표) ──────────────
     const portalUrl = (() => {
       try {
         const base = window.location.href.split("share.html")[0];
@@ -285,29 +844,22 @@
       }
     })();
 
-    const SVG_SHARE = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>`;
-    const SVG_COPY = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+    const SVG_SHARE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>`;
+    const SVG_COPY = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
     const SVG_LINK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>`;
 
     const grid = document.getElementById("shareCardsGrid");
-
     const portalCardHtml = `
       <div class="share-card">
         <div>
-          <div class="share-badge">🌐 포털 공유</div>
-          <h2 class="share-title">${comp.shortTitle} 포털</h2>
-          <p class="share-subtitle">실시간 대진표, 모집요강, 감독자회의 및 대회결과를 바로 확인할 수 있는 포털 링크입니다.</p>
+          <div class="share-badge"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> 포털 공유</div>
+          <h3 class="share-title">${escapeHtml(comp.shortTitle)} 포털</h3>
+          <p class="share-subtitle">실시간 대진표, 모집요강, 감독자회의 및 대회결과를 바로 여는 포털 링크입니다.</p>
         </div>
-        <div class="url-display-box">
-          <span class="url-text">${portalUrl}</span>
-        </div>
+        <div class="url-display-box"><span class="url-text">${escapeHtml(portalUrl)}</span></div>
         <div class="share-icon-actions">
-          <button type="button" class="btn-icon-share primary" id="btnSharePortalNative" title="공유 서랍 열기" aria-label="포털 공유 서랍 열기">
-            ${SVG_SHARE}<span>공유서랍</span>
-          </button>
-          <button type="button" class="btn-icon-share" id="btnCopyPortalUrl" title="클립보드에 복사" aria-label="포털 링크 클립보드 복사">
-            ${SVG_COPY}<span>복사</span>
-          </button>
+          <button type="button" class="btn-icon-share primary" id="btnSharePortalNative">${SVG_SHARE}<span>공유서랍</span></button>
+          <button type="button" class="btn-icon-share" id="btnCopyPortalUrl">${SVG_COPY}<span>복사</span></button>
         </div>
       </div>
     `;
@@ -318,26 +870,18 @@
       photoCardHtml = `
         <div class="share-card is-photo-card">
           <div>
-            <div class="share-badge photo-badge">📸 사진 공유</div>
-            <h2 class="share-title">${ps.title}</h2>
-            <p class="share-subtitle">${ps.subtitle}</p>
+            <div class="share-badge photo-badge"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> 사진 공유</div>
+            <h3 class="share-title">${escapeHtml(ps.title)}</h3>
+            <p class="share-subtitle">${escapeHtml(ps.subtitle)}</p>
           </div>
           <div>
-            ${ps.code ? `<div class="band-code-pill">초대 코드: ${ps.code}</div>` : ""}
-            <div class="url-display-box">
-              <span class="url-text">${ps.url}</span>
-            </div>
+            ${ps.code ? `<div class="band-code-pill">초대 코드: ${escapeHtml(ps.code)}</div>` : ""}
+            <div class="url-display-box"><span class="url-text">${escapeHtml(ps.url)}</span></div>
           </div>
           <div class="share-icon-actions">
-            <button type="button" class="btn-icon-share photo-primary" id="btnSharePhotoNative" title="공유 서랍 열기" aria-label="사진 공유 서랍 열기">
-              ${SVG_SHARE}<span>공유서랍</span>
-            </button>
-            <button type="button" class="btn-icon-share" id="btnCopyPhotoUrl" title="클립보드에 복사" aria-label="사진 공유 링크 복사">
-              ${SVG_COPY}<span>복사</span>
-            </button>
-            <a href="${ps.url}" target="_blank" rel="noopener noreferrer" class="btn-icon-share" style="flex: 0 0 auto; min-width: auto; padding: 0 14px;" title="새 창으로 열기">
-              ${SVG_LINK}<span>열기</span>
-            </a>
+            <button type="button" class="btn-icon-share photo-primary" id="btnSharePhotoNative">${SVG_SHARE}<span>공유서랍</span></button>
+            <button type="button" class="btn-icon-share" id="btnCopyPhotoUrl">${SVG_COPY}<span>복사</span></button>
+            <a href="${escapeHtml(ps.url)}" target="_blank" rel="noopener noreferrer" class="btn-icon-share" style="flex:0 0 auto;min-width:auto;padding:0 12px;">${SVG_LINK}<span>열기</span></a>
           </div>
         </div>
       `;
@@ -345,9 +889,9 @@
       photoCardHtml = `
         <div class="share-card is-photo-card">
           <div>
-            <div class="share-badge photo-badge">📸 사진 공유</div>
-            <h2 class="share-title">경기 사진·영상 공유</h2>
-            <p class="share-subtitle">${comp.shortTitle} 사진 및 영상 공유 링크 안내</p>
+            <div class="share-badge photo-badge"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> 사진 공유</div>
+            <h3 class="share-title">경기 사진·영상 공유</h3>
+            <p class="share-subtitle">${escapeHtml(comp.shortTitle)} 사진 및 영상 공유 링크 안내</p>
           </div>
           <div class="empty-share-box">
             <strong>자료 없음</strong>
@@ -362,38 +906,21 @@
       sourceCardHtml = `
         <div class="share-card is-source-card">
           <div>
-            <div class="share-badge">📋 공식 대진표 원문</div>
-            <h2 class="share-title">${comp.scheduleSourceLabel || "공식 대진표 공지"}</h2>
+            <div class="share-badge"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg> 공식 대진표 원문</div>
+            <h3 class="share-title">${escapeHtml(comp.scheduleSourceLabel || "공식 대진표 공지")}</h3>
             <p class="share-subtitle">연맹 공식 홈페이지에 게시된 대진표 공지 링크입니다.</p>
           </div>
-          <div class="url-display-box">
-            <span class="url-text">${comp.scheduleSourceUrl}</span>
-          </div>
+          <div class="url-display-box"><span class="url-text">${escapeHtml(comp.scheduleSourceUrl)}</span></div>
           <div class="share-icon-actions">
-            <button type="button" class="btn-icon-share primary" id="btnShareSourceNative" title="공유 서랍 열기">
-              ${SVG_SHARE}<span>공유서랍</span>
-            </button>
-            <button type="button" class="btn-icon-share" id="btnCopySourceUrl" title="클립보드에 복사">
-              ${SVG_COPY}<span>복사</span>
-            </button>
-            <a href="${comp.scheduleSourceUrl}" target="_blank" rel="noopener noreferrer" class="btn-icon-share" style="flex: 0 0 auto; min-width: auto; padding: 0 14px;" title="원문 열기">
-              ${SVG_LINK}<span>열기</span>
-            </a>
+            <button type="button" class="btn-icon-share primary" id="btnShareSourceNative">${SVG_SHARE}<span>공유서랍</span></button>
+            <button type="button" class="btn-icon-share" id="btnCopySourceUrl">${SVG_COPY}<span>복사</span></button>
+            <a href="${escapeHtml(comp.scheduleSourceUrl)}" target="_blank" rel="noopener noreferrer" class="btn-icon-share" style="flex:0 0 auto;min-width:auto;padding:0 12px;">${SVG_LINK}<span>열기</span></a>
           </div>
         </div>
       `;
     }
 
     grid.innerHTML = portalCardHtml + photoCardHtml + sourceCardHtml;
-
-    function showToast(msg) {
-      const toast = document.getElementById("shareToast");
-      if (!toast) return;
-      toast.textContent = msg;
-      toast.classList.add("show");
-      clearTimeout(toast._timer);
-      toast._timer = setTimeout(() => toast.classList.remove("show"), 2300);
-    }
 
     async function copyText(text, msg) {
       try {
@@ -419,46 +946,34 @@
           if (err && err.name === "AbortError") return;
         }
       }
-      await copyText(fallbackCopyText || url, "📋 공유 서랍 미지원 환경이라 클립보드에 복사했습니다.");
+      await copyText(fallbackCopyText || url, "클립보드에 복사했습니다.");
     }
 
-    document.getElementById("btnCopyPortalUrl")?.addEventListener("click", () => {
-      copyText(portalUrl, "📋 포털 링크가 클립보드에 복사되었습니다.");
-    });
-    document.getElementById("btnSharePortalNative")?.addEventListener("click", () => {
-      openNativeShare({
-        title: `${comp.shortTitle} - Swimmers`,
-        text: `${comp.fullTitle} 실시간 대진표 및 대회 기록 포털`,
-        url: portalUrl
-      });
-    });
+    document.getElementById("btnCopyPortalUrl")?.addEventListener("click", () => copyText(portalUrl, "포털 링크가 복사되었습니다."));
+    document.getElementById("btnSharePortalNative")?.addEventListener("click", () => openNativeShare({
+      title: `${comp.shortTitle} - Swimmers`,
+      text: `${comp.fullTitle} 실시간 대진표 및 대회 기록 포털`,
+      url: portalUrl
+    }));
 
     if (comp.photoShare) {
       const ps = comp.photoShare;
-      document.getElementById("btnCopyPhotoUrl")?.addEventListener("click", () => {
-        copyText(ps.inviteText || ps.url, "📋 사진 공유 정보가 클립보드에 복사되었습니다.");
-      });
-      document.getElementById("btnSharePhotoNative")?.addEventListener("click", () => {
-        openNativeShare({
-          title: ps.title,
-          text: ps.inviteText || ps.subtitle,
-          url: ps.url,
-          fallbackCopyText: ps.inviteText || ps.url
-        });
-      });
+      document.getElementById("btnCopyPhotoUrl")?.addEventListener("click", () => copyText(ps.inviteText || ps.url, "사진 공유 정보가 복사되었습니다."));
+      document.getElementById("btnSharePhotoNative")?.addEventListener("click", () => openNativeShare({
+        title: ps.title,
+        text: ps.inviteText || ps.subtitle,
+        url: ps.url,
+        fallbackCopyText: ps.inviteText || ps.url
+      }));
     }
 
     if (comp.scheduleSourceUrl) {
-      document.getElementById("btnCopySourceUrl")?.addEventListener("click", () => {
-        copyText(comp.scheduleSourceUrl, "📋 공식 대진표 링크가 클립보드에 복사되었습니다.");
-      });
-      document.getElementById("btnShareSourceNative")?.addEventListener("click", () => {
-        openNativeShare({
-          title: `${comp.shortTitle} 공식 대진표`,
-          text: `${comp.fullTitle} 공식 대진표 공지`,
-          url: comp.scheduleSourceUrl
-        });
-      });
+      document.getElementById("btnCopySourceUrl")?.addEventListener("click", () => copyText(comp.scheduleSourceUrl, "공식 대진표 링크가 복사되었습니다."));
+      document.getElementById("btnShareSourceNative")?.addEventListener("click", () => openNativeShare({
+        title: `${comp.shortTitle} 공식 대진표`,
+        text: `${comp.fullTitle} 공식 대진표 공지`,
+        url: comp.scheduleSourceUrl
+      }));
     }
   </script>
 </body>

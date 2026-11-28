@@ -4,9 +4,9 @@
 
 export const COACH_MEETING_BY_COMP = {
   "busan-2026": {
-    metaBar: "📋 2026. 11. 28(토) 16:00 · 부산사직실내수영장 심판대기실(2층)",
+    metaBar: "2026. 11. 28(토) 16:00 · 부산사직실내수영장 심판대기실(2층)",
     html: `<h2 class="rules-main-title">
-  📋 ‘제4회 부산체육회장배 수영대회’ 감독자회의 배포자료
+  <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg> ‘제4회 부산체육회장배 수영대회’ 감독자회의 배포자료
 </h2>
 
 <h3 class="rules-section-title">1. 감독자회의</h3>
@@ -90,9 +90,9 @@ export const COACH_MEETING_BY_COMP = {
 </ul>`
   },
   "geoje-2026": {
-    metaBar: "📋 2026. 10. 24(토) ~ 10. 25(일) · 동부초등학교 수영장 내 회의실 (07:00)",
+    metaBar: "2026. 10. 24(토) ~ 10. 25(일) · 동부초등학교 수영장 내 회의실 (07:00)",
     html: `<h2 class="rules-main-title">
-  📋 2026 제19회 거제시장배 전국 마스터즈 수영대회 감독자 회의자료
+  <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg> 2026 제19회 거제시장배 전국 마스터즈 수영대회 감독자 회의자료
 </h2>
 
 <h3 class="rules-section-title">1. 감독자회의 안내</h3>
@@ -126,16 +126,16 @@ export const COACH_MEETING_BY_COMP = {
       <td style="vertical-align:top; padding:14px 18px;">
         <ol style="margin:0; padding-left:20px; line-height:1.9; font-weight:700;">
           <li>계영 200m</li><li>접영 50m</li><li>배영 50m</li>
-          <li><span class="schedule-rest-badge">☕ 20분 휴식</span></li>
+          <li><span class="schedule-rest-badge"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 20분 휴식</span></li>
           <li>평영 50m</li><li>자유형 50m</li><li>혼계영 200m</li>
         </ol>
       </td>
       <td style="vertical-align:top; padding:14px 18px;">
         <ol style="margin:0; padding-left:20px; line-height:1.9; font-weight:700;">
           <li>핀접영 50m</li><li>배영 50m</li><li>계영 200m</li><li>접영 50m</li>
-          <li><span class="schedule-rest-badge">☕ 20분 휴식</span></li>
+          <li><span class="schedule-rest-badge"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 20분 휴식</span></li>
           <li>핀자유형 50m</li><li>평영 50m</li><li>혼계영 200m</li><li>자유형 50m</li>
-          <li><span class="schedule-rest-badge">☕ 10분 휴식</span></li>
+          <li><span class="schedule-rest-badge"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 10분 휴식</span></li>
           <li>혼성 핀계영 300m</li>
         </ol>
       </td>

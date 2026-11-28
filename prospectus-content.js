@@ -4,13 +4,13 @@
 
 export const PROSPECTUS_BY_COMP = {
   "busan-2026": {
-    metaBar: "📅 2026. 11. 29(일) 08:30 ~ · 부산사직실내수영장",
+    metaBar: "2026. 11. 29(일) 08:30 ~ · 부산사직실내수영장",
     html: `<h2 class="rules-main-title">
-  🏊 제4회 부산광역시체육회장배 전국 생활체육 수영대회 개최요강
+  <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 제4회 부산광역시체육회장배 전국 생활체육 수영대회 개최요강
 </h2>
 <div class="rules-revision-banner" style="background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid #2563eb; padding:12px 16px; border-radius:8px; margin-bottom:20px;">
   <div style="display:flex; align-items:center; gap:6px; font-weight:800; color:#1d4ed8; font-size:14px; margin-bottom:4px;">
-    <span>📢 2027 전국생활체육 대축전 부산대표 선발전 겸임</span>
+    <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> 2027 전국생활체육 대축전 부산대표 선발전 겸임</span>
     <span style="font-size:11px; background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:4px;">공식 요강</span>
   </div>
   <p style="font-size:12.5px; color:#1e293b; margin:0; line-height:1.55;">
@@ -66,7 +66,7 @@ export const PROSPECTUS_BY_COMP = {
 </ul>
 
 <h3 class="rules-section-title">4. 참가구분 및 경기순서</h3>
-<div class="rules-sub-sub-title">📌 학생부 그룹 구분</div>
+<div class="rules-sub-sub-title"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg> 학생부 그룹 구분</div>
 <table class="rules-table">
   <thead><tr><th>구분</th><th>대상 / 학년</th></tr></thead>
   <tbody>
@@ -76,7 +76,7 @@ export const PROSPECTUS_BY_COMP = {
   </tbody>
 </table>
 
-<div class="rules-sub-sub-title">📌 성인부 연령 그룹 구분</div>
+<div class="rules-sub-sub-title"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg> 성인부 연령 그룹 구분</div>
 <table class="rules-table">
   <thead><tr><th>1G (고등~29세)</th><th>2G (30~39세)</th><th>3G (40~49세)</th><th>4G (50~59세)</th><th>5G (60세이상)</th></tr></thead>
   <tbody>
@@ -91,7 +91,7 @@ export const PROSPECTUS_BY_COMP = {
 </table>
 <p style="font-size:12.5px; color:#475569;">※ 성인부 단체전(계영/혼계영): 1G(고등+20대), 2G(30대), 3G(40대), 4G+5G(50세이상) 각 1명 구성 / 울트라핀: 그룹 무관 5명</p>
 
-<div class="rules-sub-sub-title">📌 경기순서 (08:30 시작 · 점심시간 없음)</div>
+<div class="rules-sub-sub-title"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg> 경기순서 (08:30 시작 · 점심시간 없음)</div>
 <div class="rules-card-box">
   <strong>계영 200m → 자유형 50m → 평영 50m → 배영 50m → 접영 50m → 혼계영 200m → 울트라핀(단체) 200m</strong><br/>
   <span style="font-size:12.5px; color:#475569;">※ 학생부 남·여(101~143번) 경기 종료 후 성인부 남·여(201~242번) 경기 바로 시작</span>
@@ -127,17 +127,17 @@ export const PROSPECTUS_BY_COMP = {
   <li><strong>신분증 지참 필수:</strong> 소집 시 신분증 확인 (학생부: 재학증명서·가족관계증명서·여권 등 / 성인부: 주민등록증·운전면허증·여권)</li>
   <li><strong>탈의실:</strong> 2층 선수전용 탈의실 단독 개방 (열쇠 없음, 귀중품 별도 보관)</li>
   <li><strong>관중석 입장:</strong> 단체는 감독자회의 추첨순 05:40부터, 개인은 선착순 입장 / 2층 관중석 뒤 복도 돗자리·도시락 허용 (가스버너·주류 반입 금지)</li>
-  <li><strong>문의처:</strong> 부산광역시수영연맹 ☎ 051-503-8494 (<a href="http://www.busanswimming.kr" target="_blank" rel="noopener noreferrer" style="color:#0284c7;">www.busanswimming.kr</a>)</li>
+  <li><strong>문의처:</strong> 부산광역시수영연맹 <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> 051-503-8494 (<a href="http://www.busanswimming.kr" target="_blank" rel="noopener noreferrer" style="color:#0284c7;">www.busanswimming.kr</a>)</li>
 </ul>`
   },
   "geoje-2026": {
-    metaBar: "📅 2026. 10. 24(토) ~ 10. 25(일) · 거제 동부학생수영장",
+    metaBar: "2026. 10. 24(토) ~ 10. 25(일) · 거제 동부학생수영장",
     html: `<h2 class="rules-main-title">
-  🏊 2026년 제19회 거제시장배 전국 마스터즈 수영대회 요강
+  <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 2026년 제19회 거제시장배 전국 마스터즈 수영대회 요강
 </h2>
 <div class="rules-revision-banner" style="background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid #2563eb; padding:12px 16px; border-radius:8px; margin-bottom:20px;">
   <div style="display:flex; align-items:center; gap:6px; font-weight:800; color:#1d4ed8; font-size:14px; margin-bottom:4px;">
-    <span>📢 대회 일정 및 경기순서 변경 안내 (개정 반영)</span>
+    <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> 대회 일정 및 경기순서 변경 안내 (개정 반영)</span>
     <span style="font-size:11px; background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:4px;">최신 개정</span>
   </div>
   <p style="font-size:12.5px; color:#1e293b; margin:0; line-height:1.5;">

@@ -10,8 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261128v1";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261128v1";
+} from "./competitions.js?v=20261128v11";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261128v11";
+import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261128v11";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 
@@ -49,7 +50,9 @@ function buildRouteInfo(compId, viewKey) {
     "adult-progress":   { url: `competition-result.html?comp=${comp.id}&div=adult&tab=progress&v=${v}`, title: "성인부 진행요약", itemId: "adult-progress", catId: "cat-adult", div: "adult", tab: "progress" },
     "adult-result":     { url: `competition-result.html?comp=${comp.id}&div=adult&tab=result&v=${v}`, title: "성인부 결과분석", itemId: "adult-result", catId: "cat-adult", div: "adult", tab: "result" },
     "adult-records":    { url: `competition-result.html?comp=${comp.id}&div=adult&tab=records&v=${v}`, title: "성인부 기록지DB", itemId: "adult-records", catId: "cat-adult", div: "adult", tab: "records" },
-    "share":            { url: `share.html?comp=${comp.id}&v=${v}`, title: "공유", itemId: "share", catId: null }
+    "settings-team":    { url: `share.html?comp=${comp.id}&tab=team&v=${v}`, title: "우리팀 설정", itemId: "settings-team", catId: "cat-settings" },
+    "share":            { url: `share.html?comp=${comp.id}&tab=share&v=${v}`, title: "공유", itemId: "share", catId: "cat-settings" },
+    "settings-test":    { url: `share.html?comp=${comp.id}&tab=test&v=${v}`, title: "가상 테스트", itemId: "settings-test", catId: "cat-settings" }
   };
   return routes[viewKey] || routes["adult-live"];
 }
@@ -71,11 +74,11 @@ function buildSidebarMenuHTML(comp) {
   return `
     <div class="sidebar-top-direct-links">
       <a href="#/${cid}/prospectus" class="sidebar-item-link sidebar-top-link" id="navItem-prospectus" data-view="prospectus">
-        <span class="item-icon">📄</span>
+        <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
         <span class="item-title">1. 모집요강</span>
       </a>
       <a href="#/${cid}/coach-meeting" class="sidebar-item-link sidebar-top-link" id="navItem-coach-meeting" data-view="coach-meeting">
-        <span class="item-icon">📋</span>
+        <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>
         <span class="item-title">2. 감독자회의</span>
       </a>
     </div>
@@ -83,30 +86,30 @@ function buildSidebarMenuHTML(comp) {
     <div class="sidebar-category" id="cat-student">
       <div class="sidebar-cat-header" data-cat-id="cat-student">
         <div class="cat-title-wrap">
-          <span class="cat-icon">🧒</span>
+          <span class="cat-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
           <span>3. 학생부</span>
         </div>
         <span class="cat-arrow">▼</span>
       </div>
       <div class="sidebar-submenu">
         <a href="#/${cid}/student-live" class="sidebar-item-link" id="navItem-student-live" data-view="student-live">
-          <span class="item-icon">⏱️</span>
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
           <span class="item-title">대진표${stuDay}</span>
         </a>
         <a href="#/${cid}/student-entry" class="sidebar-item-link" id="navItem-student-entry" data-view="student-entry">
-          <span class="item-icon">📊</span>
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
           <span class="item-title">접수분석</span>
         </a>
         <a href="#/${cid}/student-progress" class="sidebar-item-link" id="navItem-student-progress" data-view="student-progress">
-          <span class="item-icon">📈</span>
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>
           <span class="item-title">진행요약</span>
         </a>
         <a href="#/${cid}/student-result" class="sidebar-item-link" id="navItem-student-result" data-view="student-result">
-          <span class="item-icon">🏅</span>
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg></span>
           <span class="item-title">결과분석</span>
         </a>
         <a href="#/${cid}/student-records" class="sidebar-item-link" id="navItem-student-records" data-view="student-records">
-          <span class="item-icon">🗄️</span>
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></span>
           <span class="item-title">기록지DB</span>
         </a>
       </div>
@@ -115,40 +118,57 @@ function buildSidebarMenuHTML(comp) {
     <div class="sidebar-category" id="cat-adult">
       <div class="sidebar-cat-header" data-cat-id="cat-adult">
         <div class="cat-title-wrap">
-          <span class="cat-icon">🏊</span>
+          <span class="cat-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg></span>
           <span>4. 성인부</span>
         </div>
         <span class="cat-arrow">▼</span>
       </div>
       <div class="sidebar-submenu">
         <a href="#/${cid}/adult-live" class="sidebar-item-link" id="navItem-adult-live" data-view="adult-live">
-          <span class="item-icon">⏱️</span>
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
           <span class="item-title">대진표${aduDay}</span>
         </a>
         <a href="#/${cid}/adult-entry" class="sidebar-item-link" id="navItem-adult-entry" data-view="adult-entry">
-          <span class="item-icon">📊</span>
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
           <span class="item-title">접수분석</span>
         </a>
         <a href="#/${cid}/adult-progress" class="sidebar-item-link" id="navItem-adult-progress" data-view="adult-progress">
-          <span class="item-icon">📈</span>
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>
           <span class="item-title">진행요약</span>
         </a>
         <a href="#/${cid}/adult-result" class="sidebar-item-link" id="navItem-adult-result" data-view="adult-result">
-          <span class="item-icon">🏅</span>
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg></span>
           <span class="item-title">결과분석</span>
         </a>
         <a href="#/${cid}/adult-records" class="sidebar-item-link" id="navItem-adult-records" data-view="adult-records">
-          <span class="item-icon">🗄️</span>
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></span>
           <span class="item-title">기록지DB</span>
         </a>
       </div>
     </div>
 
-    <div class="sidebar-top-direct-links" style="margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(148,163,184,0.16);">
-      <a href="#/${cid}/share" class="sidebar-item-link sidebar-top-link" id="navItem-share" data-view="share">
-        <span class="item-icon">📤</span>
-        <span class="item-title">5. 공유</span>
-      </a>
+    <div class="sidebar-category" id="cat-settings">
+      <div class="sidebar-cat-header" data-cat-id="cat-settings">
+        <div class="cat-title-wrap">
+          <span class="cat-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+          <span>5. 설정</span>
+        </div>
+        <span class="cat-arrow">▼</span>
+      </div>
+      <div class="sidebar-submenu">
+        <a href="#/${cid}/settings-team" class="sidebar-item-link" id="navItem-settings-team" data-view="settings-team">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <span class="item-title">우리팀 설정</span>
+        </a>
+        <a href="#/${cid}/share" class="sidebar-item-link" id="navItem-share" data-view="share">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>
+          <span class="item-title">공유</span>
+        </a>
+        <a href="#/${cid}/settings-test" class="sidebar-item-link" id="navItem-settings-test" data-view="settings-test" style="display:none;">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg></span>
+          <span class="item-title">가상 테스트</span>
+        </a>
+      </div>
     </div>
   `;
 }
@@ -157,7 +177,7 @@ function buildSidebarHTML(comp) {
   return `
     <div class="sidebar-header">
       <button type="button" class="sidebar-brand sidebar-comp-switcher" id="btnOpenCompModal" title="클릭하여 등록된 대회 목록 보기">
-        <span class="sidebar-logo-icon"><svg class="brand-swimmer-svg" width="28" height="28" viewBox="0 0 447 447" aria-hidden="true" style="display:block;flex-shrink:0;"><rect width="447" height="447" rx="96" fill="#b8c0c2"/><path fill="#010ca8" d="M 20.5 262.2 C 20.5 255.4 28.2 251.9 36.8 246.8 C 43.6 242.5 48.8 238.7 53.9 238.7 C 57.3 238.7 59.0 241.6 64.2 241.1 C 73.6 239.9 94.2 239.1 114.7 239.1 C 125.0 239.1 130.1 243.9 137.8 243.4 C 154.1 241.6 179.8 225.4 203.8 223.7 C 220.9 222.8 234.6 223.3 242.3 221.1 C 248.3 218.9 252.6 213.7 256.0 209.1 C 249.2 203.4 240.6 196.3 233.8 193.7 C 224.4 192.0 208.9 192.0 199.5 193.2 C 196.1 195.4 194.4 198.0 191.0 197.6 C 185.8 196.6 181.5 190.8 173.8 189.7 C 173.8 186.8 181.5 184.3 193.5 183.9 C 207.2 183.6 218.4 180.5 229.5 180.5 C 241.5 180.5 256.0 188.0 271.5 193.2 C 284.3 197.6 293.7 203.1 300.6 206.5 C 304.9 198.0 310.9 186.8 319.4 186.8 C 330.2 186.8 342.2 197.1 342.9 209.6 C 339.1 210.8 336.0 211.3 334.9 213.7 C 333.1 217.2 330.9 220.2 329.2 222.8 C 338.3 227.9 347.7 230.9 361.4 230.9 C 382.0 230.9 407.7 236.0 426.5 242.5 C 416.2 244.9 388.8 246.8 364.8 246.3 C 337.4 245.6 310.0 243.4 291.2 244.2 C 287.7 250.2 286.9 257.1 278.3 259.3 C 258.6 261.7 227.8 260.0 203.8 261.3 C 179.8 262.7 159.3 266.8 142.1 266.5 C 125.0 266.1 114.7 260.0 97.6 258.8 C 80.5 257.6 66.8 257.6 53.0 261.0 C 41.1 263.9 28.2 263.9 20.5 262.2 Z"/></svg></span>
+        <span class="sidebar-logo-icon"><img src="logo-swimmer.svg?v=${CACHE_TAG}" alt="" width="28" height="28" style="display:block;flex-shrink:0;background:#ffffff;border-radius:7px;padding:2px;box-sizing:border-box;" /></span>
         <div class="sidebar-brand-text">
           <span class="brand-title" id="sidebarBrandTitle">${comp.shortTitle} <span class="brand-caret">▾</span></span>
           <span class="brand-subtitle" id="sidebarBrandSubtitle">${comp.subtitle}</span>
@@ -211,9 +231,9 @@ function openCompetitionModal() {
         </div>
         <div class="comp-card-full">${c.fullTitle}</div>
         <div class="comp-card-meta">
-          <span>📅 ${c.dateRange}</span>
-          <span>📍 ${c.venue}</span>
-          ${teamsText ? `<span class="comp-team-pill">🏊 우리 팀: ${teamsText}</span>` : ""}
+          <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> ${c.dateRange}</span>
+          <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> ${c.venue}</span>
+          ${teamsText ? `<span class="comp-team-pill"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 우리 팀: ${teamsText}</span>` : ""}
         </div>
       </button>
     `;
@@ -223,7 +243,7 @@ function openCompetitionModal() {
     <div class="sidebar-modal-box comp-modal-box" role="dialog" aria-modal="true" aria-label="등록된 대회 목록">
       <div class="comp-modal-header">
         <div>
-          <h3>🏆 등록된 대회 목록</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> 등록된 대회 목록</h3>
           <p>확인할 대회를 선택하면 해당 대회의 기록과 대진표로 전환됩니다.</p>
         </div>
         <button type="button" class="comp-modal-close-x" id="btnCloseCompModalX" aria-label="닫기">✕</button>
@@ -262,7 +282,12 @@ function updateBrandAndMenuUI(comp) {
   if (titleEl) titleEl.innerHTML = `${comp.shortTitle} <span class="brand-caret">▾</span>`;
   if (subEl) subEl.textContent = comp.subtitle;
   if (mobileTitleEl) mobileTitleEl.textContent = comp.shortTitle;
-  if (navEl) navEl.innerHTML = buildSidebarMenuHTML(comp);
+  if (navEl) {
+    navEl.innerHTML = buildSidebarMenuHTML(comp);
+    const isUserAdmin = Boolean(authModRef && authModRef.isAdmin());
+    const testNavItem = document.getElementById("navItem-settings-test");
+    if (testNavItem) testNavItem.style.display = isUserAdmin ? "flex" : "none";
+  }
   document.title = `${comp.shortTitle} - Swimmers`;
 }
 
@@ -278,6 +303,61 @@ function highlightActiveItem(itemId, catId) {
   }
 }
 
+let unsubscribeCallAlertsRef = null;
+
+function showIncomingCallBanner(alertData) {
+  const existing = document.getElementById("swimmersCallAlertBanner");
+  if (existing) existing.remove();
+
+  playAlertBeep();
+
+  if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+    try {
+      new Notification(`[Swimmers 호출] ${alertData.targetName}`, {
+        body: alertData.message || `${alertData.matchNo}번 ${alertData.eventLabel}`,
+        icon: "logo-swimmer.svg"
+      });
+    } catch (e) {}
+  }
+
+  const banner = document.createElement("div");
+  banner.id = "swimmersCallAlertBanner";
+  banner.style.cssText = "position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100000;width:min(460px,calc(100vw - 24px));background:#0f172a;color:#ffffff;border:2px solid #38bdf8;border-radius:14px;padding:14px 16px;box-shadow:0 18px 40px rgba(15,23,42,0.45);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;";
+  banner.innerHTML = `
+    <div>
+      <div style="font-size:13px;font-weight:900;color:#38bdf8;margin-bottom:3px;">${alertData.isTest ? "[테스트 알람]" : "[선수 소집 호출]"} ${alertData.targetName} 님</div>
+      <div style="font-size:13.5px;font-weight:700;line-height:1.45;">${alertData.message || `${alertData.matchNo}번 ${alertData.eventLabel}`}</div>
+    </div>
+    <button type="button" id="btnDismissCallBanner" style="background:#0284c7;color:#ffffff;border:none;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;">확인</button>
+  `;
+  document.body.appendChild(banner);
+  banner.querySelector("#btnDismissCallBanner")?.addEventListener("click", () => banner.remove());
+}
+
+function attachCallAlertListener(compId) {
+  if (unsubscribeCallAlertsRef) {
+    unsubscribeCallAlertsRef();
+    unsubscribeCallAlertsRef = null;
+  }
+  unsubscribeCallAlertsRef = subscribeCallAlerts(compId, (alertData) => {
+    const myName = getMySwimmerName(compId);
+    const curUser = authModRef ? authModRef.getCurrentUser() : null;
+    const myEmail = curUser && curUser.email ? curUser.email.toLowerCase().trim() : "";
+    const myDisplay = curUser && authModRef ? authModRef.formatUserDisplayName(curUser) : "";
+
+    const targetName = String(alertData.targetName || "").trim();
+    const targetEmail = String(alertData.targetEmail || "").toLowerCase().trim();
+
+    const matched = (myName && targetName === myName) ||
+      (myEmail && targetEmail && targetEmail === myEmail) ||
+      (myDisplay && targetName === myDisplay);
+
+    if (matched) {
+      showIncomingCallBanner(alertData);
+    }
+  });
+}
+
 export function navigateTo(compId, viewKey) {
   const comp = getCompetitionById(compId);
   const compChanged = comp.id !== activeCompId;
@@ -287,6 +367,7 @@ export function navigateTo(compId, viewKey) {
 
   if (compChanged) {
     updateBrandAndMenuUI(comp);
+    attachCallAlertListener(activeCompId);
   }
 
   const route = buildRouteInfo(activeCompId, activeViewKey);
@@ -336,13 +417,112 @@ export function navigateTo(compId, viewKey) {
   highlightActiveItem(route.itemId, route.catId);
 }
 
+function openLoginProviderModal() {
+  const existing = document.getElementById("loginProviderModalOverlay");
+  if (existing) existing.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = "loginProviderModalOverlay";
+  overlay.className = "sidebar-modal-overlay comp-modal-overlay";
+  overlay.innerHTML = `
+    <div class="sidebar-modal-box comp-modal-box" style="max-width:380px !important;" role="dialog" aria-modal="true" aria-label="로그인 방식 선택">
+      <div class="comp-modal-header">
+        <div>
+          <h3>로그인</h3>
+          <p>사용할 로그인 계정을 선택해 주세요.</p>
+        </div>
+        <button type="button" class="comp-modal-close-x" id="btnCloseLoginModalX" aria-label="닫기">✕</button>
+      </div>
+      <div class="comp-cards-list">
+        <button type="button" class="comp-select-card" id="btnLoginChoiceGoogle" style="display:flex;align-items:center;gap:12px;">
+          <svg viewBox="0 0 24 24" width="20" height="20" style="flex-shrink:0;">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+          </svg>
+          <div>
+            <strong style="display:block;font-size:14.5px;color:#0f172a;">Google로 로그인</strong>
+            <span style="font-size:12px;color:#64748b;font-weight:600;">관리자 인증 및 즉시 로그인 지원</span>
+          </div>
+        </button>
+        <button type="button" class="comp-select-card" id="btnLoginChoiceKakao" style="display:flex;align-items:center;gap:12px;background:#fefce8;border-color:#fde047;">
+          <svg viewBox="0 0 24 24" width="20" height="20" style="flex-shrink:0;" fill="#191919"><path d="M12 3C6.48 3 2 6.58 2 11c0 2.84 1.87 5.33 4.68 6.74l-1.19 4.37c-.08.3.26.54.52.37l5.19-3.44c.26.02.53.03.8.03 5.52 0 10-3.58 10-8.07S17.52 3 12 3z"/></svg>
+          <div>
+            <strong style="display:block;font-size:14.5px;color:#191919;">카카오로 로그인</strong>
+            <span style="font-size:12px;color:#713f12;font-weight:600;">Kakao OAuth 연동</span>
+          </div>
+        </button>
+        <button type="button" class="comp-select-card" id="btnLoginChoiceNaver" style="display:flex;align-items:center;gap:12px;background:#f0fdf4;border-color:#86efac;">
+          <svg viewBox="0 0 24 24" width="20" height="20" style="flex-shrink:0;" fill="#03C75A"><path d="M16.27 12.85L7.37 2H2v20h5.73V11.15L16.63 22H22V2h-5.73v10.85z"/></svg>
+          <div>
+            <strong style="display:block;font-size:14.5px;color:#14532d;">네이버로 로그인</strong>
+            <span style="font-size:12px;color:#15803d;font-weight:600;">Naver OAuth 연동</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelector("#btnCloseLoginModalX")?.addEventListener("click", close);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+
+  overlay.querySelector("#btnLoginChoiceGoogle")?.addEventListener("click", async () => {
+    close();
+    try {
+      const mod = await loadAuthModule();
+      const u = await mod.loginWithGoogle();
+      if (u) {
+        updateSidebarUserProfile(u);
+        notifySpaFrameAdminStatus();
+      }
+    } catch (err) {
+      console.error("Google login error:", err);
+    }
+  });
+
+  overlay.querySelector("#btnLoginChoiceKakao")?.addEventListener("click", async () => {
+    close();
+    try {
+      const mod = await loadAuthModule();
+      const u = await mod.loginWithKakao();
+      if (u) {
+        updateSidebarUserProfile(u);
+        notifySpaFrameAdminStatus();
+      }
+    } catch (err) {
+      console.error("Kakao login error:", err);
+    }
+  });
+
+  overlay.querySelector("#btnLoginChoiceNaver")?.addEventListener("click", async () => {
+    close();
+    try {
+      const mod = await loadAuthModule();
+      const u = await mod.loginWithNaver();
+      if (u) {
+        updateSidebarUserProfile(u);
+        notifySpaFrameAdminStatus();
+      }
+    } catch (err) {
+      console.error("Naver login error:", err);
+    }
+  });
+}
+
 export function updateSidebarUserProfile(user) {
   const card = document.getElementById("sidebarUserCard");
+  const isUserAdmin = Boolean(user && user.email && authModRef && authModRef.isAdmin());
+  const testNavItem = document.getElementById("navItem-settings-test");
+  if (testNavItem) {
+    testNavItem.style.display = isUserAdmin ? "flex" : "none";
+  }
   if (!card) return;
 
-  if (user && user.email) {
-    const isUserAdmin = authModRef ? authModRef.isAdmin() : false;
-    const displayName = (authModRef ? authModRef.formatUserDisplayName(user) : null) || user.email.split("@")[0];
+  if (user && (user.email || user.displayName || user.uid)) {
+    const displayName = (authModRef ? authModRef.formatUserDisplayName(user) : null) || user.displayName || (user.email ? user.email.split("@")[0] : "회원");
     const initial = displayName.charAt(0).toUpperCase();
     const avatarHtml = user.photoURL
       ? `<img src="${user.photoURL}" class="user-avatar-img" alt="${displayName}">`
@@ -353,21 +533,16 @@ export function updateSidebarUserProfile(user) {
         ${avatarHtml}
         <div class="user-name-text">
           <span class="user-display-name">${displayName}</span>
-          <span class="user-role-badge">${isUserAdmin ? "🛡️ 관리자" : "일반 회원"}</span>
+          <span class="user-role-badge">${isUserAdmin ? "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/></svg> 관리자" : "일반 회원"}</span>
         </div>
       </div>
-      <button type="button" class="btn-sidebar-logout" id="btnSidebarLogout" title="로그아웃" aria-label="로그아웃">🚪</button>
+      <button type="button" class="btn-sidebar-logout" id="btnSidebarLogout" title="로그아웃" aria-label="로그아웃"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
     `;
   } else {
     card.innerHTML = `
       <button type="button" class="btn-sidebar-login" id="btnSidebarLogin">
-        <svg class="google-svg" viewBox="0 0 24 24" width="14" height="14">
-          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-        </svg>
-        <span>구글 로그인</span>
+        <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+        <span>로그인</span>
       </button>
     `;
   }
@@ -485,16 +660,7 @@ export function initSidebar() {
     }
     if (e.target.closest("#btnSidebarLogin")) {
       e.preventDefault();
-      try {
-        const mod = await loadAuthModule();
-        const u = await mod.loginWithGoogle();
-        if (u) {
-          updateSidebarUserProfile(u);
-          notifySpaFrameAdminStatus();
-        }
-      } catch (err) {
-        console.error("Google login error:", err);
-      }
+      openLoginProviderModal();
       return;
     }
     if (e.target.closest("#btnSidebarLogout")) {
@@ -546,8 +712,9 @@ export function initSidebar() {
     }
   });
 
-  // 최초 방문 시 최신 대회(부산체육회장배) 성인부 대진표로 이동
+  // 최초 방문 시 최신 대회(부산체육회장배) 성인부 대진표로 이동 + 실시간 호출 알람 구독
   navigateTo(activeCompId, activeViewKey);
+  attachCallAlertListener(activeCompId);
 
   // Auth 백그라운드 초기화
   updateSidebarUserProfile(null);

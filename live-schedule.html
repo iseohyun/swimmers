@@ -17,13 +17,13 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>⏱️ 실시간 대회 대진표 - Swimmers</title>
+  <title><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 실시간 대회 대진표 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" media="print" onload="this.media='all'">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg">
-  <link rel="stylesheet" href="style.css?v=20261128v1">
-  <link rel="stylesheet" href="live-schedule.css?v=20261128v1">
-  <link rel="stylesheet" href="sidebar.css?v=20261128v1">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261128v11">
+  <link rel="stylesheet" href="style.css?v=20261128v11">
+  <link rel="stylesheet" href="live-schedule.css?v=20261128v11">
+  <link rel="stylesheet" href="sidebar.css?v=20261128v11">
   <style>
     html, body {
       margin: 0 !important;
@@ -56,21 +56,21 @@
           <span class="ctrl-pace-info" id="ctrlPaceInfo" title="완료된 경기 기준 평균 소요시간 (기본: 개인 01:15 / 단체전 03:00)">평균 경기 진행속도:(01:15)(단체전:03:00)</span>
 
           <div class="ctrl-sync-group">
-            <a id="btnScheduleSourceLink" href="#" target="_blank" rel="noopener noreferrer" class="ctrl-action-btn" style="display:none; text-decoration:none; background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;" title="연맹 공식 대진표 원문 공지 열기">🔗 공식 대진표</a>
-            <button type="button" class="ctrl-action-btn ctrl-btn-download-img" id="btnDownloadScheduleImage" title="현재 화면에 표시된 대진표를 이미지(PNG)로 다운로드합니다">🖼️ 대진표 저장</button>
-            <button type="button" class="ctrl-action-btn ctrl-btn-goto" id="btnScrollCurrentRace" title="현재 진행 중인 경기로 스크롤 이동">📍 현재 경기</button>
-            <button type="button" class="ctrl-action-btn ctrl-btn-break" id="btnStartBreak" title="현재 순서 다음에 녹색 휴게 카드를 추가하고 휴게를 시작합니다">☕ 휴게 시작</button>
-            <button type="button" class="ctrl-icon-btn active" id="btnAutoRefreshToggle" title="자동 갱신 켜기/끄기">
-              <span id="iconAutoRefresh">🔁</span>
+            <a id="btnScheduleSourceLink" href="#" target="_blank" rel="noopener noreferrer" class="ctrl-icon-btn" style="display:none; text-decoration:none;" title="공식 대진표 공지 열기" aria-label="공식 대진표 공지 열기"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></a>
+            <button type="button" class="ctrl-action-btn ctrl-btn-call" id="btnOpenCallList" title="현재 경기 기준 호출 대상(7~15경기 전) 및 응원 목록(7경기 이내)"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> 호출 선수</button>
+            <button type="button" class="ctrl-action-btn ctrl-btn-download-img" id="btnDownloadScheduleImage" title="현재 화면에 표시된 대진표를 이미지(PNG)로 저장합니다"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> 그림저장</button>
+            <button type="button" class="ctrl-action-btn ctrl-btn-goto" id="btnScrollCurrentRace" title="현재 진행 중인 경기로 스크롤 이동"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> 현재 경기</button>
+            <button type="button" class="ctrl-action-btn ctrl-btn-break" id="btnStartBreak" title="현재 순서 다음에 녹색 휴게 카드를 추가하고 휴게를 시작합니다"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 시작</button>
+            <button type="button" class="ctrl-countdown-badge is-toggle-btn active" id="btnAutoRefreshToggle" title="클릭하여 자동 갱신 켜기/끄기">
+              <span id="countdownBadge">10s</span>
             </button>
-            <span class="ctrl-countdown-badge" id="countdownBadge" title="다음 자동 갱신까지 남은 시간(초)">10s</span>
-            <button type="button" class="ctrl-icon-btn" id="btnManualRefresh" title="즉시 새로고침">🔄</button>
+            <button type="button" class="ctrl-icon-btn" id="btnManualRefresh" title="즉시 새로고침"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
           </div>
         </div>
 
         <div class="ctrl-row-search">
           <div class="ctrl-search-box" id="ctrlSearchBox">
-            <span class="ctrl-search-icon">🔍</span>
+            <span class="ctrl-search-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
             <input type="text" id="inputSearchSwimmer" placeholder="우리 팀·선수 이름 또는 순번·종목 검색 (클릭 시 추천)" autocomplete="off">
             <button type="button" class="ctrl-btn-clear" id="btnClearSearch" style="display: none;" title="검색어 지우기">✕</button>
             <div class="swimmer-suggest-dropdown" id="swimmerSuggestDropdown" style="display: none;"></div>
@@ -81,6 +81,20 @@
       <section class="live-races-container" id="racesListContainer">
         <div class="loading-placeholder">대진표 데이터를 불러오는 중입니다...</div>
       </section>
+    </div>
+
+    <!-- 호출 선수 & 응원 목록 모달 -->
+    <div class="call-list-modal-overlay" id="callListModalOverlay" style="display: none;" role="dialog" aria-modal="true" aria-label="호출 선수 및 응원 목록">
+      <div class="call-list-modal-card">
+        <div class="call-list-modal-hdr">
+          <div>
+            <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> 호출 선수 &amp; 응원 목록</h3>
+            <p id="callListBaseInfo">현재 경기 기준</p>
+          </div>
+          <button type="button" class="call-list-modal-close" id="btnCloseCallListModal" aria-label="닫기">✕</button>
+        </div>
+        <div class="call-list-modal-body" id="callListModalBody"></div>
+      </div>
     </div>
 
     <div class="student-modal-overlay" id="studentInfoModal" style="display: none;">
@@ -109,6 +123,6 @@
     </div>
   </div>
 
-  <script type="module" src="live-schedule.js?v=20261128v1"></script>
+  <script type="module" src="live-schedule.js?v=20261128v11"></script>
 </body>
 </html>

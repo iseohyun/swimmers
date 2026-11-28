@@ -3,13 +3,13 @@
 // 대회 당일 실시간 경기 순서, 시간 추론, 로컬 우선(Offline-First) & 스마트 병합 서비스
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261128v1";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v1";
+import { getRacesData } from "./races-data.js?v=20261128v11";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v11";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
-import { RESTORED_STUDENT_LIVE_STATUS_2026 } from "./student-live-restored-2026.js?v=20261128v1";
-import { RESTORED_ADULT_LIVE_STATUS_2026 } from "./adult-live-restored-2026.js?v=20261128v1";
+import { RESTORED_STUDENT_LIVE_STATUS_2026 } from "./student-live-restored-2026.js?v=20261128v11";
+import { RESTORED_ADULT_LIVE_STATUS_2026 } from "./adult-live-restored-2026.js?v=20261128v11";
 
 // 배포된 Firestore 보안 규칙(match /attendance/{docId})과 즉시 호환되도록 attendance 컬렉션 내 전용 문서 사용
 export const LIVE_COL_NAME = "attendance";
@@ -21,7 +21,7 @@ let firestoreDepsPromise = null;
 async function getFirestoreDeps() {
   if (!firestoreDepsPromise) {
     firestoreDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261128v1"),
+      import("./firebase-config.js?v=20261128v11"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfgMod, fsMod]) => {
       const db = fsMod.getFirestore(cfgMod.firebaseApp);
@@ -161,6 +161,7 @@ export const DEFAULT_ADULT_SCHEDULED_BREAKS = [
 ];
 
 function ensureAdultScheduledBreaks(statusObj) {
+  if (ACTIVE_COMP_ID !== 'geoje-2026') return statusObj;
   if (!statusObj || statusObj.division !== 'adult') return statusObj;
   const existing = Array.isArray(statusObj.breaks) ? [...statusObj.breaks] : [];
   const removedIds = Array.isArray(statusObj.removed_scheduled_break_ids) ? statusObj.removed_scheduled_break_ids : [];
@@ -186,10 +187,10 @@ function ensureAdultScheduledBreaks(statusObj) {
  * 기본 상태 객체 팩토리
  */
 export function getDefaultLiveStatus(division = 'adult') {
-  if (division === 'student') {
+  if (ACTIVE_COMP_ID === 'geoje-2026' && division === 'student') {
     return JSON.parse(JSON.stringify(RESTORED_STUDENT_LIVE_STATUS_2026));
   }
-  if (division === 'adult') {
+  if (ACTIVE_COMP_ID === 'geoje-2026' && division === 'adult') {
     return JSON.parse(JSON.stringify(RESTORED_ADULT_LIVE_STATUS_2026));
   }
   return {
@@ -201,8 +202,8 @@ export function getDefaultLiveStatus(division = 'adult') {
     is_paused: false,
     pause_started_at: null,
     total_paused_sec: 0,
-    history: [], // [{ race_index: 1, started_at: ISO, finished_at: ISO, duration_sec: 72 }, ...]
-    breaks: DEFAULT_ADULT_SCHEDULED_BREAKS.map(b => ({ ...b })),
+    history: [],
+    breaks: ACTIVE_COMP_ID === 'geoje-2026' && division === 'adult' ? DEFAULT_ADULT_SCHEDULED_BREAKS.map(b => ({ ...b })) : [],
     removed_scheduled_break_ids: [],
     pending_sync: false,
     updated_at: new Date().toISOString(),
@@ -216,7 +217,7 @@ export function getDefaultLiveStatus(division = 'adult') {
  */
 export function getInitialLiveStatus(division = 'adult') {
   const localData = readLocalCache(division);
-  if (division === 'student') {
+  if (ACTIVE_COMP_ID === 'geoje-2026' && division === 'student') {
     if (localData && Array.isArray(localData.history) && localData.history.length >= 232 && localData.status === 'finished') {
       return localData;
     }
@@ -225,7 +226,7 @@ export function getInitialLiveStatus(division = 'adult') {
     return restored;
   }
 
-  if (division === 'adult') {
+  if (ACTIVE_COMP_ID === 'geoje-2026' && division === 'adult') {
     if (localData && Array.isArray(localData.history) && localData.history.length >= 141 && localData.status === 'finished') {
       return localData;
     }

@@ -4,18 +4,49 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261128v1";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v1";
+import { getRacesData } from "./races-data.js?v=20261128v11";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v11";
+import {
+  getUserTeamConfig,
+  saveUserTeamConfig,
+  getMySwimmerName,
+  saveMySwimmerName,
+  getAllTeamsFromRaces,
+  getLocalPhone,
+  callSwimmerByName,
+  sendCallAlert
+} from "./user-team-store.js?v=20261128v11";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
-const ACTIVE_OUR_TEAMS = new Set(ACTIVE_COMP.ourTeams || []);
+let USER_TEAM_CFG = getUserTeamConfig(ACTIVE_COMP_ID, ACTIVE_COMP.ourTeams || []);
+let ACTIVE_OUR_ENTRIES = USER_TEAM_CFG.entries.length > 0 ? USER_TEAM_CFG.entries : (ACTIVE_COMP.ourTeams || []);
+let ACTIVE_OUR_TEAMS = new Set(ACTIVE_OUR_ENTRIES);
+
+function reloadUserTeamConfig() {
+  USER_TEAM_CFG = getUserTeamConfig(ACTIVE_COMP_ID, ACTIVE_COMP.ourTeams || []);
+  ACTIVE_OUR_ENTRIES = USER_TEAM_CFG.entries.length > 0 ? USER_TEAM_CFG.entries : (ACTIVE_COMP.ourTeams || []);
+  ACTIVE_OUR_TEAMS = new Set(ACTIVE_OUR_ENTRIES);
+}
+
+function hasSavedLocalTeamConfig() {
+  try {
+    return localStorage.getItem(`swimmers_local_team_cfg_v1_${ACTIVE_COMP_ID}`) !== null;
+  } catch (e) {
+    return false;
+  }
+}
+
+function isOurEntry(entry) {
+  if (!entry) return false;
+  return ACTIVE_OUR_TEAMS.has(entry.team) || ACTIVE_OUR_TEAMS.has(entry.name);
+}
 import { 
   subscribeLiveStatus, subscribeRosterDoc, fetchLiveStatus, getDefaultLiveStatus, getInitialLiveStatus,
   startRaceAt, cancelRaceAt, startBreak, endBreak, cancelBreak,
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM
-} from "./live-service.js?v=20261128v1";
+} from "./live-service.js?v=20261128v11";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -194,31 +225,124 @@ const elBtnToggleFsbVertical = document.getElementById('btnToggleFsbVertical');
 const elFsbStepsTrack = document.getElementById('fsbStepsTrack');
 const elBtnCloseFloatingStrokeBar = document.getElementById('btnCloseFloatingStrokeBar');
 let isFsbExpanded = false;
+let fsbOpenDrawerKey = null; // 현재 세부 순서 서랍이 열려 있는 종목 key (재클릭 시 접힘)
 let fsbForcedStepKey = null;
 let fsbForcedStepUntil = 0;
 
-// 부별 실제 경기 진행 종목 순서 (성인부 9종목 / 학생부 6종목)
-const DIVISION_STROKE_STEPS = {
-  adult: [
-    { key: '핀접영',     shortLabel: '핀접',   fullLabel: '1. 핀접영 50m (#1~#20)',         firstRaceIndex: 1 },
-    { key: '배영',       shortLabel: '배영',   fullLabel: '2. 배영 50m (#21~#35)',          firstRaceIndex: 21 },
-    { key: '계영',       shortLabel: '계영',   fullLabel: '3. 계영 200m (#36~#39)',         firstRaceIndex: 36 },
-    { key: '접영',       shortLabel: '접영',   fullLabel: '4. 접영 50m (#40~#59)',          firstRaceIndex: 40 },
-    { key: '핀자유형',   shortLabel: '핀자',   fullLabel: '5. 핀자유형 50m (#60~#83)',      firstRaceIndex: 60 },
-    { key: '평영',       shortLabel: '평영',   fullLabel: '6. 평영 50m (#84~#105)',         firstRaceIndex: 84 },
-    { key: '혼계영',     shortLabel: '혼계영', fullLabel: '7. 혼계영 200m (#106~#109)',     firstRaceIndex: 106 },
-    { key: '자유형',     shortLabel: '자유형', fullLabel: '8. 자유형 50m (#110~#139)',      firstRaceIndex: 110 },
-    { key: '혼성핀계영', shortLabel: '혼성핀', fullLabel: '9. 혼성 핀계영 300m (#140~#141)', firstRaceIndex: 140 }
-  ],
-  student: [
-    { key: '계영',   shortLabel: '계영',   fullLabel: '1. 계영 200m (#1~#6)',      firstRaceIndex: 1 },
-    { key: '접영',   shortLabel: '접영',   fullLabel: '2. 접영 50m (#7~#46)',      firstRaceIndex: 7 },
-    { key: '배영',   shortLabel: '배영',   fullLabel: '3. 배영 50m (#47~#93)',     firstRaceIndex: 47 },
-    { key: '평영',   shortLabel: '평영',   fullLabel: '4. 평영 50m (#94~#148)',    firstRaceIndex: 94 },
-    { key: '자유형', shortLabel: '자유형', fullLabel: '5. 자유형 50m (#149~#226)', firstRaceIndex: 149 },
-    { key: '혼계영', shortLabel: '혼계영', fullLabel: '6. 혼계영 200m (#227~#232)', firstRaceIndex: 227 }
-  ]
+const STROKE_SHORT_LABELS = {
+  '핀접영': '핀접',
+  '핀자유형': '핀자',
+  '혼성핀계영': '혼성핀',
+  '울트라핀': '핀계영',
+  '계영': '계영',
+  '혼계영': '혼계영',
+  '자유형': '자유형',
+  '배영': '배영',
+  '평영': '평영',
+  '접영': '접영'
 };
+
+function getStrokeDisplayName(stroke, distance) {
+  if (stroke === '울트라핀') return `울트라핀(핀계영) ${distance || '200m'}`;
+  return `${stroke || ''} ${distance || ''}`.trim();
+}
+
+function getShortGenderLabel(gender) {
+  if (gender === '남자') return '남';
+  if (gender === '여자') return '여';
+  if (gender === '혼성') return '남·여';
+  return gender || '';
+}
+
+function detectSubOrderPattern(subOrders) {
+  if (!Array.isArray(subOrders) || subOrders.length < 3) return '';
+  let genderSwitches = 0;
+  let groupRepeatsAfterSwitch = 0;
+  for (let i = 1; i < subOrders.length; i++) {
+    if (subOrders[i].gender !== subOrders[i - 1].gender) {
+      genderSwitches++;
+      if (subOrders[i].group === subOrders[i - 1].group) {
+        groupRepeatsAfterSwitch++;
+      }
+    }
+  }
+  if (groupRepeatsAfterSwitch >= 1 || genderSwitches >= 2) {
+    return '연령별 → 성별 (남·여 교차)';
+  }
+  return '성별 → 연령별';
+}
+
+/**
+ * 현재 대진표(currentRaces)에 실제 등장하는 순서 그대로 종목 단계 및 세부 배치 순서(연령×성별 / 성별×연령)를 동적 생성
+ */
+function buildDynamicStrokeSteps(races) {
+  const steps = [];
+  const stepMap = new Map();
+
+  for (const r of (races || [])) {
+    const strokeKey = r.stroke || '기타';
+    let step = stepMap.get(strokeKey);
+    if (!step) {
+      step = {
+        key: strokeKey,
+        shortLabel: STROKE_SHORT_LABELS[strokeKey] || strokeKey,
+        displayName: getStrokeDisplayName(strokeKey, r.distance),
+        firstRaceIndex: r.race_index,
+        lastRaceIndex: r.race_index,
+        raceCount: 0,
+        subOrders: []
+      };
+      stepMap.set(strokeKey, step);
+      steps.push(step);
+    }
+    step.lastRaceIndex = r.race_index;
+    step.raceCount++;
+
+    const gLabel = getShortGenderLabel(r.gender);
+    const grpLabel = r.group || r.division || '';
+    const subKey = `${r.gender || ''}|${grpLabel}`;
+    const lastSub = step.subOrders[step.subOrders.length - 1];
+
+    if (lastSub && lastSub.subKey === subKey) {
+      lastSub.lastRaceIndex = r.race_index;
+      lastSub.lastMatchNo = r.primary_match_no;
+      lastSub.raceCount++;
+      if (r.has_our_swimmer) lastSub.hasOurTeam = true;
+    } else {
+      step.subOrders.push({
+        subKey,
+        gender: r.gender || '',
+        group: grpLabel,
+        label: `${gLabel} ${grpLabel}`.trim(),
+        firstRaceIndex: r.race_index,
+        lastRaceIndex: r.race_index,
+        firstMatchNo: r.primary_match_no,
+        lastMatchNo: r.primary_match_no,
+        raceCount: 1,
+        hasOurTeam: Boolean(r.has_our_swimmer)
+      });
+    }
+  }
+
+  steps.forEach((st, idx) => {
+    st.orderNo = idx + 1;
+    st.fullLabel = `${idx + 1}. ${st.displayName} (#${st.firstRaceIndex}~#${st.lastRaceIndex})`;
+    st.patternLabel = detectSubOrderPattern(st.subOrders);
+  });
+
+  return steps;
+}
+
+let cachedDynamicSteps = [];
+let cachedDynamicStepsSource = null;
+
+function getCurrentDivisionStrokeSteps() {
+  if (cachedDynamicStepsSource !== currentRaces) {
+    cachedDynamicSteps = buildDynamicStrokeSteps(currentRaces);
+    cachedDynamicStepsSource = currentRaces;
+  }
+  return cachedDynamicSteps;
+}
 
 let fsbClosedAtScrollY = null;
 let fsbLastActiveStepKey = null;
@@ -226,7 +350,7 @@ let fsbLastDivision = null;
 let fsbScrollRafId = null;
 
 // ──────────────────────────────────────────────────────────────────────────
-// 🚀 Initialization
+//  Initialization
 // ──────────────────────────────────────────────────────────────────────────
 
 function init() {
@@ -250,7 +374,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261128v1")
+  import("./auth.js?v=20261128v11")
     .then(mod => mod.initAuth())
     .catch(err => console.warn("[LiveSchedule] Auth init delayed:", err));
 }
@@ -338,7 +462,7 @@ function setupDivisionView(div) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 🏊 단체전(계영·혼계영·핀계영) 우리 팀 영자 목록 조회 (DB 연동)
+//  단체전(계영·혼계영·핀계영) 우리 팀 영자 목록 조회 (DB 연동)
 // ──────────────────────────────────────────────────────────────────────────
 
 function getOurRelaySwimmers(race, teamName) {
@@ -414,7 +538,7 @@ function formatProspectusCurrentEvent(race, division) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 🎨 UI Rendering
+//  UI Rendering
 // ──────────────────────────────────────────────────────────────────────────
 
 function updateUI() {
@@ -440,7 +564,7 @@ function renderControllerHeader(data) {
 
   if (elBtnStartBreak) {
     elBtnStartBreak.classList.toggle('active', Boolean(activeBreak));
-    elBtnStartBreak.textContent = activeBreak ? '☕ 휴게 중' : '☕ 휴게 시작';
+    elBtnStartBreak.textContent = activeBreak ? '휴게 중' : '휴게 시작';
   }
 
   const isPendingSync = Boolean(liveStatus.pending_sync);
@@ -470,8 +594,8 @@ function renderControllerHeader(data) {
     }
     if (elCtrlCurrentEvent) {
       elCtrlCurrentEvent.textContent = afterRace
-        ? `${formatProspectusCurrentEvent(afterRace, currentDivision)} · ☕ 휴게 진행 중`
-        : '☕ 휴게 진행 중';
+        ? `${formatProspectusCurrentEvent(afterRace, currentDivision)} · <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 진행 중`
+        : '<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 진행 중';
     }
     return;
   }
@@ -504,7 +628,7 @@ function renderControllerHeader(data) {
           : null;
         const finIso = liveStatus.finished_at || lastHist?.finished_at;
         const finTimeLabel = finIso ? formatTimeHM(new Date(finIso)) : '17:05';
-        elCtrlCurrentEvent.textContent = `${baseText} · 🏁 전 경기 종료 (${finTimeLabel})`;
+        elCtrlCurrentEvent.textContent = `${baseText} ·  전 경기 종료 (${finTimeLabel})`;
       } else {
         elCtrlCurrentEvent.textContent = baseText;
       }
@@ -529,11 +653,12 @@ function renderRacesList(races, breaks = []) {
   });
 
   const html = races.map(race => {
-    // 각 레인(1~4레인)에 표시할 선수명(들) 및 소속팀 판별
-    const laneDataByNo = { 1: [], 2: [], 3: [], 4: [] };
+    // 각 레인(4레인 또는 8~10레인)에 표시할 선수명(들) 및 소속팀 판별
+    const laneDataByNo = {};
     (race.lanes || []).forEach(l => {
       const laneNo = Number(l.lane);
-      if (laneNo >= 1 && laneNo <= 4) {
+      if (!Number.isNaN(laneNo) && laneNo >= 0 && laneNo <= 10) {
+        if (!laneDataByNo[laneNo]) laneDataByNo[laneNo] = [];
         const relaySwimmers = getOurRelaySwimmers(race, l.team);
         laneDataByNo[laneNo].push({
           ...l,
@@ -561,7 +686,7 @@ function renderRacesList(races, breaks = []) {
         return `
           <article class="race-card break-card state-break-scheduled" id="break-card-${escapeHtml(brk.id)}" data-break-id="${escapeHtml(brk.id)}">
             <div class="rc-row-1">
-              <span class="rc-break-badge">☕ 예정 휴식 (${schedMin}분)</span>
+              <span class="rc-break-badge"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 예정 휴식 (${schedMin}분)</span>
               <span class="rc-break-title">#${race.race_index} (${escapeHtml(race.primary_match_no)}번) 다음 · ${escapeHtml(descText)}</span>
               <div class="rc-right-controls">
                 <span class="rc-time">${escapeHtml(estTimeStr)}</span>
@@ -587,7 +712,7 @@ function renderRacesList(races, breaks = []) {
       return `
         <article class="race-card break-card ${isBreakRunning ? 'state-break-running' : 'state-break-finished'}${isBreakPendingSync ? ' is-pending-sync' : ''}" id="break-card-${escapeHtml(brk.id)}" data-break-id="${escapeHtml(brk.id)}">
           <div class="rc-row-1">
-            <span class="rc-break-badge">${isBreakRunning ? '☕ 휴게 중' : '☕ 휴게 완료'}</span>
+            <span class="rc-break-badge">${isBreakRunning ? '<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 중' : '<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 완료'}</span>
             <span class="rc-break-title">#${race.race_index} (${escapeHtml(race.primary_match_no)}번) 다음 휴게 · ${breakStatusText}</span>
             <div class="rc-right-controls">
               <span class="rc-time">${escapeHtml(startTimeStr)}</span>
@@ -698,7 +823,7 @@ function renderRacesList(races, breaks = []) {
     return raceCardHtml + breaksHtml;
   }).join('');
 
-  // 마지막 경기 이후 [🏁 경기종료] 배너 카드 생성
+  // 마지막 경기 이후 [ 경기종료] 배너 카드 생성
   let finishAllCardHtml = '';
   const lastRace = races[races.length - 1];
   if (lastRace && (!q || ACTIVE_OUR_TEAMS.has(q) || q === '우리팀 전체' || q === '우리팀' || html.includes(`id="race-card-${lastRace.race_index}"`))) {
@@ -719,7 +844,7 @@ function renderRacesList(races, breaks = []) {
 
     const isFinishPendingSync = isAllFinished && Boolean(liveStatus?.pending_sync);
     const cardStateClass = (isAllFinished ? 'state-finish-completed' : 'state-finish-ready') + (isFinishPendingSync ? ' is-pending-sync' : '');
-    const badgeLabel = isAllFinished ? '🏁 전 경기 종료 완료' : '🏁 대회 일정 마감';
+    const badgeLabel = isAllFinished ? '<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> 전 경기 종료 완료' : '<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> 대회 일정 마감';
     const titleLabel = isAllFinished
       ? `전체 ${races.length}경기 진행 완료 · 마지막 #${lastRace.race_index} (${escapeHtml(lastRace.primary_match_no)}번) 종료됨`
       : `마지막 #${lastRace.race_index} (${escapeHtml(lastRace.primary_match_no)}번) 경기 이후 전체 대회를 종료합니다`;
@@ -731,7 +856,7 @@ function renderRacesList(races, breaks = []) {
           <span class="rc-finish-title">${titleLabel}</span>
           <div class="rc-right-controls">
             ${finishTimeLabel ? `<span class="rc-time">${escapeHtml(finishTimeLabel)}</span>` : ''}
-            <button type="button" class="rc-btn-finish-all ${isAllFinished ? 'active' : ''}" data-action="finish-all-races" ${isAllFinished ? 'disabled' : ''} title="마지막 경기 종료 및 전체 대회 마감">🏁 경기종료</button>
+            <button type="button" class="rc-btn-finish-all ${isAllFinished ? 'active' : ''}" data-action="finish-all-races" ${isAllFinished ? 'disabled' : ''} title="마지막 경기 종료 및 전체 대회 마감"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> 경기종료</button>
             <button type="button" class="rc-btn-finish-cancel" data-action="cancel-finish-all" ${!isAllFinished ? 'disabled' : ''} title="경기 종료 취소 (마지막 경기 진행 중 상태로 복귀)">↩ 종료 취소</button>
           </div>
         </div>
@@ -756,7 +881,7 @@ function escapeHtml(str) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 🔍 검색창 우리 팀("거제몽꾸", "거제야르") 및 선수 이름 추천 (Autocomplete Chips)
+//  검색창 우리 팀("거제몽꾸", "거제야르") 및 선수 이름 추천 (Autocomplete Chips)
 // ──────────────────────────────────────────────────────────────────────────
 
 function doesRaceMatchQuery(race, laneDataByNo, rawQuery) {
@@ -824,7 +949,7 @@ function renderSwimmerSuggestions(filterText = '') {
 
   const teamChipsHtml = matchedTeams.map(t => {
     const chipTeamClass = (t.team === '거제몽꾸' || ACTIVE_COMP_ID !== 'geoje-2026') ? 'chip-mongkku' : 'chip-yareu';
-    return `<button type="button" class="suggest-chip ${chipTeamClass}" data-suggest-name="${escapeHtml(t.name)}">🏊 ${escapeHtml(t.name)}</button>`;
+    return `<button type="button" class="suggest-chip ${chipTeamClass}" data-suggest-name="${escapeHtml(t.name)}"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> ${escapeHtml(t.name)}</button>`;
   }).join('');
 
   const swimmerChipsHtml = filteredSwimmers.map(s => {
@@ -834,7 +959,7 @@ function renderSwimmerSuggestions(filterText = '') {
 
   elSwimmerSuggestDropdown.innerHTML = `
     <div class="suggest-header">
-      <span>🏊 우리 팀(${ACTIVE_COMP.ourTeams.join('·')}) 및 선수 추천 (${filteredSwimmers.length}명)</span>
+      <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 우리 팀(${ACTIVE_COMP.ourTeams.join('·')}) 및 선수 추천 (${filteredSwimmers.length}명)</span>
       <div class="suggest-header-right">
         <span style="font-weight:600; font-size:10.5px;">클릭 시 해당 팀·선수 필터</span>
         <button type="button" class="btn-close-suggest" data-action="close-suggest" title="추천 창 닫기">✕ 닫기</button>
@@ -849,7 +974,7 @@ function renderSwimmerSuggestions(filterText = '') {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 🧒 학생 정보 모달 팝업 (이름·그룹·나이만 표시. 사진·연락처는 보관하지 않음)
+//  학생 정보 모달 팝업 (이름·그룹·나이만 표시. 사진·연락처는 보관하지 않음)
 // ──────────────────────────────────────────────────────────────────────────
 
 function openStudentModal(studentName) {
@@ -881,12 +1006,12 @@ async function copyStudentPhone() {
   }
 
   if (elBtnCopyStudentPhone) elBtnCopyStudentPhone.classList.add('copied');
-  if (elModalCopyHint) elModalCopyHint.textContent = '✓ 복사됨';
+  if (elModalCopyHint) elModalCopyHint.textContent = '복사됨';
   showToast(`전화번호(${phone})가 클립보드에 복사되었습니다.`);
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 🖱️ Event Handlers
+//  Event Handlers
 // ──────────────────────────────────────────────────────────────────────────
 
 function scrollToCurrentRace() {
@@ -919,7 +1044,7 @@ function scrollToCurrentRace() {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 🖼️ 우리팀(거제몽꾸·거제야르) 전체 대진표 고화질 이미지(PNG) 생성 및 다운로드
+//  우리팀(거제몽꾸·거제야르) 전체 대진표 고화질 이미지(PNG) 생성 및 다운로드
 // ──────────────────────────────────────────────────────────────────────────
 
 function drawRoundedRect(ctx, x, y, w, h, r) {
@@ -953,7 +1078,7 @@ async function downloadScheduleImage() {
   const q = rawQ.toLowerCase();
   const isTeamFilter = !q || ACTIVE_OUR_TEAMS.has(q) || q === '우리팀 전체' || q === '우리팀';
   const modeLabel = rawQ ? `${rawQ} 대진표` : '전체 대진표';
-  showToast(`🖼️ ${modeLabel} 이미지를 생성하고 있습니다...`);
+  showToast(`${modeLabel} 이미지를 생성하고 있습니다...`);
 
   const allRaces = calculatedSchedule.races;
   const allBreaks = Array.isArray(calculatedSchedule.breaks) ? calculatedSchedule.breaks : [];
@@ -970,10 +1095,11 @@ async function downloadScheduleImage() {
   let targetRaceCount = 0;
 
   for (const race of allRaces) {
-    const laneDataByNo = { 1: [], 2: [], 3: [], 4: [] };
+    const laneDataByNo = {};
     (race.lanes || []).forEach(l => {
       const ln = Number(l.lane);
-      if (ln >= 1 && ln <= 4) {
+      if (!Number.isNaN(ln) && ln >= 0 && ln <= 10) {
+        if (!laneDataByNo[ln]) laneDataByNo[ln] = [];
         laneDataByNo[ln].push({
           ...l,
           relaySwimmers: getOurRelaySwimmers(race, l.team)
@@ -1014,9 +1140,9 @@ async function downloadScheduleImage() {
         const sw = getOurRelaySwimmers(item.race, l.team);
         return Array.isArray(sw) && sw.length > 2;
       });
-      return hasMultiSwimmers ? 68 : 56;
+      return hasMultiSwimmers ? 68 : (ACTIVE_COMP_ID === 'geoje-2026' ? 56 : 86);
     }
-    return 56;
+    return ACTIVE_COMP_ID === 'geoje-2026' ? 56 : 86;
   });
 
   const contentH = itemHeights.reduce((sum, h) => sum + h, 0) + Math.max(0, renderItems.length - 1) * gapY;
@@ -1043,22 +1169,28 @@ async function downloadScheduleImage() {
   ctx.fillStyle = '#0f172a';
   ctx.fill();
 
-  const divTitle = currentDivision === 'student' ? '학생부(10/24 토)' : '성인부(10/25 일)';
+  const dayLbl = (ACTIVE_COMP.divisionDateLabels && ACTIVE_COMP.divisionDateLabels[currentDivision]) || '';
+  const divTitle = currentDivision === 'student' ? `학생부(${dayLbl})` : `성인부(${dayLbl})`;
   ctx.fillStyle = '#ffffff';
   ctx.font = `900 15.5px ${fontStack}`;
   ctx.textBaseline = 'middle';
-  ctx.fillText(`🏊 2026 거제시장배 ${divTitle} ${modeLabel} (${targetRaceCount}경기)`, padX + 10, 22);
+  ctx.fillText(`${ACTIVE_COMP.shortTitle} ${divTitle} ${modeLabel} (${targetRaceCount}경기)`, padX + 10, 22);
 
   // 2행: 시작 시각 안내 + 우측 컬러 범례 배지
   ctx.fillStyle = '#cbd5e1';
   ctx.font = `700 11.5px ${fontStack}`;
-  ctx.fillText('08:30 시작 · 예정휴식 반영', padX + 10, 42);
+  ctx.fillText(`${ACTIVE_COMP.startTime ||'08:30'} 시작 · 예정휴식 반영`, padX + 10, 42);
 
-  const legendItems = [
-    { label: '거제몽꾸', bg: '#ffedd5', border: '#f97316', text: '#9a3412' },
-    { label: '거제야르', bg: '#dbeafe', border: '#3b82f6', text: '#1e40af' },
-    { label: '휴식', bg: '#dcfce7', border: '#10b981', text: '#065f46' }
-  ];
+  const legendItems = ACTIVE_COMP_ID === 'geoje-2026'
+    ? [
+        { label: '거제몽꾸', bg: '#ffedd5', border: '#f97316', text: '#9a3412' },
+        { label: '거제야르', bg: '#dbeafe', border: '#3b82f6', text: '#1e40af' },
+        { label: '휴식', bg: '#dcfce7', border: '#10b981', text: '#065f46' }
+      ]
+    : [
+        ...(ACTIVE_COMP.ourTeams || []).map(t => ({ label: t, bg: '#ffedd5', border: '#f97316', text: '#9a3412' })),
+        { label: '휴식', bg: '#dcfce7', border: '#10b981', text: '#065f46' }
+      ];
   let legX = padX + cardW - 8;
   for (let i = legendItems.length - 1; i >= 0; i--) {
     const lg = legendItems[i];
@@ -1096,8 +1228,8 @@ async function downloadScheduleImage() {
       const schedSec = brk.duration_sec || brk.scheduled_duration_sec || 600;
       const schedMin = Math.round(schedSec / 60);
       const badgeText = brk.state === 'scheduled'
-        ? `☕ 휴식 ${schedMin}분`
-        : (brk.state === 'running' ? '☕ 휴게 중' : `☕ 휴게 ${formatMMSS(schedSec)}`);
+        ? `<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴식 ${schedMin}분`
+        : (brk.state === 'running' ? '<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 중' : `<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 ${formatMMSS(schedSec)}`);
 
       const midY = curY + cardH / 2;
       ctx.font = `900 12px ${fontStack}`;
@@ -1213,11 +1345,12 @@ async function downloadScheduleImage() {
     const maxEventW = Math.max(60, (padX + cardW - timeW - 10) - cursorX);
     ctx.fillText(truncateCanvasText(ctx, compactEvent, maxEventW), cursorX, row1Y);
 
-    // 2열: 1~4레인 셀 (팀명 생략, 선수명 크게 표시, 단체전 영자 2줄 자동 줄바꿈)
-    const laneDataByNo = { 1: [], 2: [], 3: [], 4: [] };
+    // 2열: 1~4레인 (거제) 또는 1~8레인 2행×4열 (부산)
+    const laneDataByNo = {};
     (race.lanes || []).forEach(l => {
       const ln = Number(l.lane);
-      if (ln >= 1 && ln <= 4) {
+      if (!Number.isNaN(ln) && ln >= 0 && ln <= 10) {
+        if (!laneDataByNo[ln]) laneDataByNo[ln] = [];
         laneDataByNo[ln].push({
           ...l,
           relaySwimmers: getOurRelaySwimmers(race, l.team)
@@ -1225,16 +1358,23 @@ async function downloadScheduleImage() {
       }
     });
 
+    const maxLanes = ACTIVE_COMP_ID === 'geoje-2026' ? 4 : 8;
+    const laneRows = Math.ceil(maxLanes / 4);
     const laneGap = 4;
     const totalLaneW = cardW - 12;
     const singleLaneW = (totalLaneW - laneGap * 3) / 4;
-    const laneY = curY + 27;
-    const laneH = cardH - 31;
+    const lanesAreaTop = curY + 27;
+    const lanesAreaH = cardH - 31;
+    const singleLaneH = (lanesAreaH - laneGap * (laneRows - 1)) / laneRows;
 
-    for (let laneNo = 1; laneNo <= 4; laneNo++) {
-      const lx = padX + 6 + (laneNo - 1) * (singleLaneW + laneGap);
-      const entries = laneDataByNo[laneNo];
-      const hasMongkku = entries.some(e => e.team === '거제몽꾸');
+    for (let laneNo = 1; laneNo <= maxLanes; laneNo++) {
+      const rowIdx = Math.floor((laneNo - 1) / 4);
+      const colIdx = (laneNo - 1) % 4;
+      const lx = padX + 6 + colIdx * (singleLaneW + laneGap);
+      const laneY = lanesAreaTop + rowIdx * (singleLaneH + laneGap);
+      const laneH = singleLaneH;
+      const entries = laneDataByNo[laneNo] || [];
+      const hasMongkku = entries.some(e => e.team === '거제몽꾸' || (ACTIVE_COMP_ID !== 'geoje-2026' && ACTIVE_OUR_TEAMS.has(e.team)));
       const hasYareu = entries.some(e => e.team === '거제야르');
 
       drawRoundedRect(ctx, lx, laneY, singleLaneW, laneH, 5);
@@ -1330,21 +1470,21 @@ async function downloadScheduleImage() {
       const blobUrl = URL.createObjectURL(blob);
       triggerDownload(blobUrl);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-      showToast(`✅ ${modeLabel} 이미지(${targetRaceCount}경기) 다운로드가 완료되었습니다.`);
+      showToast(`<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> ${modeLabel} 이미지(${targetRaceCount}경기) 다운로드가 완료되었습니다.`);
     }, 'image/png');
   } else {
     triggerDownload(canvas.toDataURL('image/png'));
-    showToast(`✅ ${modeLabel} 이미지(${targetRaceCount}경기) 다운로드가 완료되었습니다.`);
+    showToast(`<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> ${modeLabel} 이미지(${targetRaceCount}경기) 다운로드가 완료되었습니다.`);
   }
 }
 
 function bindEvents() {
-  // 상단 [🖼️ 대진표 저장] 버튼 클릭 (현재 검색·필터 상태 기준으로 저장)
+  // 상단 [ 대진표 저장] 버튼 클릭 (현재 검색·필터 상태 기준으로 저장)
   if (elBtnDownloadScheduleImage) {
     elBtnDownloadScheduleImage.addEventListener('click', () => downloadScheduleImage());
   }
 
-  // 상단 [현재순번] 및 [📍 현재 경기] 버튼 클릭 시 현재 진행 중인 카드로 스크롤 이동
+  // 상단 [현재순번] 및 [ 현재 경기] 버튼 클릭 시 현재 진행 중인 카드로 스크롤 이동
   if (elCtrlCurrentNo) {
     elCtrlCurrentNo.addEventListener('click', scrollToCurrentRace);
   }
@@ -1352,7 +1492,7 @@ function bindEvents() {
     elBtnScrollCurrentRace.addEventListener('click', scrollToCurrentRace);
   }
 
-  // [☕ 휴게 시작] 버튼 클릭 (DB 응답 대기 없이 웹 화면에 즉시 반영 후 백그라운드 동기화)
+  // [ 휴게 시작] 버튼 클릭 (DB 응답 대기 없이 웹 화면에 즉시 반영 후 백그라운드 동기화)
   if (elBtnStartBreak) {
     elBtnStartBreak.addEventListener('click', async () => {
       const existingBreak = Array.isArray(liveStatus?.breaks)
@@ -1370,7 +1510,7 @@ function bindEvents() {
         liveStatus = await startBreak(currentDivision, liveStatus);
         updateUI();
         scrollToCurrentRace();
-        showToast('☕ 현재 순서 다음에 휴게가 시작되었습니다.');
+        showToast('현재 순서 다음에 휴게가 시작되었습니다.');
       } catch (err) {
         console.error('startBreak error:', err);
         showToast('휴게 시작 처리 중 오류가 발생했습니다.');
@@ -1383,6 +1523,10 @@ function bindEvents() {
     elBtnAutoRefreshToggle.addEventListener('click', () => {
       isAutoRefresh = !isAutoRefresh;
       elBtnAutoRefreshToggle.classList.toggle('active', isAutoRefresh);
+      if (elBtnAutoRefreshToggle) {
+        elBtnAutoRefreshToggle.classList.toggle('active', isAutoRefresh);
+        elBtnAutoRefreshToggle.classList.toggle('off', !isAutoRefresh);
+      }
       if (elCountdownBadge) {
         elCountdownBadge.classList.toggle('off', !isAutoRefresh);
         if (isAutoRefresh) {
@@ -1390,6 +1534,230 @@ function bindEvents() {
           elCountdownBadge.textContent = '10s';
         } else {
           elCountdownBadge.textContent = 'OFF';
+        }
+      }
+    });
+  }
+
+  // [호출 선수 단추] -> 호출 대상(7~15경기 전) & 응원 목록(7경기 이내) 모달 열기
+  const elBtnOpenCallList = document.getElementById('btnOpenCallList');
+  const elCallListModal = document.getElementById('callListModalOverlay');
+  const elBtnCloseCallList = document.getElementById('btnCloseCallListModal');
+  const elCallListBody = document.getElementById('callListModalBody');
+  const elCallListBaseInfo = document.getElementById('callListBaseInfo');
+
+  function renderCallListModal() {
+    if (!elCallListBody) return;
+    reloadUserTeamConfig();
+    const myName = getMySwimmerName(ACTIVE_COMP_ID);
+    const hasTeamSaved = hasSavedLocalTeamConfig();
+    const needsQuickSetup = !myName || !hasTeamSaved;
+
+    const simOverrideIdx = Number(localStorage.getItem(`swimmers_sim_override_${ACTIVE_COMP_ID}_${currentDivision}`) || 0);
+    const rawCurIdx = simOverrideIdx > 0
+      ? simOverrideIdx
+      : Number(calculatedSchedule?.currentRaceIndex || liveStatus?.current_race_index || 0);
+    const baseIdx = rawCurIdx > 0 ? rawCurIdx : 1;
+    const baseRace = (currentRaces || [])[baseIdx - 1];
+    if (elCallListBaseInfo) {
+      const simTag = simOverrideIdx > 0 ? '[가상 테스트] ' : '';
+      elCallListBaseInfo.textContent = rawCurIdx > 0 && baseRace
+        ? `${simTag}현재 진행: #${baseIdx} (${baseRace.primary_match_no}번 ${formatCompactEventTitle(baseRace)}) 기준`
+        : `경기 대기 중 (#1 첫 경기 기준) · 우리팀: ${ACTIVE_OUR_ENTRIES.join(', ') || '미설정'}`;
+    }
+
+    let quickSetupHtml = '';
+    if (needsQuickSetup) {
+      const topTeams = getAllTeamsFromRaces(currentRaces || []).slice(0, 16);
+      const curEntries = USER_TEAM_CFG.entries || [];
+      const teamChips = topTeams.map(t => {
+        const isSel = curEntries.includes(t.team);
+        return `<button type="button" data-quick-pick-team="${escapeHtml(t.team)}" style="padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ${isSel ? '#0284c7' : '#cbd5e1'};background:${isSel ? '#0284c7' : '#ffffff'};color:${isSel ? '#ffffff' : '#334155'};">${escapeHtml(t.team)}</button>`;
+      }).join('');
+
+      quickSetupHtml = `
+        <section style="background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:13.5px;color:#9a3412;">내 이름과 우리팀을 설정해 주세요</strong>
+            <button type="button" id="btnGoTeamSettingsFromCall" style="border:1px solid #0284c7;background:#ffffff;color:#0284c7;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:800;cursor:pointer;">설정판으로 이동</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input type="text" id="quickInputMyName" value="${escapeHtml(myName)}" placeholder="내 이름 (예: 장정은)" style="flex:1;min-width:120px;height:34px;padding:0 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:12.5px;font-weight:700;" />
+            <input type="text" id="quickInputMyTeam" value="${escapeHtml(USER_TEAM_CFG.rawInput)}" placeholder="팀 이름 (예: 파닥)" style="flex:1;min-width:120px;height:34px;padding:0 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:12.5px;font-weight:700;" />
+            <button type="button" id="btnQuickSaveNameTeam" style="height:34px;padding:0 12px;border-radius:8px;border:none;background:#0284c7;color:#ffffff;font-size:12.5px;font-weight:800;cursor:pointer;">저장</button>
+          </div>
+          ${teamChips ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${teamChips}</div>` : ''}
+        </section>
+      `;
+    } else {
+      quickSetupHtml = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 12px;font-size:12px;">
+          <span style="color:#334155;font-weight:700;">내 이름: <strong>${escapeHtml(myName)}</strong> · 우리팀: <strong>${escapeHtml(ACTIVE_OUR_ENTRIES.join(', '))}</strong></span>
+          <button type="button" id="btnGoTeamSettingsFromCall" style="border:1px solid #cbd5e1;background:#ffffff;color:#334155;border-radius:7px;padding:3px 8px;font-size:11.5px;font-weight:800;cursor:pointer;">설정판으로 이동</button>
+        </div>
+      `;
+    }
+
+    const callTargets = [];  // 7경기 ~ 15경기 전 (7 <= diff <= 15)
+    const cheerTargets = []; // 현재 ~ 7경기 이내 (0 <= diff < 7)
+
+    for (const race of (currentRaces || [])) {
+      const diff = race.race_index - baseIdx;
+      if (diff < 0 || diff > 15) continue;
+
+      const matchedEntries = [];
+      for (const l of (race.lanes || [])) {
+        if (race.is_relay) {
+          if (ACTIVE_OUR_TEAMS.has(l.team)) {
+            const relaySws = getOurRelaySwimmers(race, l.team);
+            if (Array.isArray(relaySws) && relaySws.length > 0) {
+              relaySws.forEach(sw => matchedEntries.push({ name: sw, team: l.team, lane: l.lane }));
+            } else {
+              matchedEntries.push({ name: l.name || l.team, team: l.team, lane: l.lane });
+            }
+          }
+        } else if (isOurEntry(l)) {
+          matchedEntries.push({ name: l.name, team: l.team, lane: l.lane });
+        }
+      }
+
+      if (matchedEntries.length === 0) continue;
+      for (const me of matchedEntries) {
+        const rec = {
+          diff,
+          raceIndex: race.race_index,
+          matchNo: race.primary_match_no,
+          eventLabel: `${race.gender || ''} ${formatCompactEventTitle(race)}`.trim(),
+          lane: me.lane,
+          name: me.name,
+          team: me.team
+        };
+        if (diff >= 7) {
+          callTargets.push(rec);
+        } else {
+          cheerTargets.push(rec);
+        }
+      }
+    }
+
+    const renderGroupHtml = (title, sub, list, emptyText, badgeCls) => {
+      const rows = list.length > 0
+        ? list.map(item => {
+            const phone = getLocalPhone(item.name);
+            const diffBadge = item.diff === 0 ? '진행중' : `${item.diff}경기 전`;
+            return `
+              <div class="call-swimmer-row" style="cursor:default;">
+                <span class="call-diff-badge ${badgeCls}">${diffBadge}</span>
+                <div class="call-swimmer-info" data-call-swimmer="${escapeHtml(item.name)}" style="cursor:pointer;" title="${escapeHtml(item.name)} 전화 연결">
+                  <div class="call-swimmer-top">
+                    <strong>${escapeHtml(item.name)}</strong>
+                    <span class="call-swimmer-team">${escapeHtml(item.team)} · ${item.lane}레인</span>
+                  </div>
+                  <div class="call-swimmer-event">#${item.raceIndex} (${escapeHtml(item.matchNo)}번) ${escapeHtml(item.eventLabel)}</div>
+                </div>
+                <button type="button" class="call-phone-pill" data-alert-swimmer="${escapeHtml(item.name)}" data-alert-match="${escapeHtml(item.matchNo)}" data-alert-event="${escapeHtml(item.eventLabel)}" data-alert-lane="${item.lane}" style="border:1px solid #0284c7;background:#eff6ff;color:#0284c7;cursor:pointer;" title="${escapeHtml(item.name)} 님에게 실시간 호출 알람 보내기">알람</button>
+                <button type="button" class="call-phone-pill ${phone ? 'has-phone' : ''}" data-call-swimmer="${escapeHtml(item.name)}" style="border:none;cursor:pointer;" title="${escapeHtml(item.name)} 전화 연결">${phone ? '전화' : '번호연결'}</button>
+              </div>
+            `;
+          }).join('')
+        : `<div class="call-empty-msg">${escapeHtml(emptyText)}</div>`;
+
+      return `
+        <section class="call-group-sec">
+          <div class="call-group-hdr">
+            <h4>${title} <span class="call-count-badge">${list.length}명</span></h4>
+            <span>${sub}</span>
+          </div>
+          <div class="call-group-list">${rows}</div>
+        </section>
+      `;
+    };
+
+    elCallListBody.innerHTML =
+      quickSetupHtml +
+      renderGroupHtml('<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> 호출 대상 (7~15경기 전)', '1차 소집 준비 · 클릭 시 전화/알람', callTargets, '현재 7~15경기 이내 호출 대상 선수가 없습니다.', 'is-call') +
+      renderGroupHtml('<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg> 응원 목록 (7경기 이내)', '곧 출발/진행 중 · 클릭 시 전화/알람', cheerTargets, '현재 7경기 이내 출전 예정 선수가 없습니다.', 'is-cheer');
+  }
+
+  if (elBtnOpenCallList && elCallListModal) {
+    elBtnOpenCallList.addEventListener('click', () => {
+      renderCallListModal();
+      elCallListModal.style.display = 'flex';
+    });
+  }
+  if (elBtnCloseCallList && elCallListModal) {
+    elBtnCloseCallList.addEventListener('click', () => {
+      elCallListModal.style.display = 'none';
+    });
+  }
+  if (elCallListModal) {
+    elCallListModal.addEventListener('click', async (e) => {
+      if (e.target === elCallListModal) {
+        elCallListModal.style.display = 'none';
+        return;
+      }
+      if (e.target.closest('#btnGoTeamSettingsFromCall')) {
+        elCallListModal.style.display = 'none';
+        const targetHash = `#/${ACTIVE_COMP_ID}/settings-team`;
+        try {
+          if (window.top && window.top !== window) window.top.location.hash = targetHash;
+          else window.location.href = `index.html${targetHash}`;
+        } catch (err) {
+          window.location.href = `index.html${targetHash}`;
+        }
+        return;
+      }
+      const quickTeamChip = e.target.closest('[data-quick-pick-team]');
+      if (quickTeamChip) {
+        const tName = quickTeamChip.getAttribute('data-quick-pick-team');
+        const inpTeam = document.getElementById('quickInputMyTeam');
+        if (inpTeam && tName) {
+          const cur = inpTeam.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
+          const idx = cur.indexOf(tName);
+          if (idx >= 0) cur.splice(idx, 1);
+          else cur.push(tName);
+          inpTeam.value = cur.join(', ');
+        }
+        return;
+      }
+      if (e.target.closest('#btnQuickSaveNameTeam')) {
+        const nVal = document.getElementById('quickInputMyName')?.value || '';
+        const tVal = document.getElementById('quickInputMyTeam')?.value || '';
+        saveMySwimmerName(ACTIVE_COMP_ID, nVal);
+        saveUserTeamConfig(ACTIVE_COMP_ID, tVal);
+        reloadUserTeamConfig();
+        updateUI();
+        renderCallListModal();
+        showToast('내 이름과 우리팀 설정이 저장되었습니다.');
+        return;
+      }
+      const alertBtn = e.target.closest('[data-alert-swimmer]');
+      if (alertBtn) {
+        const swName = alertBtn.getAttribute('data-alert-swimmer');
+        const matchNo = alertBtn.getAttribute('data-alert-match') || '';
+        const eventLabel = alertBtn.getAttribute('data-alert-event') || '';
+        const lane = alertBtn.getAttribute('data-alert-lane') || '';
+        try {
+          await sendCallAlert(ACTIVE_COMP_ID, {
+            targetName: swName,
+            matchNo,
+            eventLabel,
+            lane,
+            message: `${matchNo}번 ${eventLabel} (${lane}레인) 소집 호출입니다.`
+          });
+          showToast(`'${swName}' 님에게 호출 알람을 보냈습니다.`);
+        } catch (err) {
+          console.error('sendCallAlert error:', err);
+          showToast('알람 발송 중 오류가 발생했습니다.');
+        }
+        return;
+      }
+      const rowBtn = e.target.closest('[data-call-swimmer]');
+      if (rowBtn) {
+        const swName = rowBtn.getAttribute('data-call-swimmer');
+        const res = await callSwimmerByName(swName);
+        if (res && (res.status === 'picked_and_called' || res.status === 'saved_and_called')) {
+          renderCallListModal();
         }
       }
     });
@@ -1539,7 +1907,7 @@ function bindEvents() {
           liveStatus = await startBreak(currentDivision, liveStatus, breakId);
           updateUI();
           scrollToCurrentRace();
-          showToast('☕ 예정된 휴식이 시작되었습니다.');
+          showToast('예정된 휴식이 시작되었습니다.');
         } catch (err) {
           console.error('startScheduledBreak error:', err);
           showToast('예정 휴식 시작 처리 중 오류가 발생했습니다.');
@@ -1560,8 +1928,8 @@ function bindEvents() {
           const nextRace = currentRaces[(liveStatus.current_race_index || 1) - 1];
           showToast(
             nextRace
-              ? `☕ 휴게가 종료되고 [#${nextRace.race_index} · ${nextRace.primary_match_no}번] 경기가 시작되었습니다.`
-              : '☕ 휴게가 종료되었습니다.'
+              ? `<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게가 종료되고 [#${nextRace.race_index} · ${nextRace.primary_match_no}번] 경기가 시작되었습니다.`
+              : '<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게가 종료되었습니다.'
           );
         } catch (err) {
           console.error('endBreak error:', err);
@@ -1588,7 +1956,7 @@ function bindEvents() {
         return;
       }
 
-      // 6. 마지막 경기 이후 [🏁 경기종료] 버튼 클릭
+      // 6. 마지막 경기 이후 [ 경기종료] 버튼 클릭
       const finishAllBtn = e.target.closest('[data-action="finish-all-races"]');
       if (finishAllBtn && !finishAllBtn.disabled) {
         try {
@@ -1596,7 +1964,7 @@ function bindEvents() {
           if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
           liveStatus = await finishAllRaces(currentDivision, liveStatus);
           updateUI();
-          showToast('🏁 모든 경기가 종료 처리되었습니다. 수고하셨습니다!');
+          showToast('모든 경기가 종료 처리되었습니다. 수고하셨습니다!');
         } catch (err) {
           console.error('finishAllRaces error:', err);
           showToast('경기 종료 처리 중 오류가 발생했습니다.');
@@ -1651,6 +2019,7 @@ function bindEvents() {
   if (elBtnToggleFsbVertical) {
     elBtnToggleFsbVertical.addEventListener('click', () => {
       isFsbExpanded = !isFsbExpanded;
+      if (!isFsbExpanded) fsbOpenDrawerKey = null;
       fsbLastActiveStepKey = null;
       updateFloatingStrokeOrderBar(false);
     });
@@ -1660,41 +2029,107 @@ function bindEvents() {
     elBtnCloseFloatingStrokeBar.addEventListener('click', () => {
       fsbClosedAtScrollY = window.scrollY || document.documentElement.scrollTop || 0;
       isFsbExpanded = false;
+      fsbOpenDrawerKey = null;
       if (elFloatingStrokeBar) {
-        elFloatingStrokeBar.classList.remove('is-expanded');
+        elFloatingStrokeBar.classList.remove('is-expanded', 'has-drawer');
         elFloatingStrokeBar.style.display = 'none';
       }
     });
   }
 
+  function scrollToRaceIndex(targetRaceIdx) {
+    let targetEl = document.getElementById(`race-card-${targetRaceIdx}`);
+    if (!targetEl && searchQuery) {
+      if (elInputSearch) elInputSearch.value = '';
+      if (elBtnClearSearch) elBtnClearSearch.style.display = 'none';
+      searchQuery = '';
+      updateUI();
+      targetEl = document.getElementById(`race-card-${targetRaceIdx}`);
+    }
+    if (targetEl) {
+      const ctrlBottom = elLiveControllerCard ? elLiveControllerCard.getBoundingClientRect().bottom : 80;
+      const rect = targetEl.getBoundingClientRect();
+      const targetY = Math.max(0, (window.scrollY || document.documentElement.scrollTop || 0) + rect.top - ctrlBottom - 12);
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    }
+  }
+
   if (elFloatingStrokeBar) {
     elFloatingStrokeBar.addEventListener('click', (e) => {
+      // 1. 세부 순서 서랍 안의 개별 그룹/성별 항목 클릭 -> 해당 경기로 바로 이동
+      const subBtn = e.target.closest('[data-fsb-sub-race]');
+      if (subBtn) {
+        const targetRaceIdx = Number(subBtn.getAttribute('data-fsb-sub-race')) || 1;
+        const stepKey = subBtn.getAttribute('data-fsb-parent-step');
+        if (stepKey) {
+          fsbForcedStepKey = stepKey;
+          fsbForcedStepUntil = Date.now() + 900;
+          fsbLastActiveStepKey = null;
+        }
+        scrollToRaceIndex(targetRaceIdx);
+        return;
+      }
+
+      // 2. 서랍 닫기 버튼
+      if (e.target.closest('[data-fsb-close-drawer]')) {
+        fsbOpenDrawerKey = null;
+        updateFloatingStrokeOrderBar(false);
+        return;
+      }
+
+      // 3. 종목 순번(가로 칩 또는 세로 패널 종목 행) 클릭 -> 서랍 토글 (열기 / 다시 누르면 접기)
       const chip = e.target.closest('[data-fsb-first-race]');
       if (!chip) return;
       const targetRaceIdx = Number(chip.getAttribute('data-fsb-first-race')) || 1;
       const stepKey = chip.getAttribute('data-fsb-step-key');
       if (stepKey) {
+        if (fsbOpenDrawerKey === stepKey) {
+          // 이미 열려 있는 순번을 한 번 더 누르면 서랍 접기
+          fsbOpenDrawerKey = null;
+          updateFloatingStrokeOrderBar(false);
+          return;
+        }
+        fsbOpenDrawerKey = stepKey;
         fsbForcedStepKey = stepKey;
         fsbForcedStepUntil = Date.now() + 900;
         fsbLastActiveStepKey = null;
         updateFloatingStrokeOrderBar(false);
       }
-      let targetEl = document.getElementById(`race-card-${targetRaceIdx}`);
-      if (!targetEl && searchQuery) {
-        if (elInputSearch) elInputSearch.value = '';
-        if (elBtnClearSearch) elBtnClearSearch.style.display = 'none';
-        searchQuery = '';
-        updateUI();
-        targetEl = document.getElementById(`race-card-${targetRaceIdx}`);
-      }
-      if (targetEl) {
-        const ctrlBottom = elLiveControllerCard ? elLiveControllerCard.getBoundingClientRect().bottom : 80;
-        const rect = targetEl.getBoundingClientRect();
-        const targetY = Math.max(0, (window.scrollY || document.documentElement.scrollTop || 0) + rect.top - ctrlBottom - 12);
-        window.scrollTo({ top: targetY, behavior: 'smooth' });
-      }
+      scrollToRaceIndex(targetRaceIdx);
     });
   }
+}
+
+function buildSubOrdersDrawerHtml(step) {
+  if (!step || !Array.isArray(step.subOrders) || step.subOrders.length === 0) return '';
+  const itemsHtml = step.subOrders.map((sub, idx) => {
+    const rangeText = sub.firstRaceIndex === sub.lastRaceIndex
+      ? `#${sub.firstRaceIndex}`
+      : `#${sub.firstRaceIndex}~#${sub.lastRaceIndex}`;
+    const ourCls = sub.hasOurTeam ? ' is-our-sub' : '';
+    return `
+      <button type="button" class="fsb-sub-chip${ourCls}" data-fsb-sub-race="${sub.firstRaceIndex}" data-fsb-parent-step="${escapeHtml(step.key)}" title="${escapeHtml(sub.label)} (${rangeText}, ${sub.raceCount}경기)로 이동">
+        <span class="fsb-sub-seq">${idx + 1}.</span>
+        <span class="fsb-sub-label">${escapeHtml(sub.label)}</span>
+        <span class="fsb-sub-range">${rangeText}</span>
+      </button>
+    `;
+  }).join('');
+
+  return `
+    <div class="fsb-sub-drawer" role="region" aria-label="${escapeHtml(step.displayName)} 세부 배치 순서">
+      <div class="fsb-sub-drawer-hdr">
+        <span class="fsb-sub-drawer-title">
+          <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> ${step.orderNo}. ${escapeHtml(step.displayName)} 세부 순서
+          ${step.patternLabel ? `<span class="fsb-pattern-badge">${escapeHtml(step.patternLabel)}</span>` : ''}
+        </span>
+        <button type="button" class="fsb-sub-drawer-close" data-fsb-close-drawer="1" title="세부 순서 접기">접기 ▲</button>
+      </div>
+      <div class="fsb-sub-chips-wrap">
+        ${itemsHtml}
+      </div>
+    </div>
+  `;
 }
 
 function getViewportFocusedRace() {
@@ -1729,7 +2164,8 @@ function updateFloatingStrokeOrderBar(showIfHidden = false) {
   }
   if (elFloatingStrokeBar.style.display === 'none') return;
 
-  const steps = DIVISION_STROKE_STEPS[currentDivision] || DIVISION_STROKE_STEPS.adult;
+  const steps = getCurrentDivisionStrokeSteps();
+  if (!steps.length) return;
   const focusedRace = getViewportFocusedRace();
   if (!focusedRace) return;
 
@@ -1739,59 +2175,82 @@ function updateFloatingStrokeOrderBar(showIfHidden = false) {
   const activeIdx = Math.max(0, steps.findIndex(s => s.key === currentStrokeKey));
   const activeStep = steps[activeIdx] || steps[0];
 
-  elFloatingStrokeBar.classList.toggle('is-expanded', isFsbExpanded);
+  const openDrawerStep = fsbOpenDrawerKey ? steps.find(s => s.key === fsbOpenDrawerKey) : null;
+  const shouldShowPanel = isFsbExpanded || Boolean(openDrawerStep);
+
+  elFloatingStrokeBar.classList.toggle('is-expanded', shouldShowPanel);
+  elFloatingStrokeBar.classList.toggle('has-drawer', Boolean(openDrawerStep));
   if (elBtnToggleFsbVertical) {
     elBtnToggleFsbVertical.classList.toggle('is-open', isFsbExpanded);
     elBtnToggleFsbVertical.setAttribute('aria-expanded', String(isFsbExpanded));
     elBtnToggleFsbVertical.textContent = isFsbExpanded ? '전체순서접기 ▼' : '전체순서보기 ▲';
   }
 
-  if (fsbLastDivision !== currentDivision) {
-    fsbLastDivision = currentDivision;
+  const divCacheKey = `${ACTIVE_COMP_ID}|${currentDivision}`;
+  if (fsbLastDivision !== divCacheKey) {
+    fsbLastDivision = divCacheKey;
     fsbLastActiveStepKey = null;
     elFsbStepsTrack.innerHTML = steps.map((st, idx) => {
       const sep = idx > 0 ? `<span class="fsb-step-sep">-</span>` : '';
-      return `${sep}<button type="button" class="fsb-step-chip" data-fsb-step-key="${escapeHtml(st.key)}" data-fsb-first-race="${st.firstRaceIndex}" title="${escapeHtml(st.fullLabel)} 위치로 바로 이동">${escapeHtml(st.shortLabel)}</button>`;
+      return `${sep}<button type="button" class="fsb-step-chip" data-fsb-step-key="${escapeHtml(st.key)}" data-fsb-first-race="${st.firstRaceIndex}" title="${escapeHtml(st.fullLabel)} — 클릭하여 세부 순서 펼치기/접기">${idx + 1}.${escapeHtml(st.shortLabel)}</button>`;
     }).join('');
   }
 
   if (elFsbVerticalPanel) {
-    const divTitle = currentDivision === 'adult' ? '성인부(25일) 전체 경기 순서' : '학생부(24일) 전체 경기 순서';
-    elFsbVerticalPanel.innerHTML = `
-      <div class="fsb-vert-header">
-        <span>📋 ${escapeHtml(divTitle)} (${steps.length}종목)</span>
-        <span style="font-size:11px; color:#94a3b8; font-weight:700;">클릭 시 해당 종목 이동</span>
-      </div>
-      ${steps.map((st, idx) => {
-        const isAct = idx === activeIdx;
-        return `
-          <button type="button" class="fsb-vert-step ${isAct ? 'is-active' : ''}" data-fsb-step-key="${escapeHtml(st.key)}" data-fsb-first-race="${st.firstRaceIndex}">
-            <span class="fsb-vert-step-left">
-              <span class="fsb-vert-num">${idx + 1}</span>
-              <span class="fsb-vert-title">${escapeHtml(st.fullLabel.replace(/^\d+\.\s*/, ''))}</span>
-            </span>
-          </button>
-        `;
-      }).join('')}
-    `;
+    const dayLabel = (ACTIVE_COMP.divisionDateLabels && ACTIVE_COMP.divisionDateLabels[currentDivision]) || '';
+    const daySuffix = dayLabel ? `(${dayLabel})` : '';
+    const divTitle = currentDivision === 'adult'
+      ? `${ACTIVE_COMP.shortTitle} 성인부${daySuffix} 전체 경기 순서`
+      : `${ACTIVE_COMP.shortTitle} 학생부${daySuffix} 전체 경기 순서`;
+
+    if (isFsbExpanded) {
+      elFsbVerticalPanel.innerHTML = `
+        <div class="fsb-vert-header">
+          <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg> ${escapeHtml(divTitle)} (${steps.length}종목)</span>
+          <span style="font-size:11px; color:#94a3b8; font-weight:700;">순번 클릭: 세부 순서 열기/접기</span>
+        </div>
+        ${steps.map((st, idx) => {
+          const isAct = idx === activeIdx;
+          const isDrawerOpen = fsbOpenDrawerKey === st.key;
+          return `
+            <div class="fsb-vert-item-wrap">
+              <button type="button" class="fsb-vert-step ${isAct ? 'is-active' : ''} ${isDrawerOpen ? 'is-drawer-open' : ''}" data-fsb-step-key="${escapeHtml(st.key)}" data-fsb-first-race="${st.firstRaceIndex}">
+                <span class="fsb-vert-step-left">
+                  <span class="fsb-vert-num">${idx + 1}</span>
+                  <span class="fsb-vert-title">${escapeHtml(st.fullLabel.replace(/^\d+\.\s*/, ''))}</span>
+                </span>
+                <span class="fsb-vert-caret">${isDrawerOpen ? '▲ 접기' : '▼ 세부순서'}</span>
+              </button>
+              ${isDrawerOpen ? buildSubOrdersDrawerHtml(st) : ''}
+            </div>
+          `;
+        }).join('')}
+      `;
+    } else if (openDrawerStep) {
+      elFsbVerticalPanel.innerHTML = buildSubOrdersDrawerHtml(openDrawerStep);
+    } else {
+      elFsbVerticalPanel.innerHTML = '';
+    }
   }
+
+  const chips = elFsbStepsTrack.querySelectorAll('.fsb-step-chip');
+  chips.forEach((chip, idx) => {
+    const st = steps[idx];
+    const isAct = idx === activeIdx;
+    const isPassed = idx < activeIdx;
+    const isDrawerOpen = st && fsbOpenDrawerKey === st.key;
+    chip.classList.toggle('is-active', isAct);
+    chip.classList.toggle('is-passed', isPassed);
+    chip.classList.toggle('is-drawer-open', Boolean(isDrawerOpen));
+    chip.setAttribute('aria-expanded', String(Boolean(isDrawerOpen)));
+  });
 
   if (fsbLastActiveStepKey !== activeStep.key) {
     fsbLastActiveStepKey = activeStep.key;
-    const chips = elFsbStepsTrack.querySelectorAll('.fsb-step-chip');
-    chips.forEach((chip, idx) => {
-      const isAct = idx === activeIdx;
-      const isPassed = idx < activeIdx;
-      chip.classList.toggle('is-active', isAct);
-      chip.classList.toggle('is-passed', isPassed);
-      const st = steps[idx];
-      if (st) {
-        chip.textContent = st.shortLabel;
-      }
-      if (isAct && typeof chip.scrollIntoView === 'function') {
-        chip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-      }
-    });
+    const activeChip = chips[activeIdx];
+    if (activeChip && typeof activeChip.scrollIntoView === 'function') {
+      activeChip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
   }
 }
 

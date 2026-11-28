@@ -3,8 +3,8 @@
 // 구조: 대회결과 > [학생부 / 성인부] > [접수 분석 / 진행 요약 / 결과 분석]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261128v1";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v1";
+import { getRacesData } from "./races-data.js?v=20261128v11";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v11";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -18,7 +18,7 @@ import {
   VERIFIED_SHEET_RESULTS,
   ADULT_VERIFIED_SHEET_RESULTS,
   DEFAULT_ADULT_OFFICIAL_INPUTS
-} from "./student-result-data.js?v=20261128v1";
+} from "./student-result-data.js?v=20261128v11";
 
 const ADULT_GROUPS = (ACTIVE_COMP.groups && ACTIVE_COMP.groups.adult) || ["1그룹", "2그룹", "3그룹", "4그룹", "5그룹", "6그룹"];
 const STUDENT_GROUPS = (ACTIVE_COMP.groups && ACTIVE_COMP.groups.student) || ["1그룹", "2그룹", "3그룹", "4그룹", "5그룹", "6그룹", "7그룹"];
@@ -277,7 +277,7 @@ function getTeamFilteredSwimmers(data) {
 }
 
 // ==========================================================================
-// 🧭 상단 부문(학생부 / 성인부) & 하위 탭(접수 분석 / 진행 요약 / 결과 분석) 헤더
+//  상단 부문(학생부 / 성인부) & 하위 탭(접수 분석 / 진행 요약 / 결과 분석) 헤더
 // ==========================================================================
 function renderTopNavigationHeader() {
   const divLabel = currentDivision === "student" ? "학생부 (24일)" : "성인부 (25일)";
@@ -292,10 +292,10 @@ function renderTopNavigationHeader() {
   const mainHeading = document.getElementById("pageMainHeading");
   const breadcrumb = document.getElementById("pageBreadcrumbBadge");
   if (mainHeading) {
-    mainHeading.textContent = `🏆 ${divLabel} — ${subLabel}`;
+    mainHeading.textContent = `${divLabel} — ${subLabel}`;
   }
   if (breadcrumb) {
-    breadcrumb.textContent = `대회결과 > ${currentDivision === "student" ? "학생부" : "성인부"} > ${subLabel}`;
+    breadcrumb.textContent = `대회결과 > ${currentDivision ==="student" ? "학생부" : "성인부"} > ${subLabel}`;
   }
 
   // 기록지DB 탭에서는 전용 상단 Sticky 헤더가 페이지 최상단에 표시되므로 상단 공통 헤더를 숨김
@@ -323,7 +323,7 @@ function renderTopNavigationHeader() {
 }
 
 // ==========================================================================
-// 📊 TAB 1: 접수 분석 (학생부 > 접수 분석 / 성인부 > 접수 분석)
+//  TAB 1: 접수 분석 (학생부 > 접수 분석 / 성인부 > 접수 분석)
 // ==========================================================================
 function renderEntryTeamChipsAndToolbar() {
   const data = getDivisionData(currentDivision);
@@ -333,11 +333,11 @@ function renderEntryTeamChipsAndToolbar() {
     const otherSwimmerCount = data.swimmers.filter(s => !s.isOurTeam).length;
     const allChipHtml = `
       <button type="button" class="team-power-chip ${selectedTeamFilter === "all" ? "active" : ""}" data-team-filter="all">
-        <span>🌐 전체 대회 출전선수</span>
+        <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> 전체 대회 출전선수</span>
         <span class="chip-count">${data.totalSwimmers}명</span>
       </button>
       <button type="button" class="team-power-chip chip-other-all ${selectedTeamFilter === "other_all" ? "active" : ""}" data-team-filter="other_all">
-        <span>⚔️ 타팀 전체 (우리팀 제외)</span>
+        <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> 타팀 전체 (우리팀 제외)</span>
         <span class="chip-count">${otherSwimmerCount}명</span>
       </button>
     `;
@@ -347,7 +347,7 @@ function renderEntryTeamChipsAndToolbar() {
       const ourCls = t.team === "거제몽꾸" ? "is-mongkku" : t.team === "거제야르" ? "is-yareu" : "";
       return `
         <button type="button" class="team-power-chip ${ourCls} ${isSelected}" data-team-filter="${escapeHtml(t.team)}">
-          <span>${t.isOurTeam ? "🏊 " : ""}${escapeHtml(t.team)}</span>
+          <span>${t.isOurTeam ? "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> " : ""}${escapeHtml(t.team)}</span>
           <span class="chip-count">${t.swimmerKeys.size}명</span>
         </button>
       `;
@@ -359,8 +359,8 @@ function renderEntryTeamChipsAndToolbar() {
   const teamSelect = document.getElementById("compTeamSelect");
   if (teamSelect) {
     teamSelect.innerHTML = `
-      <option value="all">🌐 전체 대회 출전선수 (${data.totalSwimmers}명)</option>
-      <option value="other_all">⚔️ 타팀 전체 (${data.swimmers.filter(s => !s.isOurTeam).length}명)</option>
+      <option value="all">전체 대회 출전선수 (${data.totalSwimmers}명)</option>
+      <option value="other_all">타팀 전체 (${data.swimmers.filter(s => !s.isOurTeam).length}명)</option>
       ${data.teams.map(t => `<option value="${escapeHtml(t.team)}">${escapeHtml(t.team)} (${t.swimmerKeys.size}명 / ${t.indivEntries}출전)</option>`).join("")}
     `;
     teamSelect.value = selectedTeamFilter;
@@ -411,13 +411,13 @@ function renderSummaryChart() {
 
   const divTitle = currentDivision === "adult" ? "성인부" : "학생부";
   if (summaryTitle) {
-    summaryTitle.textContent = `📊 ${divTitle} 연령대(그룹)·성별·종목 출전 요약 — ${scopeLabel}`;
+    summaryTitle.textContent = `${divTitle} 연령대(그룹)·성별·종목 출전 요약 — ${scopeLabel}`;
   }
   if (maleTitle) {
-    maleTitle.textContent = `👨 남성 출전 요약 (${selectedTeamFilter === "all" ? "전체" : selectedTeamFilter === "other_all" ? "타팀 전체" : selectedTeamFilter})`;
+    maleTitle.textContent = `남성 출전 요약 (${selectedTeamFilter ==="all" ? "전체" : selectedTeamFilter === "other_all" ? "타팀 전체" : selectedTeamFilter})`;
   }
   if (femaleTitle) {
-    femaleTitle.textContent = `👩 여성 출전 요약 (${selectedTeamFilter === "all" ? "전체" : selectedTeamFilter === "other_all" ? "타팀 전체" : selectedTeamFilter})`;
+    femaleTitle.textContent = `여성 출전 요약 (${selectedTeamFilter ==="all" ? "전체" : selectedTeamFilter === "other_all" ? "타팀 전체" : selectedTeamFilter})`;
   }
 
   if (chartLegend) {
@@ -754,7 +754,7 @@ function renderSwimmersDetailTable() {
       : selectedTeamFilter === "other_all"
         ? "타팀 전체 출전선수"
         : `[${selectedTeamFilter}] 출전선수`;
-    titleEl.textContent = `📋 ${scopeName} 명단 (${list.length}명 표시 중 / 전체 ${data.totalSwimmers}명)`;
+    titleEl.textContent = `${scopeName} 명단 (${list.length}명 표시 중 / 전체 ${data.totalSwimmers}명)`;
   }
 
   if (list.length === 0) {
@@ -825,7 +825,7 @@ function renderSwimmersDetailTable() {
 }
 
 // ==========================================================================
-// ⏱️ TAB 2: 진행 요약 (학생부: 2번, 4번, 5-2번, 5-3번 시각화·표 / 성인부: 추후 업데이트 예정)
+// <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> TAB 2: 진행 요약 (학생부: 2번, 4번, 5-2번, 5-3번 시각화·표 / 성인부: 추후 업데이트 예정)
 // ==========================================================================
 
 function renderAdultProgressSummaryView(container) {
@@ -914,29 +914,29 @@ function renderAdultProgressSummaryView(container) {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>⏱️ 1. 성인부 전체 타임라인 요약 (08:30 ~ 13:31)</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 1. 성인부 전체 타임라인 요약 (08:30 ~ 13:31)</h3>
           <span class="progress-sec-sub">2026년 10월 25일(일) · 총 141경기 (개인전 131경기 + 단체전 10경기) 및 공식 휴게 3회 실측·일정 복원 기준</span>
         </div>
       </div>
 
       <div class="kpi-grid-4">
         <div class="kpi-stat-card highlight-blue">
-          <span class="kpi-label">🏁 전체 대회 소요 시간</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> 전체 대회 소요 시간</span>
           <span class="kpi-value">5시간 01분 00초</span>
           <span class="kpi-sub">08:30:00 ~ 13:31:00 (총 18,060초)</span>
         </div>
         <div class="kpi-stat-card">
-          <span class="kpi-label">🏊 순수 경기 진행 시간</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 순수 경기 진행 시간</span>
           <span class="kpi-value">3시간 44분 44초</span>
           <span class="kpi-sub">총 13,484초 · 141경기 (경기당 평균 01:36)</span>
         </div>
         <div class="kpi-stat-card highlight-emerald">
-          <span class="kpi-label">☕ 총 휴게 시간 (3회 합산)</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 총 휴게 시간 (3회 합산)</span>
           <span class="kpi-value">1시간 16분 16초</span>
           <span class="kpi-sub">개회식 29분 49초 + 중식·휴식 31분 27초 + 혼성계영 전 15분</span>
         </div>
         <div class="kpi-stat-card">
-          <span class="kpi-label">⚡ 개인전 vs 단체전 평균</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg> 개인전 vs 단체전 평균</span>
           <span class="kpi-value">01:31 / 02:38</span>
           <span class="kpi-sub">개인 131경기(90.9초) · 단체 10경기(158.0초)</span>
         </div>
@@ -945,7 +945,7 @@ function renderAdultProgressSummaryView(container) {
       <!-- 타임라인 구성 비율 바 -->
       <div class="timeline-ratio-wrap">
         <div class="timeline-ratio-title">
-          <span>🕒 시간대별 진행 구성 비율 (08:30 ~ 13:31, 총 301분)</span>
+          <span> 시간대별 진행 구성 비율 (08:30 ~ 13:31, 총 301분)</span>
           <span>순수 경기 74.7% (224.7분) · 휴게 25.3% (76.3분)</span>
         </div>
         <div class="timeline-ratio-bar">
@@ -989,28 +989,28 @@ function renderAdultProgressSummaryView(container) {
               <td style="text-align:center; color:#94a3b8;">-</td>
             </tr>
             <tr style="background:#f0fdf4;">
-              <td style="text-align:left; font-weight:800; color:#15803d;">☕ 휴게 1 (개회식 및 정비)</td>
+              <td style="text-align:left; font-weight:800; color:#15803d;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 1 (개회식 및 정비)</td>
               <td style="text-align:center; font-weight:700;">#35 배영 종료 후 (09:42:49 ~ 10:12:38)</td>
               <td style="text-align:center; font-weight:800; color:#15803d;">29분 49초 (1,789초)</td>
               <td style="text-align:center; color:#94a3b8;">-</td>
               <td style="text-align:center; color:#94a3b8;">-</td>
             </tr>
             <tr style="background:#f0fdf4;">
-              <td style="text-align:left; font-weight:800; color:#15803d;">☕ 휴게 2 (중식 및 휴식)</td>
+              <td style="text-align:left; font-weight:800; color:#15803d;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 2 (중식 및 휴식)</td>
               <td style="text-align:center; font-weight:700;">#83 핀자유형 종료 후 (11:18:32 ~ 11:50:00)</td>
               <td style="text-align:center; font-weight:800; color:#15803d;">31분 27초 (1,887초)</td>
               <td style="text-align:center; color:#94a3b8;">-</td>
               <td style="text-align:center; color:#94a3b8;">-</td>
             </tr>
             <tr style="background:#f0fdf4;">
-              <td style="text-align:left; font-weight:800; color:#15803d;">☕ 휴게 3 (혼성 핀계영 300m 준비)</td>
+              <td style="text-align:left; font-weight:800; color:#15803d;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 3 (혼성 핀계영 300m 준비)</td>
               <td style="text-align:center; font-weight:700;">#139 자유형 종료 후 (13:07:00 ~ 13:22:00)</td>
               <td style="text-align:center; font-weight:800; color:#15803d;">15분 00초 (900초)</td>
               <td style="text-align:center; color:#94a3b8;">-</td>
               <td style="text-align:center; color:#94a3b8;">-</td>
             </tr>
             <tr style="background:#f0f9ff;">
-              <td style="text-align:left; font-weight:900; color:#0369a1;">🏊 순수 경기 진행 시간</td>
+              <td style="text-align:left; font-weight:900; color:#0369a1;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 순수 경기 진행 시간</td>
               <td style="text-align:center; font-weight:700;">휴게 3회 (76분 16초) 제외</td>
               <td style="text-align:center; font-weight:900; color:#0369a1;">3시간 44분 44초 (13,484초)</td>
               <td style="text-align:center; font-weight:900; color:#0369a1;">141경기</td>
@@ -1041,7 +1041,7 @@ function renderAdultProgressSummaryView(container) {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>🌊 2. 영법별(종목별) 평균 소요시간</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 2. 영법별(종목별) 평균 소요시간</h3>
           <span class="progress-sec-sub">자유형(70.0초) &lt; 평영(80.0초) &lt; 핀자유형(83.5초) &lt; 접영(83.6초) &lt; 배영(122.8초) &lt; 핀접영(126.4초, 개시 대기 제외 시 84.1초)</span>
         </div>
       </div>
@@ -1049,7 +1049,7 @@ function renderAdultProgressSummaryView(container) {
       <div class="charts-two-col">
         <div class="hbar-chart-box">
           <h4 class="hbar-chart-title">
-            <span>📊 개인전 50m 6종목 평균 소요시간 비교</span>
+            <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> 개인전 50m 6종목 평균 소요시간 비교</span>
             <span style="font-size:11.5px; color:#64748b;">개인전 전체 평균 90.9초 (01:31)</span>
           </h4>
           <div class="hbar-list">
@@ -1088,7 +1088,7 @@ function renderAdultProgressSummaryView(container) {
 
         <div class="hbar-chart-box">
           <h4 class="hbar-chart-title">
-            <span>🤝 단체전 3종목 평균 소요시간 비교</span>
+            <span> 단체전 3종목 평균 소요시간 비교</span>
             <span style="font-size:11.5px; color:#64748b;">단체전 전체 평균 158.0초 (02:38)</span>
           </h4>
           <div class="hbar-list">
@@ -1208,14 +1208,14 @@ function renderAdultProgressSummaryView(container) {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>🏊 3. 그룹 × 영법 상세 매트릭스 (단위: 평균 초)</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 3. 그룹 × 영법 상세 매트릭스 (단위: 평균 초)</h3>
           <span class="progress-sec-sub">성인부 1그룹(20대) ~ 6그룹(70대 이상) 구간별 · 6대 개인 종목 평균 소요시간 비교</span>
         </div>
       </div>
 
       <div class="group-stroke-vchart-wrap">
         <div class="vchart-top-bar">
-          <strong style="font-size:13.5px; color:#0f172a;">📊 성인부 연령대 그룹별 · 6대 개인 종목 평균 소요시간 비교 그래프 (단위: 초)</strong>
+          <strong style="font-size:13.5px; color:#0f172a;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> 성인부 연령대 그룹별 · 6대 개인 종목 평균 소요시간 비교 그래프 (단위: 초)</strong>
           <div class="vchart-legend">
             <span><i class="tl-dot" style="background:#9333ea;"></i>핀접영 50m</span>
             <span><i class="tl-dot" style="background:#16a34a;"></i>배영 50m</span>
@@ -1271,7 +1271,7 @@ function renderAdultProgressSummaryView(container) {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>🚻 4. 성별 개인전 평균 소요시간</h3>
+          <h3> 4. 성별 개인전 평균 소요시간</h3>
           <span class="progress-sec-sub">남자 01:31 (90.6초) vs 여자 01:31 (91.1초) — 성별 간 차이는 0.5초 이내로 완전히 동일한 템포로 진행</span>
         </div>
       </div>
@@ -1279,17 +1279,17 @@ function renderAdultProgressSummaryView(container) {
       <div class="charts-two-col">
         <div class="hbar-chart-box">
           <h4 class="hbar-chart-title">
-            <span>📊 성별 개인전 전체 평균 소요시간 비교</span>
+            <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> 성별 개인전 전체 평균 소요시간 비교</span>
             <span style="font-size:11.5px; color:#64748b;">차이 0.5초 (동일)</span>
           </h4>
           <div class="hbar-list">
             <div class="hbar-row">
-              <span class="hbar-label">👨 남자 (70경기)</span>
+              <span class="hbar-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> 남자 (70경기)</span>
               <div class="hbar-track"><div class="hbar-fill" style="width: 88.0%; background:#0284c7;">총 1시간 45분 45초 (6,345초)</div></div>
               <span class="hbar-val">01:31 (90.6s)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">👩 여자 (61경기)</span>
+              <span class="hbar-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> 여자 (61경기)</span>
               <div class="hbar-track"><div class="hbar-fill" style="width: 88.5%; background:#ec4899;">총 1시간 32분 39초 (5,559초)</div></div>
               <span class="hbar-val">01:31 (91.1s)</span>
             </div>
@@ -1297,7 +1297,7 @@ function renderAdultProgressSummaryView(container) {
         </div>
 
         <div class="hbar-chart-box" style="display:flex; flex-direction:column; justify-content:center; gap:8px;">
-          <h4 class="hbar-chart-title" style="margin-bottom:4px;">💡 성인부 진행 핵심 결론</h4>
+          <h4 class="hbar-chart-title" style="margin-bottom:4px;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg> 성인부 진행 핵심 결론</h4>
           <p style="margin:0; font-size:13px; color:#334155; line-height:1.6; font-weight:600;">
             • <strong>남자 (70경기)</strong>: 평균 <strong>01:31 (90.6초)</strong> / <strong>여자 (61경기)</strong>: 평균 <strong>01:31 (91.1초)</strong><br>
             • 11:50 휴게 종료 후 3부(#84~#139) 평영·혼계영·자유형 56경기가 지연 없이 정시 페이스로 진행되었으며, 13:07~13:22 15분 휴식 후 혼성 핀계영 300m 2경기를 끝으로 <strong>13:31에 전 경기가 성황리에 종료</strong>되었습니다.
@@ -1431,29 +1431,29 @@ function renderProgressSummaryView() {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>⏱️ 1. 학생부 전체 타임라인 요약 (08:30 ~ 17:05)</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 1. 학생부 전체 타임라인 요약 (08:30 ~ 17:05)</h3>
           <span class="progress-sec-sub">2026년 10월 24일(토) · 총 232경기 (개인전 220경기 + 단체전 12경기) 및 공식 휴게 2회 실측 기준</span>
         </div>
       </div>
 
       <div class="kpi-grid-4">
         <div class="kpi-stat-card highlight-blue">
-          <span class="kpi-label">🏁 전체 대회 소요 시간</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> 전체 대회 소요 시간</span>
           <span class="kpi-value">8시간 35분 00초</span>
           <span class="kpi-sub">08:30:00 ~ 17:05:00 (총 30,900초)</span>
         </div>
         <div class="kpi-stat-card">
-          <span class="kpi-label">🏊 순수 경기 진행 시간</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 순수 경기 진행 시간</span>
           <span class="kpi-value">7시간 02분 22초</span>
           <span class="kpi-sub">총 25,342초 · 232경기 (경기당 평균 01:49)</span>
         </div>
         <div class="kpi-stat-card highlight-emerald">
-          <span class="kpi-label">☕ 총 휴게 시간 (2회 합산)</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 총 휴게 시간 (2회 합산)</span>
           <span class="kpi-value">1시간 32분 38초</span>
           <span class="kpi-sub">개회식·중식 78분 17초 + 혼계영 준비 14분 21초</span>
         </div>
         <div class="kpi-stat-card">
-          <span class="kpi-label">⚡ 개인전 vs 단체전 평균</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg> 개인전 vs 단체전 평균</span>
           <span class="kpi-value">01:34 / 06:22</span>
           <span class="kpi-sub">개인 220경기(94.3초) · 단체 12경기(382.1초)</span>
         </div>
@@ -1462,7 +1462,7 @@ function renderProgressSummaryView() {
       <!-- 타임라인 구성 비율 바 -->
       <div class="timeline-ratio-wrap">
         <div class="timeline-ratio-title">
-          <span>🕒 시간대별 진행 구성 비율 (08:30 ~ 17:05, 총 515분)</span>
+          <span> 시간대별 진행 구성 비율 (08:30 ~ 17:05, 총 515분)</span>
           <span>순수 경기 82.0% (422.4분) · 휴게 18.0% (92.6분)</span>
         </div>
         <div class="timeline-ratio-bar">
@@ -1502,21 +1502,21 @@ function renderProgressSummaryView() {
               <td style="text-align:center; color:#94a3b8;">-</td>
             </tr>
             <tr style="background:#f0fdf4;">
-              <td style="text-align:left; font-weight:800; color:#15803d;">☕ 휴게 1 (개회식·중식)</td>
+              <td style="text-align:left; font-weight:800; color:#15803d;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 1 (개회식·중식)</td>
               <td style="text-align:center; font-weight:700;">#55 종료 후 (10:41:17 ~ 11:59:34)</td>
               <td style="text-align:center; font-weight:800; color:#15803d;">1시간 18분 17초 (4,697초)</td>
               <td style="text-align:center; color:#94a3b8;">-</td>
               <td style="text-align:center; color:#94a3b8;">-</td>
             </tr>
             <tr style="background:#f0fdf4;">
-              <td style="text-align:left; font-weight:800; color:#15803d;">☕ 휴게 2 (혼계영 준비)</td>
+              <td style="text-align:left; font-weight:800; color:#15803d;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> 휴게 2 (혼계영 준비)</td>
               <td style="text-align:center; font-weight:700;">#226 종료 후 (16:17:04 ~ 16:31:25)</td>
               <td style="text-align:center; font-weight:800; color:#15803d;">14분 21초 (861초)</td>
               <td style="text-align:center; color:#94a3b8;">-</td>
               <td style="text-align:center; color:#94a3b8;">-</td>
             </tr>
             <tr style="background:#f0f9ff;">
-              <td style="text-align:left; font-weight:900; color:#0369a1;">🏊 순수 경기 진행 시간</td>
+              <td style="text-align:left; font-weight:900; color:#0369a1;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 순수 경기 진행 시간</td>
               <td style="text-align:center; font-weight:700;">휴게 2회 (92분 38초) 제외</td>
               <td style="text-align:center; font-weight:900; color:#0369a1;">7시간 02분 22초 (25,342초)</td>
               <td style="text-align:center; font-weight:900; color:#0369a1;">232경기</td>
@@ -1547,7 +1547,7 @@ function renderProgressSummaryView() {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>🌊 2. 영법별(종목별) 평균 소요시간</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 2. 영법별(종목별) 평균 소요시간</h3>
           <span class="progress-sec-sub">자유형(83.9초) &lt; 평영(96.3초) &lt; 접영(98.3초) &lt; 배영(105.7초) — 배영은 수중 입수·손잡이 정렬로 약 15~22초 추가 소요</span>
         </div>
       </div>
@@ -1556,7 +1556,7 @@ function renderProgressSummaryView() {
       <div class="charts-two-col">
         <div class="hbar-chart-box">
           <h4 class="hbar-chart-title">
-            <span>📊 개인전 50m 영법별 평균 소요시간 비교</span>
+            <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> 개인전 50m 영법별 평균 소요시간 비교</span>
             <span style="font-size:11.5px; color:#64748b;">전체 평균 94.3초 (01:34)</span>
           </h4>
           <div class="hbar-list">
@@ -1585,7 +1585,7 @@ function renderProgressSummaryView() {
 
         <div class="hbar-chart-box">
           <h4 class="hbar-chart-title">
-            <span>🤝 단체전 200m 종목별 평균 소요시간 비교</span>
+            <span> 단체전 200m 종목별 평균 소요시간 비교</span>
             <span style="font-size:11.5px; color:#64748b;">전체 평균 382.1초 (06:22)</span>
           </h4>
           <div class="hbar-list">
@@ -1681,7 +1681,7 @@ function renderProgressSummaryView() {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>👦👧 3. 그룹 × 영법 상세 매트릭스 (단위: 평균 초)</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> 3. 그룹 × 영법 상세 매트릭스 (단위: 평균 초)</h3>
           <span class="progress-sec-sub">저학년(1~3그룹, 평균 104~110초) 대비 고학년·중등(4~7그룹, 평균 84~91초) 구간에서 경기당 약 20~25초 단축</span>
         </div>
       </div>
@@ -1689,7 +1689,7 @@ function renderProgressSummaryView() {
       <!-- 그룹 × 영법 세로 비교 막대그래프 -->
       <div class="group-stroke-vchart-wrap">
         <div class="vchart-top-bar">
-          <strong style="font-size:13.5px; color:#0f172a;">📊 연령대 그룹별 · 4대 영법별 평균 소요시간 비교 그래프 (단위: 초)</strong>
+          <strong style="font-size:13.5px; color:#0f172a;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> 연령대 그룹별 · 4대 영법별 평균 소요시간 비교 그래프 (단위: 초)</strong>
           <div class="vchart-legend">
             <span><i class="tl-dot" style="background:#e11d48;"></i>접영 50m</span>
             <span><i class="tl-dot" style="background:#16a34a;"></i>배영 50m</span>
@@ -1740,7 +1740,7 @@ function renderProgressSummaryView() {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>🚻 4. 성별 개인전 평균 소요시간</h3>
+          <h3> 4. 성별 개인전 평균 소요시간</h3>
           <span class="progress-sec-sub">남자 01:35 (94.9초) vs 여자 01:34 (93.5초) — 성별 간 차이는 1.4초 이내로 동일하며 연령대와 영법이 핵심 변수</span>
         </div>
       </div>
@@ -1748,17 +1748,17 @@ function renderProgressSummaryView() {
       <div class="charts-two-col">
         <div class="hbar-chart-box">
           <h4 class="hbar-chart-title">
-            <span>📊 성별 개인전 전체 평균 소요시간 비교</span>
+            <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> 성별 개인전 전체 평균 소요시간 비교</span>
             <span style="font-size:11.5px; color:#64748b;">차이 1.4초 (거의 동일)</span>
           </h4>
           <div class="hbar-list">
             <div class="hbar-row">
-              <span class="hbar-label">👨 남자 (119경기)</span>
+              <span class="hbar-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> 남자 (119경기)</span>
               <div class="hbar-track"><div class="hbar-fill" style="width: 89.5%; background:#0284c7;">총 188분 15초 (11,295초)</div></div>
               <span class="hbar-val">01:35 (94.9s)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">👩 여자 (101경기)</span>
+              <span class="hbar-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> 여자 (101경기)</span>
               <div class="hbar-track"><div class="hbar-fill" style="width: 88.2%; background:#ec4899;">총 157분 28초 (9,448초)</div></div>
               <span class="hbar-val">01:34 (93.5s)</span>
             </div>
@@ -1766,7 +1766,7 @@ function renderProgressSummaryView() {
         </div>
 
         <div class="hbar-chart-box" style="display:flex; flex-direction:column; justify-content:center; gap:8px;">
-          <h4 class="hbar-chart-title" style="margin-bottom:4px;">💡 성별 소요시간 핵심 결론</h4>
+          <h4 class="hbar-chart-title" style="margin-bottom:4px;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg> 성별 소요시간 핵심 결론</h4>
           <p style="margin:0; font-size:13px; color:#334155; line-height:1.6; font-weight:600;">
             • <strong>남자 (119경기)</strong>: 평균 <strong>01:35 (94.9초)</strong><br>
             • <strong>여자 (101경기)</strong>: 평균 <strong>01:34 (93.5초)</strong><br>
@@ -1821,7 +1821,7 @@ function renderProgressSummaryView() {
 
 
 // ==========================================================================
-// 🏅 TAB 3: 결과 분석 (학생부 843건 · 성인부 492건 공식 기록지 100% 통합 분석)
+//  TAB 3: 결과 분석 (학생부 843건 · 성인부 492건 공식 기록지 100% 통합 분석)
 // 공통 5대 섹션:
 //   1. 팀별 점수 및 메달·우승 집계 (경기 진행 재생 가로막대그래프 + 집계표)
 //   2. 우리팀 대회 결과 종합 요약 & 입상 명예의 전당
@@ -1856,9 +1856,9 @@ function getRecordSortHeaderLabel(baseLabel, mode) {
 }
 
 function getRecordSortButtonLabel(mode) {
-  if (mode === "record_asc") return "⏱️ 기록 오름차순 ▲ (적용중)";
-  if (mode === "record_desc") return "⏱️ 기록 내림차순 ▼ (적용중)";
-  return "⏱️ 기록 오름차순 정렬";
+  if (mode === "record_asc") return "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> 기록 오름차순 ▲ (적용중)";
+  if (mode === "record_desc") return "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> 기록 내림차순 ▼ (적용중)";
+  return "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> 기록 오름차순 정렬";
 }
 
 function getSortableRecordSecForSheetRow(row) {
@@ -2243,7 +2243,7 @@ function updateStudentPlaybackControlsDOM() {
 
   if (playBtn) {
     playBtn.classList.toggle("is-playing", isStudentPlaybackRunning);
-    playBtn.innerHTML = isStudentPlaybackRunning ? "⏸️ 일시정지" : "▶️ 재생";
+    playBtn.innerHTML = isStudentPlaybackRunning ? "⏸ 일시정지" : "▶ 재생";
   }
   if (prevBtn) {
     prevBtn.disabled = studentPlaybackRaceIndex <= 0;
@@ -2396,7 +2396,7 @@ function updateStudentHBarChartSmooth(progressVal) {
 
     const teamLabelEl = rowEl.querySelector('[data-role="team-label"]');
     if (teamLabelEl) {
-      teamLabelEl.textContent = `${idx + 1}. ${c.isOurTeam ? "🏊 " : ""}${c.team}`;
+      teamLabelEl.textContent = `${idx + 1}. ${c.isOurTeam ?"" : ""}${c.team}`;
     }
 
     const fillEl = rowEl.querySelector('[data-role="bar-fill"]');
@@ -2452,18 +2452,18 @@ function renderStrokeFirstPlaceLineChartsHtml(divisionKey = "student") {
   const isAdult = divisionKey === "adult";
   const strokeConfigs = isAdult
     ? [
-        { key: "핀접영",   title: "🐬 핀접영 50m — 그룹별 1위 기록",   accent: "#7c3aed", yMin: 20, yMax: 45, yTicks: [20, 25, 30, 35, 40, 45] },
-        { key: "배영",     title: "🌊 배영 50m — 그룹별 1위 기록",     accent: "#16a34a", yMin: 25, yMax: 75, yTicks: [25, 35, 45, 55, 65, 75] },
-        { key: "접영",     title: "🦋 접영 50m — 그룹별 1위 기록",     accent: "#e11d48", yMin: 25, yMax: 50, yTicks: [25, 30, 35, 40, 45, 50] },
-        { key: "핀자유형", title: "🚀 핀자유형 50m — 그룹별 1위 기록", accent: "#0284c7", yMin: 20, yMax: 40, yTicks: [20, 25, 30, 35, 40] },
-        { key: "평영",     title: "🐸 평영 50m — 그룹별 1위 기록",     accent: "#d97706", yMin: 30, yMax: 55, yTicks: [30, 35, 40, 45, 50, 55] },
-        { key: "자유형",   title: "🏊 자유형 50m — 그룹별 1위 기록",   accent: "#2563eb", yMin: 20, yMax: 45, yTicks: [20, 25, 30, 35, 40, 45] }
+        { key: "핀접영",   title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 핀접영 50m — 그룹별 1위 기록",   accent: "#7c3aed", yMin: 20, yMax: 45, yTicks: [20, 25, 30, 35, 40, 45] },
+        { key: "배영",     title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 배영 50m — 그룹별 1위 기록",     accent: "#16a34a", yMin: 25, yMax: 75, yTicks: [25, 35, 45, 55, 65, 75] },
+        { key: "접영",     title: " 접영 50m — 그룹별 1위 기록",     accent: "#e11d48", yMin: 25, yMax: 50, yTicks: [25, 30, 35, 40, 45, 50] },
+        { key: "핀자유형", title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='23 6 13.5 15.5 8.5 10.5 1 18'/><polyline points='17 6 23 6 23 12'/></svg> 핀자유형 50m — 그룹별 1위 기록", accent: "#0284c7", yMin: 20, yMax: 40, yTicks: [20, 25, 30, 35, 40] },
+        { key: "평영",     title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 평영 50m — 그룹별 1위 기록",     accent: "#d97706", yMin: 30, yMax: 55, yTicks: [30, 35, 40, 45, 50, 55] },
+        { key: "자유형",   title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 자유형 50m — 그룹별 1위 기록",   accent: "#2563eb", yMin: 20, yMax: 45, yTicks: [20, 25, 30, 35, 40, 45] }
       ]
     : [
-        { key: "접영",   title: "🦋 접영 50m — 그룹별 1위 기록 (좌상)",   accent: "#e11d48", yMin: 25, yMax: 60, yTicks: [25, 30, 35, 40, 45, 50, 55, 60] },
-        { key: "배영",   title: "🌊 배영 50m — 그룹별 1위 기록 (우상)",   accent: "#16a34a", yMin: 25, yMax: 60, yTicks: [25, 30, 35, 40, 45, 50, 55, 60] },
-        { key: "평영",   title: "🐸 평영 50m — 그룹별 1위 기록 (좌하)",   accent: "#d97706", yMin: 30, yMax: 65, yTicks: [30, 35, 40, 45, 50, 55, 60, 65] },
-        { key: "자유형", title: "🏊 자유형 50m — 그룹별 1위 기록 (우하)", accent: "#2563eb", yMin: 25, yMax: 55, yTicks: [25, 30, 35, 40, 45, 50, 55] }
+        { key: "접영",   title: " 접영 50m — 그룹별 1위 기록 (좌상)",   accent: "#e11d48", yMin: 25, yMax: 60, yTicks: [25, 30, 35, 40, 45, 50, 55, 60] },
+        { key: "배영",   title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 배영 50m — 그룹별 1위 기록 (우상)",   accent: "#16a34a", yMin: 25, yMax: 60, yTicks: [25, 30, 35, 40, 45, 50, 55, 60] },
+        { key: "평영",   title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 평영 50m — 그룹별 1위 기록 (좌하)",   accent: "#d97706", yMin: 30, yMax: 65, yTicks: [30, 35, 40, 45, 50, 55, 60, 65] },
+        { key: "자유형", title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 자유형 50m — 그룹별 1위 기록 (우하)", accent: "#2563eb", yMin: 25, yMax: 55, yTicks: [25, 30, 35, 40, 45, 50, 55] }
       ];
 
   const groups = isAdult ? ADULT_GROUPS : STUDENT_GROUPS;
@@ -2806,7 +2806,7 @@ function renderAllVerifiedSheetRows() {
     : null;
 
   if (titleEl) {
-    titleEl.textContent = `📄 학생부 공식 기록지 원문 전체 데이터 조회 (${list.length}건 표시 중 / 전체 ${VERIFIED_SHEET_RESULTS.length}건)`;
+    titleEl.textContent = `학생부 공식 기록지 원문 전체 데이터 조회 (${list.length}건 표시 중 / 전체 ${VERIFIED_SHEET_RESULTS.length}건)`;
   }
 
   if (activeCols.length === 0) {
@@ -2965,23 +2965,23 @@ function renderResultAnalysisView() {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>📊 1. 학생부 참가 클럽별 점수 및 메달·우승 집계 (전 경기 232레이스 · 843엔트리 공식 결과)</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> 1. 학생부 참가 클럽별 점수 및 메달·우승 집계 (전 경기 232레이스 · 843엔트리 공식 결과)</h3>
           <span class="progress-sec-sub">재생 버튼을 누르면 경기번호가 진행됨(1~232경기)에 따라 19개 클럽의 점수 변화를 보여주며, 우리팀(거제야르)은 주황색 하이라이트, 다른 팀은 파란색 막대로 표시됩니다.</span>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span class="adult-sync-badge is-synced">✅ 공식 기록지 843 / 843건 (100% 반영 완료)</span>
+          <span class="adult-sync-badge is-synced"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> 공식 기록지 843 / 843건 (100% 반영 완료)</span>
         </div>
       </div>
 
       <!-- 경기번호 진행 재생(Playback) 컨트롤 바 -->
       <div class="adult-playback-bar">
         <div class="adult-playback-controls">
-          <button type="button" class="btn-adult-play" id="btnStudentPlaybackToggle">▶️ 재생</button>
-          <button type="button" class="btn-adult-step" id="btnStudentPlaybackReset" title="0번 초기 상태로 이동">⏮️ 처음</button>
+          <button type="button" class="btn-adult-play" id="btnStudentPlaybackToggle">▶ 재생</button>
+          <button type="button" class="btn-adult-step" id="btnStudentPlaybackReset" title="0번 초기 상태로 이동">⏮ 처음</button>
           <button type="button" class="btn-adult-step" id="btnStudentPlaybackPrev" title="한 스텝(1경기) 이전으로 이동">◀ 이전</button>
           <button type="button" class="btn-adult-step" id="btnStudentPlaybackNext" title="한 스텝(1경기) 이후로 이동">다음 ▶</button>
-          <button type="button" class="btn-adult-step" id="btnStudentPlaybackEnd" title="최종 경기로 이동">⏭️ 최종</button>
-          <button type="button" class="btn-adult-mp4" id="btnStudentDownloadMp4" title="유튜브 업로드용 Full HD(1920×1080, 16:9, 60fps) 고화질 MP4 영상으로 다운로드합니다">🎬 HD MP4 저장 (1080p)</button>
+          <button type="button" class="btn-adult-step" id="btnStudentPlaybackEnd" title="최종 경기로 이동">⏭ 최종</button>
+          <button type="button" class="btn-adult-mp4" id="btnStudentDownloadMp4" title="유튜브 업로드용 Full HD(1920×1080, 16:9, 60fps) 고화질 MP4 영상으로 다운로드합니다"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> HD MP4 저장 (1080p)</button>
         </div>
         <div class="adult-playback-slider-wrap">
           <input type="range" class="adult-race-slider" id="studentPlaybackSlider" min="0" max="${STUDENT_TOTAL_RACES}" value="${studentPlaybackRaceIndex}">
@@ -3006,9 +3006,9 @@ function renderResultAnalysisView() {
             <tr>
               <th style="width: 56px; text-align: center;">순위</th>
               <th style="min-width: 140px; text-align: left;">소속 클럽</th>
-              <th style="width: 68px; text-align: center;">🥇 금</th>
-              <th style="width: 68px; text-align: center;">🥈 은</th>
-              <th style="width: 68px; text-align: center;">🥉 동</th>
+              <th style="width: 68px; text-align: center;">1위  금</th>
+              <th style="width: 68px; text-align: center;">2위  은</th>
+              <th style="width: 68px; text-align: center;">3위  동</th>
               <th style="width: 72px; text-align: center;">4~6위</th>
               <th style="width: 92px; text-align: center;">개인전 우승</th>
               <th style="width: 92px; text-align: center;">단체전 우승</th>
@@ -3028,7 +3028,7 @@ function renderResultAnalysisView() {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>📈 2. 학생부 영법별 · 연령대 그룹별 1위 기록 추이 (단위: 초)</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg> 2. 학생부 영법별 · 연령대 그룹별 1위 기록 추이 (단위: 초)</h3>
           <span class="progress-sec-sub">가로축: 연령대(1그룹~7그룹) · 세로축: 1위 기록(초) · 좌상(접영) / 우상(배영) / 좌하(평영) / 우하(자유형) 전 종목 공식 기록 완비</span>
         </div>
       </div>
@@ -3043,29 +3043,29 @@ function renderResultAnalysisView() {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>🏅 3. 우리팀 (거제야르) 학생부 대회 결과 종합 요약 & 명예의 전당</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 3. 우리팀 (거제야르) 학생부 대회 결과 종합 요약 & 명예의 전당</h3>
           <span class="progress-sec-sub">${escapeHtml(STUDENT_SHEET_META.scoringRuleIndiv)} / ${escapeHtml(STUDENT_SHEET_META.scoringRuleRelay)}</span>
         </div>
       </div>
 
       <div class="kpi-grid-4">
         <div class="kpi-stat-card highlight-blue">
-          <span class="kpi-label">🏆 우리팀 총 획득 점수 (전 경기 공식)</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> 우리팀 총 획득 점수 (전 경기 공식)</span>
           <span class="kpi-value">총 39점 (클럽 12위)</span>
           <span class="kpi-sub">개인전 <strong>37점</strong> + 단체전 <strong>2점</strong> (전체 19개 클럽 중 12위)</span>
         </div>
         <div class="kpi-stat-card highlight-amber">
-          <span class="kpi-label">🥈 메달 및 입상 (1~6위 득점)</span>
+          <span class="kpi-label">2위  메달 및 입상 (1~6위 득점)</span>
           <span class="kpi-value">총 12건 입상</span>
-          <span class="kpi-sub">🥈은 3 · 🥉동 2 · 4~6위 7건 (개인 11건 + 단체 1건)</span>
+          <span class="kpi-sub">2위 은 3 · 3위 동 2 · 4~6위 7건 (개인 11건 + 단체 1건)</span>
         </div>
         <div class="kpi-stat-card highlight-emerald">
-          <span class="kpi-label">📊 출전 및 완주 현황</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> 출전 및 완주 현황</span>
           <span class="kpi-value">53출전 (완주 42건)</span>
           <span class="kpi-sub">개인 49출전(완주 39) + 단체 4출전(완주 3)</span>
         </div>
         <div class="kpi-stat-card highlight-purple">
-          <span class="kpi-label">🌟 멀티 메달·다득점 에이스</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> 멀티 메달·다득점 에이스</span>
           <span class="kpi-value">정채윤 10점 · 이선우 7점</span>
           <span class="kpi-sub">정채윤(평영·자유형 은2) · 이선우(배영 은+자유형 5위)</span>
         </div>
@@ -3075,12 +3075,12 @@ function renderResultAnalysisView() {
       <div class="charts-two-col">
         <div class="hbar-chart-box">
           <h4 class="hbar-chart-title">
-            <span>🌟 우리팀 (거제야르) 선수별 득점 기여도</span>
+            <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> 우리팀 (거제야르) 선수별 득점 기여도</span>
             <span style="font-size:11.5px; color:#0284c7;">총 39점 (개인 37점 + 단체 2점)</span>
           </h4>
           <div class="hbar-list">
             <div class="hbar-row">
-              <span class="hbar-label">🥈🥈 정채윤 (여7)</span>
+              <span class="hbar-label">2위 2위  정채윤 (여7)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 100%; background:#0284c7;"></div>
                 <span class="hbar-bar-text">평영 2위(5점) + 자유형 2위(5점)</span>
@@ -3088,7 +3088,7 @@ function renderResultAnalysisView() {
               <span class="hbar-val">10점 (은2)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥈🏅 이선우 (남7)</span>
+              <span class="hbar-label">2위 <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 이선우 (남7)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 70%; background:#2563eb;"></div>
                 <span class="hbar-bar-text">배영 2위(5점) + 자유형 5위(2점)</span>
@@ -3096,7 +3096,7 @@ function renderResultAnalysisView() {
               <span class="hbar-val">7점 (은1·5위)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥉 김서윤 (여5)</span>
+              <span class="hbar-label">3위  김서윤 (여5)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 40%; background:#d97706;"></div>
                 <span class="hbar-bar-text">평영 50m 3위 (48"02)</span>
@@ -3104,7 +3104,7 @@ function renderResultAnalysisView() {
               <span class="hbar-val">4점 (동1)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥉 안서윤 (여7)</span>
+              <span class="hbar-label">3위  안서윤 (여7)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 40%; background:#d97706;"></div>
                 <span class="hbar-bar-text">자유형 50m 3위 (33"68)</span>
@@ -3112,7 +3112,7 @@ function renderResultAnalysisView() {
               <span class="hbar-val">4점 (동1)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🏅 이은서 (여5)</span>
+              <span class="hbar-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 이은서 (여5)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 30%; background:#0d9488;"></div>
                 <span class="hbar-bar-text">배영 50m 4위 (43"51)</span>
@@ -3120,7 +3120,7 @@ function renderResultAnalysisView() {
               <span class="hbar-val">3점 (4위)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🏅 손민재 (남4)</span>
+              <span class="hbar-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 손민재 (남4)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 30%; background:#0d9488;"></div>
                 <span class="hbar-bar-text">자유형 50m 4위 (35"93)</span>
@@ -3128,7 +3128,7 @@ function renderResultAnalysisView() {
               <span class="hbar-val">3점 (+계영)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🏅 류다윤 (여5)</span>
+              <span class="hbar-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 류다윤 (여5)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 30%; background:#0d9488;"></div>
                 <span class="hbar-bar-text">자유형 50m 4위 (35"42)</span>
@@ -3136,7 +3136,7 @@ function renderResultAnalysisView() {
               <span class="hbar-val">3점 (4위)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🏅 한예진 (여5)</span>
+              <span class="hbar-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 한예진 (여5)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 20%; background:#6366f1;"></div>
                 <span class="hbar-bar-text">평영 50m 5위 (49"54)</span>
@@ -3144,7 +3144,7 @@ function renderResultAnalysisView() {
               <span class="hbar-val">2점 (5위)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🤝 남초 계영팀</span>
+              <span class="hbar-label"> 남초 계영팀</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 20%; background:#7c3aed;"></div>
                 <span class="hbar-bar-text">배건우·손민재·양서진·김루민</span>
@@ -3152,7 +3152,7 @@ function renderResultAnalysisView() {
               <span class="hbar-val">2점 (6위)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🏅 이설하 (여2)</span>
+              <span class="hbar-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 이설하 (여2)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 15%; background:#ec4899;"></div>
                 <span class="hbar-bar-text">배영 50m 6위 (01'01"15)</span>
@@ -3164,7 +3164,7 @@ function renderResultAnalysisView() {
 
         <div class="hbar-chart-box" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
           <div>
-            <h4 class="hbar-chart-title" style="margin-bottom:8px;">💡 거제야르 학생부 공식 결과 핵심 인사이트</h4>
+            <h4 class="hbar-chart-title" style="margin-bottom:8px;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg> 거제야르 학생부 공식 결과 핵심 인사이트</h4>
             <ul style="margin:0; padding-left:18px; font-size:12.8px; color:#334155; line-height:1.72; font-weight:600;">
               <li><strong>여7 · 남7 중등 그룹 멀티 메달 맹활약 (21점 합작)</strong>: 여7 <strong>정채윤</strong> 선수가 평영 2위(5점)·자유형 2위(5점)로 <strong>팀 내 최다 10점(은메달 2개)</strong>을 기록했고, 여7 <strong>안서윤</strong>(자유형 3위·4점), 남7 <strong>이선우</strong>(배영 2위·5점 + 자유형 5위·2점)가 힘을 보태며 7그룹에서만 21점을 쓸어담았습니다.</li>
               <li><strong>여5 주력 그룹 4명 전원 득점 (12점 합작)</strong>: 여5 평영에서 <strong>김서윤(3위·4점)·한예진(5위·2점)</strong>이 동반 입상하고, 여5 배영 <strong>이은서(4위·3점)</strong>, 여5 자유형 <strong>류다윤(4위·3점)</strong>까지 고루 입상하며 탄탄한 중학년 전력을 입증했습니다.</li>
@@ -3176,7 +3176,7 @@ function renderResultAnalysisView() {
 
       <!-- 입상 12건 카드 그리드 -->
       <div style="margin-bottom: 6px; font-size:13.5px; font-weight:800; color:#0f172a;">
-        🎖️ 우리팀 (거제야르) 입상 및 득점(1~6위) 명예의 전당 (총 12건 · 39점)
+        <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 우리팀 (거제야르) 입상 및 득점(1~6위) 명예의 전당 (총 12건 · 39점)
       </div>
       <div class="podium-grid-cards">
         ${podiumCardsHtml}
@@ -3191,7 +3191,7 @@ function renderResultAnalysisView() {
 }
 
 // ==========================================================================
-// 🏅 성인부 (25일) 결과 분석: 공식 기록지 492건 완비 + 경기 진행 재생 + 우리팀 하이라이트 + 1위 추이 + 상세분석
+//  성인부 (25일) 결과 분석: 공식 기록지 492건 완비 + 경기 진행 재생 + 우리팀 하이라이트 + 1위 추이 + 상세분석
 // ==========================================================================
 const ADULT_RESULTS_STORAGE_KEY = "gmdc_adult_results_2026_official_v1";
 const ADULT_RESULTS_FIRESTORE_COL = "attendance";
@@ -3313,10 +3313,10 @@ function updateAdultSyncBadgeDOM() {
     badge.textContent = "⏳ 로컬 즉시 반영됨 · DB 동기화 중...";
   } else if (adultSyncState === "offline") {
     badge.classList.add("is-offline");
-    badge.textContent = "📴 로컬 저장 완료 (인터넷 연결 시 자동 동기화)";
+    badge.textContent = "로컬 저장 완료 (인터넷 연결 시 자동 동기화)";
   } else {
     badge.classList.add("is-synced");
-    badge.textContent = "✅ 공식 기록지 492 / 492건 완비 · 실시간 동기화";
+    badge.textContent = "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> 공식 기록지 492 / 492건 완비 · 실시간 동기화";
   }
 }
 
@@ -3728,7 +3728,7 @@ function updateAdultPlaybackControlsDOM() {
 
   if (playBtn) {
     playBtn.classList.toggle("is-playing", isAdultPlaybackRunning);
-    playBtn.innerHTML = isAdultPlaybackRunning ? "⏸️ 일시정지" : "▶️ 재생";
+    playBtn.innerHTML = isAdultPlaybackRunning ? "⏸ 일시정지" : "▶ 재생";
   }
   if (prevBtn) {
     prevBtn.disabled = adultPlaybackRaceIndex <= 0;
@@ -3883,7 +3883,7 @@ function updateAdultHBarChartSmooth(progressVal) {
 
     const teamLabelEl = rowEl.querySelector('[data-role="team-label"]');
     if (teamLabelEl) {
-      teamLabelEl.textContent = `${idx + 1}. ${c.isOurTeam ? "🏊 " : ""}${c.team}`;
+      teamLabelEl.textContent = `${idx + 1}. ${c.isOurTeam ?"" : ""}${c.team}`;
     }
 
     const fillEl = rowEl.querySelector('[data-role="bar-fill"]');
@@ -3947,7 +3947,7 @@ function renderAdultStandingsAndChartForCurrentStep() {
 }
 
 // ==========================================================================
-// 🎬 유튜브용 Full HD (1920×1080 · 16:9 · 60fps) MP4 애니메이션 생성 및 다운로드 엔진
+//  유튜브용 Full HD (1920×1080 · 16:9 · 60fps) MP4 애니메이션 생성 및 다운로드 엔진
 // ==========================================================================
 let isMp4Exporting = false;
 let mp4MuxerModPromise = null;
@@ -4019,8 +4019,8 @@ function renderBarRaceFrameToCanvas(ctx, cfg) {
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   const mainTitle = isAdult
-    ? "🏆 2026 제19회 거제시장배 전국마스터즈 — 성인부(10.25) 클럽 점수 추이"
-    : "🏆 2026 제19회 거제시장배 전국마스터즈 — 학생부(10.24) 클럽 점수 추이";
+    ? "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M6 9H4.5a2.5 2.5 0 0 1 0-5H6'/><path d='M18 9h1.5a2.5 2.5 0 0 0 0-5H18'/><path d='M4 22h16'/><path d='M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22'/><path d='M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22'/><path d='M18 2H6v7a6 6 0 0 0 12 0V2Z'/></svg> 2026 제19회 거제시장배 전국마스터즈 — 성인부(10.25) 클럽 점수 추이"
+    : "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M6 9H4.5a2.5 2.5 0 0 1 0-5H6'/><path d='M18 9h1.5a2.5 2.5 0 0 0 0-5H18'/><path d='M4 22h16'/><path d='M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22'/><path d='M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22'/><path d='M18 2H6v7a6 6 0 0 0 12 0V2Z'/></svg> 2026 제19회 거제시장배 전국마스터즈 — 학생부(10.24) 클럽 점수 추이";
   ctx.fillText(mainTitle, 56, 64);
 
   // 우측 경기 진행 상태 배지
@@ -4463,16 +4463,16 @@ async function exportStandingsAnimationMp4(divisionKey = "student") {
       : `2026_거제시장배_학생부_클럽점수추이_${canvasH}p_HD.${fileExt}`;
 
     triggerBlobDownload(mp4Blob, filename);
-    setBtnState(`✅ ${canvasH}p HD 완료 (${sizeMb}MB)`, false);
+    setBtnState(`<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> ${canvasH}p HD 완료 (${sizeMb}MB)`, false);
     setTimeout(() => {
       if (!isMp4Exporting) {
-        setBtnState("🎬 HD MP4 저장 (1080p)", false);
+        setBtnState("<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><circle cx='8.5' cy='8.5' r='1.5'/><polyline points='21 15 16 10 5 21'/></svg> HD MP4 저장 (1080p)", false);
       }
     }, 3200);
   } catch (err) {
     console.error("[MP4Export] Error:", err);
     alert("HD MP4 영상 생성 중 오류가 발생했습니다: " + (err?.message || err));
-    setBtnState("🎬 HD MP4 저장 (1080p)", false);
+    setBtnState("<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><circle cx='8.5' cy='8.5' r='1.5'/><polyline points='21 15 16 10 5 21'/></svg> HD MP4 저장 (1080p)", false);
   } finally {
     isMp4Exporting = false;
   }
@@ -4498,8 +4498,8 @@ function renderAdultPodiumCardsDOM() {
           ? "is-bronze"
           : "is-top6";
     const teamPill = item.team === "거제몽꾸"
-      ? `<span class="team-tag-pill mongkku">🟠 거제몽꾸</span>`
-      : `<span class="team-tag-pill yareu">🔵 거제야르</span>`;
+      ? `<span class="team-tag-pill mongkku"><span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#f97316;vertical-align:middle;margin-right:3px;"></span> 거제몽꾸</span>`
+      : `<span class="team-tag-pill yareu"><span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#0284c7;vertical-align:middle;margin-right:3px;"></span> 거제야르</span>`;
 
     return `
       <div class="podium-spot-card ${cardCls}">
@@ -4715,7 +4715,7 @@ function renderAdultScheduleTableRows() {
     : null;
 
   if (titleEl) {
-    titleEl.textContent = `📋 성인부 공식 기록지 원문 전체 데이터 조회 (${list.length}건 표시 중 / 전체 ${totalCount}건)`;
+    titleEl.textContent = `성인부 공식 기록지 원문 전체 데이터 조회 (${list.length}건 표시 중 / 전체 ${totalCount}건)`;
   }
 
   if (activeCols.length === 0) {
@@ -4831,24 +4831,24 @@ function renderAdultResultAnalysisView(container) {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>📊 1. 성인부 팀별 점수 및 메달·우승 집계 (전 경기 141레이스 · 492엔트리 공식 결과)</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> 1. 성인부 팀별 점수 및 메달·우승 집계 (전 경기 141레이스 · 492엔트리 공식 결과)</h3>
           <span class="progress-sec-sub">재생 버튼을 누르면 경기번호가 진행됨(1~141경기)에 따라 팀별 점수 변화를 보여주며, 우리팀(거제몽꾸·거제야르)은 주황색 하이라이트, 다른 팀은 파란색 막대로 표시됩니다.</span>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <span id="adultResultEnteredProgressBadge" class="adult-sync-badge" style="background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;">기록 입력: 492 / 492건 (100.0%)</span>
-          <span id="adultResultSyncBadge" class="adult-sync-badge is-synced">✅ 공식 기록지 492 / 492건 완비 · 실시간 동기화</span>
+          <span id="adultResultSyncBadge" class="adult-sync-badge is-synced"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> 공식 기록지 492 / 492건 완비 · 실시간 동기화</span>
         </div>
       </div>
 
       <!-- 경기번호 진행 재생(Playback) 컨트롤 바 -->
       <div class="adult-playback-bar">
         <div class="adult-playback-controls">
-          <button type="button" class="btn-adult-play" id="btnAdultPlaybackToggle">▶️ 재생</button>
-          <button type="button" class="btn-adult-step" id="btnAdultPlaybackReset" title="0번 초기 상태로 이동">⏮️ 처음</button>
+          <button type="button" class="btn-adult-play" id="btnAdultPlaybackToggle">▶ 재생</button>
+          <button type="button" class="btn-adult-step" id="btnAdultPlaybackReset" title="0번 초기 상태로 이동">⏮ 처음</button>
           <button type="button" class="btn-adult-step" id="btnAdultPlaybackPrev" title="한 스텝(1경기) 이전으로 이동">◀ 이전</button>
           <button type="button" class="btn-adult-step" id="btnAdultPlaybackNext" title="한 스텝(1경기) 이후로 이동">다음 ▶</button>
-          <button type="button" class="btn-adult-step" id="btnAdultPlaybackEnd" title="최종 경기로 이동">⏭️ 최종</button>
-          <button type="button" class="btn-adult-mp4" id="btnAdultDownloadMp4" title="유튜브 업로드용 Full HD(1920×1080, 16:9, 60fps) 고화질 MP4 영상으로 다운로드합니다">🎬 HD MP4 저장 (1080p)</button>
+          <button type="button" class="btn-adult-step" id="btnAdultPlaybackEnd" title="최종 경기로 이동">⏭ 최종</button>
+          <button type="button" class="btn-adult-mp4" id="btnAdultDownloadMp4" title="유튜브 업로드용 Full HD(1920×1080, 16:9, 60fps) 고화질 MP4 영상으로 다운로드합니다"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> HD MP4 저장 (1080p)</button>
         </div>
         <div class="adult-playback-slider-wrap">
           <input type="range" class="adult-race-slider" id="adultPlaybackSlider" min="0" max="${ADULT_TOTAL_RACES}" value="${adultPlaybackRaceIndex}">
@@ -4873,9 +4873,9 @@ function renderAdultResultAnalysisView(container) {
             <tr>
               <th style="width: 56px; text-align: center;">순위</th>
               <th style="min-width: 120px; text-align: left;">소속팀</th>
-              <th style="width: 68px; text-align: center;">🥇 금</th>
-              <th style="width: 68px; text-align: center;">🥈 은</th>
-              <th style="width: 68px; text-align: center;">🥉 동</th>
+              <th style="width: 68px; text-align: center;">1위  금</th>
+              <th style="width: 68px; text-align: center;">2위  은</th>
+              <th style="width: 68px; text-align: center;">3위  동</th>
               <th style="width: 72px; text-align: center;">4~6위</th>
               <th style="width: 92px; text-align: center;">개인전 우승</th>
               <th style="width: 92px; text-align: center;">단체전 우승</th>
@@ -4895,7 +4895,7 @@ function renderAdultResultAnalysisView(container) {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>📈 2. 성인부 영법별 · 연령대 그룹별 1위 기록 추이 (단위: 초)</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg> 2. 성인부 영법별 · 연령대 그룹별 1위 기록 추이 (단위: 초)</h3>
           <span class="progress-sec-sub">가로축: 연령대(1그룹~6그룹) · 세로축: 1위 기록(초) · 노란색 강조 점은 우리팀(거제몽꾸) 선수가 그룹 1위를 차지한 종목입니다.</span>
         </div>
       </div>
@@ -4910,29 +4910,29 @@ function renderAdultResultAnalysisView(container) {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3>🏅 3. 우리팀 (거제몽꾸 · 거제야르) 성인부 대회 결과 종합 요약 & 명예의 전당</h3>
+          <h3><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 3. 우리팀 (거제몽꾸 · 거제야르) 성인부 대회 결과 종합 요약 & 명예의 전당</h3>
           <span class="progress-sec-sub">${escapeHtml(ADULT_SHEET_META.scoringRuleIndiv)} / ${escapeHtml(ADULT_SHEET_META.scoringRuleRelay)}</span>
         </div>
       </div>
 
       <div class="kpi-grid-4">
         <div class="kpi-stat-card highlight-amber">
-          <span class="kpi-label">🟠 거제몽꾸 종합 성적</span>
-          <span class="kpi-value">195점 (종합 준우승 🥈)</span>
-          <span class="kpi-sub">개인 <strong>173점</strong> + 단체 <strong>22점</strong> (🥇10 · 🥈12 · 🥉4 · 4~6위 19건)</span>
+          <span class="kpi-label"><span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#f97316;vertical-align:middle;margin-right:3px;"></span> 거제몽꾸 종합 성적</span>
+          <span class="kpi-value">195점 (종합 준우승 2위 )</span>
+          <span class="kpi-sub">개인 <strong>173점</strong> + 단체 <strong>22점</strong> (1위 10 · 2위 12 · 3위 4 · 4~6위 19건)</span>
         </div>
         <div class="kpi-stat-card highlight-blue">
-          <span class="kpi-label">🔵 거제야르 종합 성적</span>
+          <span class="kpi-label"><span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#0284c7;vertical-align:middle;margin-right:3px;"></span> 거제야르 종합 성적</span>
           <span class="kpi-value">33점 (클럽 9위)</span>
-          <span class="kpi-sub">개인 <strong>25점</strong> + 단체 <strong>8점</strong> (🥈3 · 🥉2 · 4~6위 3건, 총 8건 입상)</span>
+          <span class="kpi-sub">개인 <strong>25점</strong> + 단체 <strong>8점</strong> (2위 3 · 3위 2 · 4~6위 3건, 총 8건 입상)</span>
         </div>
         <div class="kpi-stat-card highlight-emerald">
-          <span class="kpi-label">🔥 우리 클럽 합산(몽꾸+야르)</span>
+          <span class="kpi-label"> 우리 클럽 합산(몽꾸+야르)</span>
           <span class="kpi-value">합산 228점 · 53입상</span>
-          <span class="kpi-sub">🥇금 10 · 🥈은 15 · 🥉동 6 (총 메달 31개 · 입상률 60.9%)</span>
+          <span class="kpi-sub">1위 금 10 · 2위 은 15 · 3위 동 6 (총 메달 31개 · 입상률 60.9%)</span>
         </div>
         <div class="kpi-stat-card highlight-purple">
-          <span class="kpi-label">👑 개인전 2관왕(금2) 주인공</span>
+          <span class="kpi-label"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> 개인전 2관왕(금2) 주인공</span>
           <span class="kpi-value">박슬우 · 이지호 · 송원자</span>
           <span class="kpi-sub">출전 2종목 모두 금메달 (각 14점 만점 획득!)</span>
         </div>
@@ -4942,12 +4942,12 @@ function renderAdultResultAnalysisView(container) {
       <div class="charts-two-col">
         <div class="hbar-chart-box">
           <h4 class="hbar-chart-title">
-            <span>🌟 우리팀 (거제몽꾸 · 거제야르) 주요 다득점 선수 Top 12</span>
+            <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> 우리팀 (거제몽꾸 · 거제야르) 주요 다득점 선수 Top 12</span>
             <span style="font-size:11.5px; color:#c2410c;">개인전 198점 + 단체전 30점 = 합산 228점</span>
           </h4>
           <div class="hbar-list">
             <div class="hbar-row">
-              <span class="hbar-label">🥇🥇 박슬우 (남1·몽꾸)</span>
+              <span class="hbar-label">1위 1위  박슬우 (남1·몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 100%; background:#eab308;"></div>
                 <span class="hbar-bar-text">접영 1위(27"94) + 자유형 1위(25"06)</span>
@@ -4955,7 +4955,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">14점 (2관왕)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥇🥇 이지호 (여1·몽꾸)</span>
+              <span class="hbar-label">1위 1위  이지호 (여1·몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 100%; background:#eab308;"></div>
                 <span class="hbar-bar-text">접영 1위(45"38) + 핀자유형 1위(30"41)</span>
@@ -4963,7 +4963,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">14점 (2관왕)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥇🥇 송원자 (여6·몽꾸)</span>
+              <span class="hbar-label">1위 1위  송원자 (여6·몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 100%; background:#eab308;"></div>
                 <span class="hbar-bar-text">평영 1위(48"13) + 자유형 1위(40"93)</span>
@@ -4971,7 +4971,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">14점 (2관왕)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥇🥈 박봉권 (남6·몽꾸)</span>
+              <span class="hbar-label">1위 2위  박봉권 (남6·몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 85.7%; background:#f59e0b;"></div>
                 <span class="hbar-bar-text">배영 1위(7점) + 평영 2위(5점)</span>
@@ -4979,7 +4979,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">12점 (금1·은1)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥇🥈 최지희 (여6·몽꾸)</span>
+              <span class="hbar-label">1위 2위  최지희 (여6·몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 85.7%; background:#f59e0b;"></div>
                 <span class="hbar-bar-text">핀자유형 1위(7점) + 자유형 2위(5점)</span>
@@ -4987,7 +4987,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">12점 (금1·은1)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥇🥉 성환용 (남6·몽꾸)</span>
+              <span class="hbar-label">1위 3위  성환용 (남6·몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 78.6%; background:#d97706;"></div>
                 <span class="hbar-bar-text">핀접영 1위(7점) + 핀자유형 3위(4점)</span>
@@ -4995,7 +4995,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">11점 (금1·동1)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥇🏅 박다유 (여4·몽꾸)</span>
+              <span class="hbar-label">1위 <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 박다유 (여4·몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 71.4%; background:#ea580c;"></div>
                 <span class="hbar-bar-text">배영 1위(7점) + 자유형 4위(3점)</span>
@@ -5003,7 +5003,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">10점 (금1·4위)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥈🥈 이지훈 (남1·몽꾸)</span>
+              <span class="hbar-label">2위 2위  이지훈 (남1·몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 71.4%; background:#0284c7;"></div>
                 <span class="hbar-bar-text">접영 2위(5점) + 핀자유형 2위(5점)</span>
@@ -5011,7 +5011,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">10점 (은2)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥈🥈 노언영 (여3·몽꾸)</span>
+              <span class="hbar-label">2위 2위  노언영 (여3·몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 71.4%; background:#0284c7;"></div>
                 <span class="hbar-bar-text">평영 2위(5점) + 자유형 2위(5점)</span>
@@ -5019,7 +5019,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">10점 (은2)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥈🥉 안상준 (남4·몽꾸)</span>
+              <span class="hbar-label">2위 3위  안상준 (남4·몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 64.3%; background:#2563eb;"></div>
                 <span class="hbar-bar-text">자유형 2위(5점) + 접영 3위(4점)</span>
@@ -5027,7 +5027,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">9점 (+단체2)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥈🥉 김애란 (여5·야르)</span>
+              <span class="hbar-label">2위 3위  김애란 (여5·야르)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 64.3%; background:#0369a1;"></div>
                 <span class="hbar-bar-text">자유형 2위(5점) + 배영 3위(4점)</span>
@@ -5035,7 +5035,7 @@ function renderAdultResultAnalysisView(container) {
               <span class="hbar-val">9점 (+단체2)</span>
             </div>
             <div class="hbar-row">
-              <span class="hbar-label">🥈🏅 이영경·박선화 (몽꾸)</span>
+              <span class="hbar-label">2위 <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 이영경·박선화 (몽꾸)</span>
               <div class="hbar-track allow-overflow">
                 <div class="hbar-fill" style="width: 57.1%; background:#4f46e5;"></div>
                 <span class="hbar-bar-text">이영경(8점) · 박선화(8점) 각각 은1+4위</span>
@@ -5047,7 +5047,7 @@ function renderAdultResultAnalysisView(container) {
 
         <div class="hbar-chart-box" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
           <div>
-            <h4 class="hbar-chart-title" style="margin-bottom:8px;">💡 성인부 공식 결과 핵심 인사이트</h4>
+            <h4 class="hbar-chart-title" style="margin-bottom:8px;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg> 성인부 공식 결과 핵심 인사이트</h4>
             <ul style="margin:0; padding-left:18px; font-size:12.8px; color:#334155; line-height:1.72; font-weight:600;">
               <li><strong>거제몽꾸 종합 준우승(2위 · 195점) 쾌거!</strong>: 3위 TYU(179점)를 16점 차, 4위 팀애옹(163점)을 32점 차로 따돌리며 당당히 <strong>성인부 종합 2위(준우승)</strong>를 차지했습니다. 특히 개인전 득점만 <strong>173점(금 10·은 12·동 4)</strong>을 기록했습니다.</li>
               <li><strong>1그룹·6그룹 절대 강세 및 2관왕 3명 배출</strong>: 1그룹 <strong>박슬우(남1 2관왕)·이지호(여1 2관왕)·이지훈(은2)·조성찬(은1·6위)</strong>과 6그룹 <strong>송원자(여6 2관왕)·박봉권(금1·은1)·최지희(금1·은1)·성환용(금1·동1)</strong>이 출전 종목마다 포디움을 석권했습니다.</li>
@@ -5060,13 +5060,13 @@ function renderAdultResultAnalysisView(container) {
       <!-- 입상 명예의 전당 필터 & 카드 그리드 -->
       <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
         <div style="font-size:13.5px; font-weight:800; color:#0f172a;">
-          🎖️ 우리팀 (거제몽꾸 · 거제야르) 입상 및 득점 명예의 전당 (총 53건 · 228점)
+          <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> 우리팀 (거제몽꾸 · 거제야르) 입상 및 득점 명예의 전당 (총 53건 · 228점)
         </div>
         <div class="result-filter-pills" id="adultPodiumFilterGroup">
-          <button type="button" class="result-filter-pill ${adultPodiumFilterMode === "medal" ? "active" : ""}" data-adult-podium-filter="medal">🥇🥈🥉 메달리스트 (31건)</button>
-          <button type="button" class="result-filter-pill ${adultPodiumFilterMode === "all" ? "active" : ""}" data-adult-podium-filter="all">🌐 전체 입상 1~6위 (53건)</button>
-          <button type="button" class="result-filter-pill ${adultPodiumFilterMode === "거제몽꾸" ? "active" : ""}" data-adult-podium-filter="거제몽꾸">🟠 거제몽꾸 입상 (45건)</button>
-          <button type="button" class="result-filter-pill ${adultPodiumFilterMode === "거제야르" ? "active" : ""}" data-adult-podium-filter="거제야르">🔵 거제야르 입상 (8건)</button>
+          <button type="button" class="result-filter-pill ${adultPodiumFilterMode === "medal" ? "active" : ""}" data-adult-podium-filter="medal">1위 2위 3위  메달리스트 (31건)</button>
+          <button type="button" class="result-filter-pill ${adultPodiumFilterMode === "all" ? "active" : ""}" data-adult-podium-filter="all"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> 전체 입상 1~6위 (53건)</button>
+          <button type="button" class="result-filter-pill ${adultPodiumFilterMode === "거제몽꾸" ? "active" : ""}" data-adult-podium-filter="거제몽꾸"><span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#f97316;vertical-align:middle;margin-right:3px;"></span> 거제몽꾸 입상 (45건)</button>
+          <button type="button" class="result-filter-pill ${adultPodiumFilterMode === "거제야르" ? "active" : ""}" data-adult-podium-filter="거제야르"><span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#0284c7;vertical-align:middle;margin-right:3px;"></span> 거제야르 입상 (8건)</button>
         </div>
       </div>
       <div class="podium-grid-cards" id="adultPodiumCardsContainer"></div>
@@ -5082,8 +5082,8 @@ function renderAdultResultAnalysisView(container) {
 }
 
 // ==========================================================================
-// 🗄️ TAB 4: 기록지DB (학생부 843건 / 성인부 492건 공식 기록지 원문 전체 데이터 조회)
-// 상단 '🏊 거제시장배 2026' 우측 아이콘 바 (열설정 / 필터 / 검색 / 관리자 수정모드)
+//  TAB 4: 기록지DB (학생부 843건 / 성인부 492건 공식 기록지 원문 전체 데이터 조회)
+// 상단 ' 거제시장배 2026' 우측 아이콘 바 (열설정 / 필터 / 검색 / 관리자 수정모드)
 // 한 번에 1개 패널만 열림 (기본: 모두 닫힘)
 // ==========================================================================
 let activeRecordsDbPanel = null; // null | 'columns' | 'filter' | 'search'
@@ -5329,14 +5329,14 @@ function renderRecordsDbView() {
           ${buildRecordsDbDesktopTopBarHtml()}
 
           <div class="records-db-admin-edit-banner" id="recordsDbAdminEditBanner" style="display: ${canEditAdult ? "flex" : "none"};">
-            <span>✏️ 관리자 기록 수정모드 활성화 중 (기록·비고 입력 시 즉시 반영)</span>
-            <button type="button" class="col-preset-btn" id="btnResetAdultOfficialRecords" title="공식 기록지 원문 기록으로 전체 복원">🔄 공식 기록 원문 복원</button>
+            <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg> 관리자 기록 수정모드 활성화 중 (기록·비고 입력 시 즉시 반영)</span>
+            <button type="button" class="col-preset-btn" id="btnResetAdultOfficialRecords" title="공식 기록지 원문 기록으로 전체 복원"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> 공식 기록 원문 복원</button>
           </div>
 
           <!-- 1. 열설정 패널 -->
           <div class="records-db-single-panel ${activeRecordsDbPanel === "columns" ? "is-open" : ""}" data-records-panel-box="columns">
             <div class="records-db-panel-header">
-              <span class="records-db-panel-title">☑️ 표시 열 항목 설정</span>
+              <span class="records-db-panel-title"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> 표시 열 항목 설정</span>
               <button type="button" class="btn-records-panel-close" data-close-records-panel="1">닫기 ✕</button>
             </div>
             <div class="col-toggle-bar" id="adultResultColToggleBar">
@@ -5353,7 +5353,7 @@ function renderRecordsDbView() {
           <!-- 2. 필터 패널 -->
           <div class="records-db-single-panel ${activeRecordsDbPanel === "filter" ? "is-open" : ""}" data-records-panel-box="filter">
             <div class="records-db-panel-header">
-              <span class="records-db-panel-title">🌪️ 조건별 필터 및 정렬</span>
+              <span class="records-db-panel-title"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 조건별 필터 및 정렬</span>
               <button type="button" class="btn-records-panel-close" data-close-records-panel="1">닫기 ✕</button>
             </div>
             <section class="toolbar">
@@ -5391,9 +5391,9 @@ function renderRecordsDbView() {
                 <div class="filter-group">
                   <select id="adultResTeamSelect" class="filter-select" aria-label="성인부 소속팀 필터">
                     <option value="all" ${adultResTeamFilter === "all" ? "selected" : ""}>모든 소속팀</option>
-                    <option value="OUR_ALL" ${adultResTeamFilter === "OUR_ALL" ? "selected" : ""}>🏊 우리팀 전체 (거제몽꾸 + 거제야르)</option>
-                    <option value="거제몽꾸" ${adultResTeamFilter === "거제몽꾸" ? "selected" : ""}>🟠 거제몽꾸</option>
-                    <option value="거제야르" ${adultResTeamFilter === "거제야르" ? "selected" : ""}>🔵 거제야르</option>
+                    <option value="OUR_ALL" ${adultResTeamFilter === "OUR_ALL" ? "selected" : ""}>우리팀 전체 (거제몽꾸 + 거제야르)</option>
+                    <option value="거제몽꾸" ${adultResTeamFilter === "거제몽꾸" ? "selected" : ""}>거제몽꾸</option>
+                    <option value="거제야르" ${adultResTeamFilter === "거제야르" ? "selected" : ""}>거제야르</option>
                     ${allTeamNames.filter(t => !OUR_TEAMS.has(t)).map(t => `<option value="${escapeHtml(t)}" ${adultResTeamFilter === t ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
                   </select>
                 </div>
@@ -5401,17 +5401,17 @@ function renderRecordsDbView() {
                 <div class="filter-group">
                   <select id="adultResStatusSelect" class="filter-select" aria-label="성인부 입력 상태 필터">
                     <option value="all" ${adultResStatusFilter === "all" ? "selected" : ""}>전체 엔트리 (492건)</option>
-                    <option value="top6" ${adultResStatusFilter === "top6" ? "selected" : ""}>🏅 1~6위 입상(득점)자만</option>
-                    <option value="medal" ${adultResStatusFilter === "medal" ? "selected" : ""}>🥇🥈🥉 1~3위 메달리스트만</option>
-                    <option value="dq_dns" ${adultResStatusFilter === "dq_dns" ? "selected" : ""}>⚠️ 실격 · 불참만</option>
+                    <option value="top6" ${adultResStatusFilter === "top6" ? "selected" : ""}>1~6위 입상(득점)자만</option>
+                    <option value="medal" ${adultResStatusFilter === "medal" ? "selected" : ""}>1~3위 메달리스트만</option>
+                    <option value="dq_dns" ${adultResStatusFilter === "dq_dns" ? "selected" : ""}>실격 · 불참만</option>
                   </select>
                 </div>
 
                 <div class="filter-group">
                   <select id="adultResSortSelect" class="filter-select" aria-label="성인부 정렬 방식">
                     <option value="default" ${adultResRecordSortMode === "default" ? "selected" : ""}>정렬: 경기번호순 (기본)</option>
-                    <option value="record_asc" ${adultResRecordSortMode === "record_asc" ? "selected" : ""}>⏱️ 기록 오름차순 (빠른순 ▲)</option>
-                    <option value="record_desc" ${adultResRecordSortMode === "record_desc" ? "selected" : ""}>⏱️ 기록 내림차순 (느린순 ▼)</option>
+                    <option value="record_asc" ${adultResRecordSortMode === "record_asc" ? "selected" : ""}><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 기록 오름차순 (빠른순 ▲)</option>
+                    <option value="record_desc" ${adultResRecordSortMode === "record_desc" ? "selected" : ""}><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 기록 내림차순 (느린순 ▼)</option>
                   </select>
                 </div>
               </div>
@@ -5421,7 +5421,7 @@ function renderRecordsDbView() {
           <!-- 3. 검색 패널 -->
           <div class="records-db-single-panel ${activeRecordsDbPanel === "search" ? "is-open" : ""}" data-records-panel-box="search">
             <div class="records-db-panel-header">
-              <span class="records-db-panel-title">🔍 선수명 · 소속팀 · 경기번호 검색</span>
+              <span class="records-db-panel-title"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> 선수명 · 소속팀 · 경기번호 검색</span>
               <button type="button" class="btn-records-panel-close" data-close-records-panel="1">닫기 ✕</button>
             </div>
             <section class="toolbar">
@@ -5474,7 +5474,7 @@ function renderRecordsDbView() {
         <!-- 1. 열설정 패널 -->
         <div class="records-db-single-panel ${activeRecordsDbPanel === "columns" ? "is-open" : ""}" data-records-panel-box="columns">
           <div class="records-db-panel-header">
-            <span class="records-db-panel-title">☑️ 표시 열 항목 설정</span>
+            <span class="records-db-panel-title"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> 표시 열 항목 설정</span>
             <button type="button" class="btn-records-panel-close" data-close-records-panel="1">닫기 ✕</button>
           </div>
           <div class="col-toggle-bar" id="rawSheetColToggleBar">
@@ -5491,7 +5491,7 @@ function renderRecordsDbView() {
         <!-- 2. 필터 패널 -->
         <div class="records-db-single-panel ${activeRecordsDbPanel === "filter" ? "is-open" : ""}" data-records-panel-box="filter">
           <div class="records-db-panel-header">
-            <span class="records-db-panel-title">🌪️ 조건별 필터 및 정렬</span>
+            <span class="records-db-panel-title"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 조건별 필터 및 정렬</span>
             <button type="button" class="btn-records-panel-close" data-close-records-panel="1">닫기 ✕</button>
           </div>
           <section class="toolbar">
@@ -5518,7 +5518,7 @@ function renderRecordsDbView() {
               <div class="filter-group">
                 <select id="rawSheetTeamSelect" class="filter-select" aria-label="기록지 소속팀 필터">
                   <option value="all" ${rawSheetTeamFilter === "all" ? "selected" : ""}>모든 소속팀</option>
-                  <option value="거제야르" ${rawSheetTeamFilter === "거제야르" ? "selected" : ""}>🏊 거제야르 (우리팀)</option>
+                  <option value="거제야르" ${rawSheetTeamFilter === "거제야르" ? "selected" : ""}>거제야르 (우리팀)</option>
                   ${uniqueTeams.filter(t => t !== "거제야르").map(t => `<option value="${escapeHtml(t)}" ${rawSheetTeamFilter === t ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
                 </select>
               </div>
@@ -5526,17 +5526,17 @@ function renderRecordsDbView() {
               <div class="filter-group">
                 <select id="rawSheetRankSelect" class="filter-select" aria-label="기록지 순위 필터">
                   <option value="all" ${rawSheetRankFilter === "all" ? "selected" : ""}>전체 순위 결과</option>
-                  <option value="top6" ${rawSheetRankFilter === "top6" ? "selected" : ""}>🏅 1~6위 입상(득점)자만</option>
-                  <option value="medal" ${rawSheetRankFilter === "medal" ? "selected" : ""}>🥇🥈🥉 1~3위 메달리스트만</option>
-                  <option value="dq_dns" ${rawSheetRankFilter === "dq_dns" ? "selected" : ""}>⚠️ 실격 · 불참만</option>
+                  <option value="top6" ${rawSheetRankFilter === "top6" ? "selected" : ""}>1~6위 입상(득점)자만</option>
+                  <option value="medal" ${rawSheetRankFilter === "medal" ? "selected" : ""}>1~3위 메달리스트만</option>
+                  <option value="dq_dns" ${rawSheetRankFilter === "dq_dns" ? "selected" : ""}>실격 · 불참만</option>
                 </select>
               </div>
 
               <div class="filter-group">
                 <select id="rawSheetSortSelect" class="filter-select" aria-label="기록지 정렬 방식">
                   <option value="default" ${rawSheetRecordSortMode === "default" ? "selected" : ""}>정렬: 경기번호순 (기본)</option>
-                  <option value="record_asc" ${rawSheetRecordSortMode === "record_asc" ? "selected" : ""}>⏱️ 기록 오름차순 (빠른순 ▲)</option>
-                  <option value="record_desc" ${rawSheetRecordSortMode === "record_desc" ? "selected" : ""}>⏱️ 기록 내림차순 (느린순 ▼)</option>
+                  <option value="record_asc" ${rawSheetRecordSortMode === "record_asc" ? "selected" : ""}><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 기록 오름차순 (빠른순 ▲)</option>
+                  <option value="record_desc" ${rawSheetRecordSortMode === "record_desc" ? "selected" : ""}><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 기록 내림차순 (느린순 ▼)</option>
                 </select>
               </div>
             </div>
@@ -5546,7 +5546,7 @@ function renderRecordsDbView() {
         <!-- 3. 검색 패널 -->
         <div class="records-db-single-panel ${activeRecordsDbPanel === "search" ? "is-open" : ""}" data-records-panel-box="search">
           <div class="records-db-panel-header">
-            <span class="records-db-panel-title">🔍 선수명 · 소속팀 · 경기번호 검색</span>
+            <span class="records-db-panel-title"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> 선수명 · 소속팀 · 경기번호 검색</span>
             <button type="button" class="btn-records-panel-close" data-close-records-panel="1">닫기 ✕</button>
           </div>
           <section class="toolbar">
@@ -5634,7 +5634,7 @@ function renderDynamicProgressSummary(container) {
     <section class="progress-card-section">
       <div class="progress-sec-header">
         <div>
-          <h3 style="margin:0; font-size:17px; font-weight:900;">⏱️ ${escapeHtml(ACTIVE_COMP.shortTitle)} ${divLabel} 진행 요약</h3>
+          <h3 style="margin:0; font-size:17px; font-weight:900;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ${escapeHtml(ACTIVE_COMP.shortTitle)} ${divLabel} 진행 요약</h3>
           <p style="margin:4px 0 0; font-size:13px; color:#64748b;">${escapeHtml(ACTIVE_COMP.dateRange)} · ${escapeHtml(ACTIVE_COMP.venue)} · ${escapeHtml(ACTIVE_COMP.startTime)} 시작</p>
         </div>
       </div>
@@ -5657,7 +5657,7 @@ function renderDynamicProgressSummary(container) {
         </div>
       </div>
 
-      <h4 style="margin:20px 0 10px; font-size:15px; font-weight:800;">📌 종목별 진행 순서 및 경기 수</h4>
+      <h4 style="margin:20px 0 10px; font-size:15px; font-weight:800;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg> 종목별 진행 순서 및 경기 수</h4>
       <div style="overflow-x:auto;">
         <table class="rules-table" style="width:100%;">
           <thead><tr><th style="width:60px;">순서</th><th>종목</th><th style="width:110px;">경기 수</th><th style="width:120px;">출전 규모</th></tr></thead>
@@ -5665,7 +5665,7 @@ function renderDynamicProgressSummary(container) {
         </table>
       </div>
 
-      <h4 style="margin:22px 0 10px; font-size:15px; font-weight:800;">🏊 우리 팀(${escapeHtml(ACTIVE_COMP.ourTeams.join('·'))}) 출전 경기 타임라인</h4>
+      <h4 style="margin:22px 0 10px; font-size:15px; font-weight:800;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 우리 팀(${escapeHtml(ACTIVE_COMP.ourTeams.join('·'))}) 출전 경기 타임라인</h4>
       <div style="overflow-x:auto;">
         <table class="rules-table" style="width:100%;">
           <thead><tr><th style="width:130px;">순번 (경기번호)</th><th>종목</th><th>출전 레인 / 선수</th></tr></thead>
@@ -5701,7 +5701,7 @@ function renderAll() {
     } else {
       renderGenericNoDataCard(
         document.getElementById("viewContainerResult"),
-        "🏅",
+        "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='7'/><polyline points='8.21 13.89 7 23 12 20 17 23 15.79 13.88'/></svg>",
         `${ACTIVE_COMP.shortTitle} ${currentDivision === "adult" ? "성인부" : "학생부"} 결과 분석`,
         "공식 경기 결과 자료가 아직 등록되지 않았습니다."
       );
@@ -5714,7 +5714,7 @@ function renderAll() {
       if (commonHeader) commonHeader.style.display = "block";
       renderGenericNoDataCard(
         document.getElementById("viewContainerRecords"),
-        "🗄️",
+        "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><ellipse cx='12' cy='5' rx='9' ry='3'/><path d='M21 12c0 1.66-4 3-9 3s-9-1.34-9-3'/><path d='M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5'/></svg>",
         `${ACTIVE_COMP.shortTitle} ${currentDivision === "adult" ? "성인부" : "학생부"} 기록지DB`,
         "공식 기록지 DB 자료가 아직 등록되지 않았습니다."
       );
@@ -6313,7 +6313,7 @@ function initFromUrl() {
 }
 
 // ==========================================================================
-// 🧭 하단 플로팅 종목 진행 순서 바 (스크롤 감지 표시 + 현재 종목 하이라이트 + 닫기)
+//  하단 플로팅 종목 진행 순서 바 (스크롤 감지 표시 + 현재 종목 하이라이트 + 닫기)
 // 성인부(25일) 공식 9개 종목 순서:
 //   [핀접] - [배영] - [계영] - [접영] - [핀자] - [평영] - [혼계영] - [자유형] - [혼성핀]
 // 학생부(24일) 공식 6개 종목 순서:
@@ -6511,7 +6511,7 @@ function updateCompFloatingStrokeBar() {
     const divTitle = divKey === "adult" ? "성인부(25일) 전체 경기 순서" : "학생부(24일) 전체 경기 순서";
     vertPanel.innerHTML = `
       <div class="fsb-vert-header">
-        <span>📋 ${escapeHtml(divTitle)} (${steps.length}종목)</span>
+        <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg> ${escapeHtml(divTitle)} (${steps.length}종목)</span>
         <span style="font-size:11px; color:#94a3b8; font-weight:700;">항목 클릭 시 해당 종목으로 이동</span>
       </div>
       ${steps.map((st, idx) => {

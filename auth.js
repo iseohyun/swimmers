@@ -2,12 +2,13 @@
 // Geoje Swimmers - Google Authentication & Role-Based Access Control
 // ==================================================================
 
-import { firebaseApp } from "./firebase-config.js?v=20260909_03";
-import { ADMIN_EMAILS, DEADLINE_ISO } from "./constants.js?v=20260909_03";
+import { firebaseApp, authFirebaseApp } from "./firebase-config.js?v=20261128v11";
+import { ADMIN_EMAILS, DEADLINE_ISO } from "./constants.js?v=20261128v11";
 import { 
   getAuth, 
   GoogleAuthProvider, 
   signInWithPopup, 
+  signInWithCustomToken,
   signOut, 
   onAuthStateChanged 
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
@@ -20,9 +21,26 @@ import {
   getDocs
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-const auth = getAuth(firebaseApp);
+const auth = getAuth(authFirebaseApp);
 const googleProvider = new GoogleAuthProvider();
 const db = getFirestore(firebaseApp);
+
+const OAUTH_PROVIDERS = {
+  kakao: {
+    name: "카카오",
+    clientId: "e10f5dba1343212a115708b84584dad0",
+    authorizeUrl: "https://kauth.kakao.com/oauth/authorize",
+    callbackPath: "/auth/kakao-callback.html",
+    loginEndpoint: "https://asia-northeast3-iseohyun.cloudfunctions.net/kakaoLogin"
+  },
+  naver: {
+    name: "네이버",
+    clientId: "f1zKks6XzuAlapalQCEi",
+    authorizeUrl: "https://nid.naver.com/oauth2.0/authorize",
+    callbackPath: "/auth/naver-callback.html",
+    loginEndpoint: "https://asia-northeast3-iseohyun.cloudfunctions.net/naverLogin"
+  }
+};
 
 // Re-export for backward compatibility (modules that import ADMIN_EMAIL from auth.js)
 export const ADMIN_EMAIL = ADMIN_EMAILS[0];
@@ -289,6 +307,82 @@ export async function loginWithGoogle() {
     }
     return null;
   }
+}
+
+function waitForOAuthCode(popup, state, providerName) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const finish = (fn, val) => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("message", onMessage);
+      clearInterval(timer);
+      fn(val);
+    };
+    const onMessage = (e) => {
+      const data = e.data;
+      if (e.origin !== window.location.origin || !data || data.type !== "oauth-callback") return;
+      if (data.state !== state) return finish(reject, new Error("로그인 요청이 일치하지 않습니다. 다시 시도해 주세요."));
+      if (data.error) return finish(reject, new Error(`${providerName} 로그인이 취소되었거나 거절되었습니다.`));
+      if (!data.code) return finish(reject, new Error(`${providerName} 인가 코드를 받지 못했습니다.`));
+      finish(resolve, data.code);
+    };
+    const timer = setInterval(() => {
+      if (popup.closed) {
+        setTimeout(() => finish(reject, new Error(`${providerName} 로그인 창을 닫았습니다.`)), 500);
+      }
+    }, 500);
+    window.addEventListener("message", onMessage);
+  });
+}
+
+export async function loginWithOAuthProvider(providerKey) {
+  const conf = OAUTH_PROVIDERS[providerKey];
+  if (!conf) throw new Error("지원하지 않는 로그인 방식입니다.");
+
+  const redirectUri = window.location.origin + conf.callbackPath;
+  const state = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  const url = `${conf.authorizeUrl}?${new URLSearchParams({
+    response_type: "code",
+    client_id: conf.clientId,
+    redirect_uri: redirectUri,
+    state
+  })}`;
+
+  const popup = window.open(url, `${providerKey}-login`, "width=480,height=720");
+  if (!popup) {
+    alert(`팝업이 차단되어 ${conf.name} 로그인 창을 열지 못했습니다. 팝업을 허용해 주세요.`);
+    return null;
+  }
+
+  try {
+    const code = await waitForOAuthCode(popup, state, conf.name);
+    const res = await fetch(conf.loginEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, state, redirectUri })
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.token) {
+      throw new Error(body.error || `${conf.name} 로그인 서버 응답 오류 (${res.status})`);
+    }
+    const cred = await signInWithCustomToken(auth, body.token);
+    return cred.user;
+  } catch (err) {
+    console.warn(`${conf.name} 로그인 오류:`, err);
+    if (err && err.message && !err.message.includes("창을 닫았습니다")) {
+      alert(`${conf.name} 로그인 실패: ${err.message}`);
+    }
+    return null;
+  }
+}
+
+export function loginWithKakao() {
+  return loginWithOAuthProvider("kakao");
+}
+
+export function loginWithNaver() {
+  return loginWithOAuthProvider("naver");
 }
 
 export async function logoutUser() {

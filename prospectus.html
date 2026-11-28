@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
   <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg">
-  <link rel="stylesheet" href="style.css?v=20261128v1" />
-  <link rel="stylesheet" href="sidebar.css?v=20261128v1" />
+  <link rel="stylesheet" href="style.css?v=20261128v11" />
+  <link rel="stylesheet" href="sidebar.css?v=20261128v11" />
   <style>
     html, body {
       margin: 0;
@@ -59,14 +59,14 @@
   <main class="prospectus-page-container">
     <div class="prospectus-action-bar no-print">
       <div id="prospectusMetaBar" style="font-size: 13px; color: var(--text-muted); font-weight: 600;">
-        📅 대회 모집요강
+        <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> 대회 모집요강
       </div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         <a id="btnScheduleSource" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="font-size: 12.5px; text-decoration: none; display: none;">
-          🔗 공식 대진표 공지
+          <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> 공식 대진표 공지
         </a>
         <button type="button" class="btn btn-secondary" onclick="window.print()" style="font-size: 12.5px;">
-          🖨️ 인쇄하기
+          <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> 인쇄하기
         </button>
       </div>
     </div>
@@ -75,8 +75,8 @@
   </main>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v1";
-    import { PROSPECTUS_BY_COMP } from "./prospectus-content.js?v=20261128v1";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261128v11";
+    import { PROSPECTUS_BY_COMP } from "./prospectus-content.js?v=20261128v11";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -93,14 +93,14 @@
     }
 
     if (data && data.html) {
-      if (metaEl) metaEl.textContent = data.metaBar || `📅 ${comp.dateRange} · ${comp.venue}`;
+      if (metaEl) metaEl.textContent = data.metaBar || `<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> ${comp.dateRange} · ${comp.venue}`;
       if (bodyEl) bodyEl.innerHTML = data.html;
     } else {
-      if (metaEl) metaEl.textContent = `📅 ${comp.dateRange} · ${comp.venue}`;
+      if (metaEl) metaEl.textContent = `${comp.dateRange} · ${comp.venue}`;
       if (bodyEl) {
         bodyEl.innerHTML = `
           <div class="no-data-card">
-            <div class="no-data-icon">📄</div>
+            <div class="no-data-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
             <h3>자료 없음</h3>
             <p>${comp.shortTitle} 모집요강 자료가 아직 등록되지 않았습니다.</p>
           </div>`;

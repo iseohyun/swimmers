@@ -6801,3 +6801,11 @@ body.is-admin .log-admin-actions {
   font-weight: 800;
   color: #1e293b;
 }
+
+
+/* Linear SVG Icon alignment */
+.ui-svg-icon {
+  display: inline-block;
+  vertical-align: -0.18em;
+  flex-shrink: 0;
+}
