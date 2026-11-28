@@ -4,8 +4,8 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v8";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v8";
+import { getRacesData } from "./races-data.js?v=20261129v9";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v9";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -13,9 +13,10 @@ import {
   saveMySwimmerName,
   getAllTeamsFromRaces,
   getLocalPhone,
+  saveLocalPhone,
   callSwimmerByName,
   sendCallAlert
-} from "./user-team-store.js?v=20261129v8";
+} from "./user-team-store.js?v=20261129v9";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -47,7 +48,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261129v8";
+} from "./live-service.js?v=20261129v9";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -374,7 +375,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v8")
+  import("./auth.js?v=20261129v9")
     .then(mod => {
       liveAuthMod = mod;
       return mod.initAuth();
@@ -1768,6 +1769,7 @@ function bindEvents() {
                 </div>
                 <button type="button" class="call-phone-pill" data-alert-swimmer="${escapeHtml(item.name)}" data-alert-match="${escapeHtml(item.matchNo)}" data-alert-event="${escapeHtml(item.eventLabel)}" data-alert-lane="${item.lane}" data-alert-diff="${item.diff}" style="border:1px solid #0284c7;background:#eff6ff;color:#0284c7;cursor:pointer;" title="${escapeHtml(item.name)} 님에게 실시간 호출 알람 보내기">알람</button>
                 <button type="button" class="call-phone-pill ${phone ? 'has-phone' : ''}" data-call-swimmer="${escapeHtml(item.name)}" style="border:none;cursor:pointer;" title="${escapeHtml(item.name)} 전화 연결">${phone ? '전화' : '번호연결'}</button>
+                ${phone ? `<button type="button" class="call-phone-unlink-btn" data-unlink-phone="${escapeHtml(item.name)}" title="${escapeHtml(item.name)} 연결된 전화번호 해제" aria-label="전화번호 연결 해제">✕</button>` : ''}
               </div>
             `;
           }).join('')
@@ -1853,7 +1855,7 @@ function bindEvents() {
         const diffText = diff === 0 ? '현재 진행중' : (diff !== null ? `${diff}경기 전` : '');
         const senderName = getAlertSenderName();
         try {
-          await sendCallAlert(ACTIVE_COMP_ID, {
+          const res = await sendCallAlert(ACTIVE_COMP_ID, {
             targetName: swName,
             matchNo,
             eventLabel,
@@ -1862,10 +1864,24 @@ function bindEvents() {
             senderName,
             message: `${matchNo}번 ${eventLabel} (${lane}레인)${diffText ? ` · ${diffText}` : ''} 소집 호출입니다.`
           });
-          showToast(`'${swName}' 님에게 호출 알람을 보냈습니다.`);
+          if (res && !res.delivered) {
+            showToast(`'${swName}' 사용자가 온라인이 아닙니다.`);
+          } else {
+            showToast(`'${swName}' 님에게 호출 알람을 보냈습니다.`);
+          }
         } catch (err) {
           console.error('sendCallAlert error:', err);
           showToast('알람 발송 중 오류가 발생했습니다.');
+        }
+        return;
+      }
+      const unlinkBtn = e.target.closest('[data-unlink-phone]');
+      if (unlinkBtn) {
+        const swName = unlinkBtn.getAttribute('data-unlink-phone');
+        if (swName) {
+          saveLocalPhone(swName, '');
+          renderCallListModal();
+          showToast(`'${swName}' 님의 연결된 전화번호를 해제했습니다.`);
         }
         return;
       }

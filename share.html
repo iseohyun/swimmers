@@ -8,9 +8,9 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v8">
-  <link rel="stylesheet" href="style.css?v=20261129v8">
-  <link rel="stylesheet" href="sidebar.css?v=20261129v8">
+  <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v9">
+  <link rel="stylesheet" href="style.css?v=20261129v9">
+  <link rel="stylesheet" href="sidebar.css?v=20261129v9">
   <style>
     html, body {
       margin: 0;
@@ -425,8 +425,8 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v8";
-    import { getRacesData } from "./races-data.js?v=20261129v8";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v9";
+    import { getRacesData } from "./races-data.js?v=20261129v9";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -437,13 +437,15 @@
       fetchUserMappedSwimmerName,
       sendCallAlert,
       playAlertBeep,
+      registerSwimmersPushToken,
+      getSwimmersPushTokenStatus,
       getLocalPhone,
       saveLocalPhone,
       callSwimmerByName,
       isContactPickerSupported,
       pickContactsFromDevice,
       resolveMatchedTeamSwimmers
-    } from "./user-team-store.js?v=20261129v8";
+    } from "./user-team-store.js?v=20261129v9";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -544,11 +546,19 @@
           ? getBadgeHtml("ok", "독립 앱 실행 중")
           : getBadgeHtml("warn", "브라우저/바로가기 모드");
 
-        // 5. 내 이름 / 호출 수신 준비 상태
+        // 5. 내 이름 / 호출 수신 준비 상태 & 백그라운드 푸시 등록 상태
         const myName = getMySwimmerName(comp.id);
         const nameBadge = myName
           ? getBadgeHtml("ok", `등록됨 (${myName})`)
           : getBadgeHtml("warn", "내 이름 미설정");
+
+        const pushStatus = getSwimmersPushTokenStatus(comp.id);
+        const isBgPushReady = Boolean(notifState === "granted" && myName && pushStatus && pushStatus.ok && pushStatus.swimmerName === myName);
+        const bgPushBadge = isBgPushReady
+          ? getBadgeHtml("ok", "등록 완료 (앱 닫혀도 수신)")
+          : (notifState === "granted" && myName
+            ? getBadgeHtml("warn", "동기화 필요")
+            : getBadgeHtml("muted", "알림·내 이름 설정 필요"));
 
         const deniedGuide = notifState === "denied"
           ? `<div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;font-size:12px;color:#991b1b;font-weight:600;line-height:1.5;">
@@ -575,6 +585,19 @@
                 </button>
               </div>
               ${deniedGuide}
+            </div>
+
+            <div style="background:#f8fafc;border:1.5px solid ${isBgPushReady ? '#86efac' : '#e2e8f0'};border-radius:14px;padding:14px 16px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+                <strong style="font-size:14.5px;color:#0f172a;">1-2. 백그라운드 푸시(앱 닫힘 상태 수신)</strong>
+                ${bgPushBadge}
+              </div>
+              <p style="margin:0 0 10px;font-size:12.5px;color:#475569;font-weight:600;line-height:1.5;">
+                앱을 닫거나 화면이 꺼져 있어도 호출 알람을 받으려면 알림 권한과 내 이름을 등록한 뒤 기기 푸시 토큰을 연동해야 합니다.
+              </p>
+              <button type="button" id="btnPermSyncPushToken" class="btn-setting-secondary" style="height:34px;padding:0 12px;font-size:12.5px;border-color:#0284c7;color:#0284c7;">
+                ${isBgPushReady ? '푸시 토큰 다시 동기화' : '백그라운드 푸시 등록하기'}
+              </button>
             </div>
 
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;">
@@ -640,15 +663,19 @@
           }
           try {
             const res = await Notification.requestPermission();
-            await renderPermissionsUI();
             if (res === "granted") {
+              const curName = getMySwimmerName(comp.id);
+              if (curName) {
+                await registerSwimmersPushToken(comp.id, curName);
+              }
               playAlertBeep();
-              showToast("알림 권한이 허용되었습니다.");
+              showToast(curName ? "알림 권한 허용 및 백그라운드 푸시 등록이 완료되었습니다." : "알림 권한이 허용되었습니다. 내 이름을 등록하면 앱이 닫혀도 알람이 옵니다.");
             } else if (res === "denied") {
               showToast("알림 권한이 거부되었습니다. 브라우저 설정에서 허용해 주세요.");
             } else {
               showToast("알림 권한 요청이 보류되었습니다.");
             }
+            await renderPermissionsUI();
           } catch (err) {
             showToast("알림 권한 요청 중 오류가 발생했습니다.");
           }
@@ -670,6 +697,22 @@
           } else {
             showToast("먼저 [알림 권한 허용하기] 버튼을 눌러 권한을 허용해 주세요.");
           }
+          return;
+        }
+
+        if (e.target.closest("#btnPermSyncPushToken")) {
+          const curName = getMySwimmerName(comp.id);
+          if (!curName) {
+            showToast("먼저 [우리팀 설정]에서 내 이름을 등록해 주세요.");
+            return;
+          }
+          if (typeof Notification === "undefined" || Notification.permission !== "granted") {
+            showToast("먼저 위의 [알림 권한 허용하기] 버튼을 눌러 주세요.");
+            return;
+          }
+          const res = await registerSwimmersPushToken(comp.id, curName);
+          await renderPermissionsUI();
+          showToast(res && res.ok ? `'${curName}' 님의 백그라운드 푸시가 등록되었습니다.` : "백그라운드 푸시 등록에 실패했습니다. 잠시 후 다시 시도해 주세요.");
           return;
         }
 
@@ -826,7 +869,7 @@
     refreshNotifPermText();
 
     if (activeTab === "team") {
-      import("./auth.js?v=20261129v8").then(authMod => {
+      import("./auth.js?v=20261129v9").then(authMod => {
         const handleUser = async (u) => {
           loggedInUserRef = u || null;
           if (u && u.email) {
@@ -859,6 +902,9 @@
       if (loggedInUserRef && savedName) {
         await saveUserEmailNameMapping(loggedInUserRef, savedName, comp.id);
       }
+      if (savedName && typeof Notification !== "undefined" && Notification.permission === "granted") {
+        registerSwimmersPushToken(comp.id, savedName).catch(() => {});
+      }
       showToast(savedName ? `내 이름 '${savedName}' 저장 완료` : "내 이름이 초기화되었습니다.");
     });
 
@@ -868,7 +914,11 @@
         return;
       }
       try {
-        await Notification.requestPermission();
+        const res = await Notification.requestPermission();
+        if (res === "granted") {
+          const curName = (inputMyName?.value || getMySwimmerName(comp.id) || "").trim();
+          if (curName) await registerSwimmersPushToken(comp.id, curName);
+        }
         refreshNotifPermText();
       } catch (e) {}
     });
@@ -1060,7 +1110,7 @@
         </div>
         <div class="url-display-box"><span class="url-text">${escapeHtml(portalUrl)}</span></div>
         <div class="share-icon-actions">
-          <button type="button" class="btn-icon-share primary" id="btnSharePortalNative">${SVG_SHARE}<span>공유서랍</span></button>
+          <button type="button" class="btn-icon-share primary" id="btnSharePortalNative">${SVG_SHARE}<span>공유</span></button>
           <button type="button" class="btn-icon-share" id="btnCopyPortalUrl">${SVG_COPY}<span>복사</span></button>
         </div>
       </div>
@@ -1081,7 +1131,7 @@
             <div class="url-display-box"><span class="url-text">${escapeHtml(ps.url)}</span></div>
           </div>
           <div class="share-icon-actions">
-            <button type="button" class="btn-icon-share photo-primary" id="btnSharePhotoNative">${SVG_SHARE}<span>공유서랍</span></button>
+            <button type="button" class="btn-icon-share photo-primary" id="btnSharePhotoNative">${SVG_SHARE}<span>공유</span></button>
             <button type="button" class="btn-icon-share" id="btnCopyPhotoUrl">${SVG_COPY}<span>복사</span></button>
             <a href="${escapeHtml(ps.url)}" target="_blank" rel="noopener noreferrer" class="btn-icon-share" style="flex:0 0 auto;min-width:auto;padding:0 12px;">${SVG_LINK}<span>열기</span></a>
           </div>
@@ -1114,7 +1164,7 @@
           </div>
           <div class="url-display-box"><span class="url-text">${escapeHtml(comp.scheduleSourceUrl)}</span></div>
           <div class="share-icon-actions">
-            <button type="button" class="btn-icon-share primary" id="btnShareSourceNative">${SVG_SHARE}<span>공유서랍</span></button>
+            <button type="button" class="btn-icon-share primary" id="btnShareSourceNative">${SVG_SHARE}<span>공유</span></button>
             <button type="button" class="btn-icon-share" id="btnCopySourceUrl">${SVG_COPY}<span>복사</span></button>
             <a href="${escapeHtml(comp.scheduleSourceUrl)}" target="_blank" rel="noopener noreferrer" class="btn-icon-share" style="flex:0 0 auto;min-width:auto;padding:0 12px;">${SVG_LINK}<span>열기</span></a>
           </div>

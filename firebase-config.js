@@ -24,6 +24,10 @@ export const ISEOHYUN_AUTH_CONFIG = {
   appId: "1:480884385518:web:e624e46512c8c3834675ff"
 };
 
+// iseohyun 프로젝트 웹 푸시 공개 키(VAPID) 및 Swimmers 백그라운드 푸시 엔드포인트
+export const ISEOHYUN_VAPID_KEY = "BNlporOtHfs_Yv9hk3zEPcstxqjIBLFXJU9XnIMLUukvzZU-6VutRb_zGD55soGm5EtBKNiQQMVdZ560kpEneSM";
+export const SWIMMERS_PUSH_ENDPOINT = "https://asia-northeast3-iseohyun.cloudfunctions.net/swimmersPush";
+
 export const firebaseApp = getApps().some(a => a.name === "[DEFAULT]")
   ? getApp()
   : initializeApp(FIREBASE_CONFIG);

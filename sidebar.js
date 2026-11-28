@@ -10,9 +10,9 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261129v8";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v8";
-import { getMySwimmerName, subscribeCallAlerts, playAlertBeep } from "./user-team-store.js?v=20261129v8";
+} from "./competitions.js?v=20261129v9";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v9";
+import { getMySwimmerName, subscribeCallAlerts, playAlertBeep, registerSwimmersPushToken, updateSwimmerPresence } from "./user-team-store.js?v=20261129v9";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -881,6 +881,21 @@ export function initSidebar() {
   // 최초 방문 시 최신 대회(부산체육회장배) 성인부 대진표로 이동 + 실시간 호출 알람 구독
   navigateTo(activeCompId, activeViewKey);
   attachCallAlertListener(activeCompId);
+
+  // 알림 권한이 이미 허용되어 있고 내 이름이 설정되어 있으면 백그라운드 푸시 토큰 자동 등록 + 온라인 하트비트
+  const savedMyName = getMySwimmerName(activeCompId);
+  if (savedMyName) {
+    updateSwimmerPresence(activeCompId, savedMyName).catch(() => {});
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      registerSwimmersPushToken(activeCompId, savedMyName).catch(() => {});
+    }
+  }
+  setInterval(() => {
+    if (document.visibilityState === "visible") {
+      const curName = getMySwimmerName(activeCompId);
+      if (curName) updateSwimmerPresence(activeCompId, curName).catch(() => {});
+    }
+  }, 60000);
 
   // Auth 백그라운드 초기화
   updateSidebarUserProfile(null);

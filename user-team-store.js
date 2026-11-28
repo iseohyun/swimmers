@@ -86,79 +86,258 @@ export function sanitizePhoneForTel(phone) {
   return String(phone || "").replace(/[^0-9+*#]/g, "");
 }
 
-/**
- * Contact Picker API 지원 여부 (Android Chrome 등 모바일 브라우저에서 필요한 시점에 열람 권한 요청)
- */
-export function isContactPickerSupported() {
-  return typeof navigator !== "undefined" &&
-    "contacts" in navigator &&
-    typeof navigator.contacts?.select === "function";
+function getTopNavigator() {
+  try {
+    if (window.top && window.top.navigator) return window.top.navigator;
+  } catch (e) {}
+  return typeof navigator !== "undefined" ? navigator : null;
 }
 
 /**
- * 필요한 시점에 연락처 열람 권한을 요청하여 전화번호 선택
+ * Contact Picker API 지원 여부 (iframe 내부에서도 최상위 window.top.navigator 기준으로 판별)
  */
-export async function pickContactsFromDevice(multiple = false) {
+export function isContactPickerSupported() {
+  const nav = getTopNavigator();
+  return Boolean(nav && "contacts" in nav && typeof nav.contacts?.select === "function");
+}
+
+/**
+ * 필요한 시점에 최상위 컨텍스트에서 연락처 열람 권한을 요청하여 전화번호 선택
+ */
+export async function pickContactsFromDevice(multiple = true) {
   if (!isContactPickerSupported()) return null;
   try {
+    const nav = getTopNavigator();
     const props = ["name", "tel"];
-    const contacts = await navigator.contacts.select(props, { multiple });
+    const contacts = await nav.contacts.select(props, { multiple });
     return Array.isArray(contacts) ? contacts : [];
   } catch (err) {
+    console.warn("[Swimmers] Contact Picker error:", err);
     return null;
   }
 }
 
 /**
+ * 로컬 전화번호부에서 검색어(이름)가 포함된 모든 후보 연락처를 중복 이름 없이 조회
+ */
+export function findLocalPhoneCandidates(queryName) {
+  const q = String(queryName || "").trim().toLowerCase();
+  if (!q) return [];
+  const book = getLocalPhonebook();
+  const seenNames = new Set();
+  const results = [];
+
+  for (const [entryName, rawPhone] of Object.entries(book)) {
+    const cleanEntry = String(entryName || "").trim();
+    const cleanPhone = String(rawPhone || "").trim();
+    if (!cleanEntry || !cleanPhone) continue;
+    const lower = cleanEntry.toLowerCase();
+    if (lower.includes(q) || q.includes(lower)) {
+      if (seenNames.has(cleanEntry)) continue;
+      seenNames.add(cleanEntry);
+      results.push({
+        name: cleanEntry,
+        phone: cleanPhone,
+        exact: lower === q
+      });
+    }
+  }
+
+  results.sort((a, b) => (b.exact ? 1 : 0) - (a.exact ? 1 : 0) || a.name.localeCompare(b.name, "ko"));
+  return results;
+}
+
+function escapeContactHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function dialPhoneNumber(phone) {
+  const tel = sanitizePhoneForTel(phone);
+  if (!tel) return false;
+  try {
+    if (window.top && window.top !== window) {
+      window.top.location.href = `tel:${tel}`;
+    } else {
+      window.location.href = `tel:${tel}`;
+    }
+  } catch (e) {
+    window.location.href = `tel:${tel}`;
+  }
+  return true;
+}
+
+/**
+ * 연락처 권한 요청 및 후보 이름 선택 모달 (중복 이름 제거, 실제 클릭 제스처로 Contact Picker 호출)
+ */
+function openContactCandidateModal(cleanName, initialCandidates) {
+  return new Promise((resolve) => {
+    const existing = document.getElementById("swimmersContactPickerModal");
+    if (existing) existing.remove();
+
+    const canPickDevice = isContactPickerSupported();
+    let candidates = Array.isArray(initialCandidates) ? [...initialCandidates] : [];
+
+    const overlay = document.createElement("div");
+    overlay.id = "swimmersContactPickerModal";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:100020;background:rgba(15,23,42,0.58);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px;";
+
+    const finish = (result) => {
+      overlay.remove();
+      resolve(result);
+    };
+
+    const renderBody = (statusMsg = "") => {
+      const hasCandidates = candidates.length > 0;
+      const listHtml = hasCandidates
+        ? candidates.map((c, idx) => `
+            <button type="button" data-pick-candidate="${idx}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:11px;border:1.5px solid #cbd5e1;background:#f8fafc;cursor:pointer;text-align:left;">
+              <div style="min-width:0;">
+                <div style="font-size:14px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeContactHtml(c.name)}</div>
+                <div style="font-size:12.5px;font-weight:700;color:#0369a1;margin-top:2px;">${escapeContactHtml(c.phone)}</div>
+              </div>
+              <span style="flex-shrink:0;padding:5px 10px;border-radius:8px;background:#16a34a;color:#ffffff;font-size:12px;font-weight:800;">전화</span>
+            </button>
+          `).join("")
+        : `<div style="padding:14px 12px;border-radius:11px;background:#fff7ed;border:1px solid #fed7aa;font-size:12.5px;color:#9a3412;font-weight:700;line-height:1.55;">
+             '${escapeContactHtml(cleanName)}' 님의 저장된 전화번호가 없습니다.<br/>
+             ${canPickDevice
+               ? "기기 연락처 열람 권한을 허용하고 후보 연락처를 불러온 뒤 바로 전화할 수 있습니다."
+               : "이 브라우저에서는 기기 연락처 직접 열람이 지원되지 않습니다. 전화번호를 한 번만 입력해 두면 본인 브라우저에 저장되어 바로 연결됩니다."}
+           </div>`;
+
+      overlay.innerHTML = `
+        <div style="width:100%;max-width:420px;max-height:84dvh;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;box-shadow:0 20px 44px rgba(15,23,42,0.32);display:flex;flex-direction:column;overflow:hidden;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:#0f172a;color:#ffffff;">
+            <div>
+              <div style="font-size:15px;font-weight:900;">'${escapeContactHtml(cleanName)}' 전화 연결</div>
+              <div style="font-size:11.5px;color:#cbd5e1;font-weight:600;margin-top:2px;">${hasCandidates ? `검색된 후보 ${candidates.length}건 중 선택하세요` : "연락처 권한 허용 또는 직접 입력"}</div>
+            </div>
+            <button type="button" id="btnCloseContactModal" style="width:30px;height:30px;border-radius:8px;border:none;background:rgba(255,255,255,0.14);color:#ffffff;font-size:15px;font-weight:800;cursor:pointer;">✕</button>
+          </div>
+          <div style="padding:14px 16px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;">
+            ${statusMsg ? `<div style="font-size:12px;font-weight:700;color:#0369a1;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:7px 10px;">${escapeContactHtml(statusMsg)}</div>` : ""}
+            ${listHtml}
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid #e2e8f0;background:#f8fafc;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            ${canPickDevice ? `<button type="button" id="btnRequestDeviceContacts" style="flex:1;min-width:150px;height:38px;padding:0 12px;border-radius:10px;border:none;background:#0284c7;color:#ffffff;font-size:12.5px;font-weight:800;cursor:pointer;">연락처 권한 허용 · 불러오기</button>` : ""}
+            <button type="button" id="btnManualPhoneInput" style="height:38px;padding:0 12px;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-size:12.5px;font-weight:800;cursor:pointer;">직접 입력</button>
+          </div>
+        </div>
+      `;
+    };
+
+    renderBody();
+    document.body.appendChild(overlay);
+
+    overlay.addEventListener("click", async (e) => {
+      if (e.target === overlay || e.target.closest("#btnCloseContactModal")) {
+        finish({ status: "cancelled" });
+        return;
+      }
+
+      const candBtn = e.target.closest("[data-pick-candidate]");
+      if (candBtn) {
+        const idx = Number(candBtn.getAttribute("data-pick-candidate"));
+        const picked = candidates[idx];
+        if (picked && picked.phone) {
+          saveLocalPhone(picked.name, picked.phone);
+          dialPhoneNumber(picked.phone);
+          finish({ status: "called", phone: picked.phone, name: picked.name });
+        }
+        return;
+      }
+
+      if (e.target.closest("#btnRequestDeviceContacts")) {
+        const pickedList = await pickContactsFromDevice(true);
+        if (pickedList === null) {
+          renderBody("기기 연락처 열람 권한을 얻지 못했습니다. [직접 입력]으로 번호를 저장해 주세요.");
+          return;
+        }
+        if (pickedList.length === 0) {
+          renderBody("선택된 연락처가 없습니다. 다시 선택하거나 [직접 입력]을 이용해 주세요.");
+          return;
+        }
+
+        // 선택된 연락처를 중복 이름 없이 정규화하고 로컬 전화번호부에 저장
+        const dedupMap = new Map();
+        const qLower = cleanName.toLowerCase();
+        for (const item of pickedList) {
+          const rawNames = Array.isArray(item.name) ? item.name : [item.name];
+          const rawTels = Array.isArray(item.tel) ? item.tel : [item.tel];
+          const cName = String(rawNames.find(Boolean) || cleanName).trim();
+          const cPhone = String(rawTels.find(Boolean) || "").trim();
+          if (!cPhone) continue;
+          saveLocalPhone(cName, cPhone);
+          if (!dedupMap.has(cName)) {
+            dedupMap.set(cName, {
+              name: cName,
+              phone: cPhone,
+              exact: cName.toLowerCase() === qLower,
+              matched: cName.toLowerCase().includes(qLower) || qLower.includes(cName.toLowerCase())
+            });
+          }
+        }
+
+        // 기존 로컬 후보와 병합하되 동일 이름 중복 제거
+        for (const prev of findLocalPhoneCandidates(cleanName)) {
+          if (!dedupMap.has(prev.name)) {
+            dedupMap.set(prev.name, { ...prev, matched: true });
+          }
+        }
+
+        const allUnique = Array.from(dedupMap.values());
+        const matchedOnly = allUnique.filter(c => c.matched);
+        candidates = (matchedOnly.length > 0 ? matchedOnly : allUnique)
+          .sort((a, b) => (b.exact ? 1 : 0) - (a.exact ? 1 : 0) || a.name.localeCompare(b.name, "ko"));
+
+        if (candidates.length === 1) {
+          const single = candidates[0];
+          saveLocalPhone(cleanName, single.phone);
+          dialPhoneNumber(single.phone);
+          finish({ status: "picked_and_called", phone: single.phone, name: single.name });
+          return;
+        }
+
+        renderBody(`연락처에서 후보 ${candidates.length}건을 불러왔습니다. 전화할 이름을 선택해 주세요.`);
+        return;
+      }
+
+      if (e.target.closest("#btnManualPhoneInput")) {
+        const entered = window.prompt(
+          `'${cleanName}' 님의 전화번호를 입력해 주세요.\n(본인 브라우저에만 저장되며 입력 후 바로 전화 연결됩니다.)`,
+          ""
+        );
+        if (entered && entered.trim()) {
+          saveLocalPhone(cleanName, entered.trim());
+          dialPhoneNumber(entered.trim());
+          finish({ status: "saved_and_called", phone: entered.trim(), name: cleanName });
+        }
+      }
+    });
+  });
+}
+
+/**
  * 선수 클릭 시 전화 연결 흐름:
- * 1) 브라우저 로컬 전화번호부에 저장되어 있으면 즉시 tel: 연결
- * 2) 없으면 Contact Picker API 지원 시 그 시점에 연락처 열람 권한을 얻어 번호 조회·저장 후 연결
- * 3) 미지원 브라우저/취소 시 간편 입력창으로 번호를 입력받아 브라우저에 저장 후 연결
+ * 1) 브라우저 로컬 전화번호부에 정확히 일치하는 번호가 있으면 즉시 tel: 연결
+ * 2) 없거나 부분 일치 후보들이 있으면 후보 선택·연락처 권한 허용 모달을 열어
+ *    기기 연락처 권한 획득 후 중복 없는 후보 목록에서 선택하여 즉시 전화 연결
  */
 export async function callSwimmerByName(name) {
   const cleanName = String(name || "").trim();
   if (!cleanName) return { status: "empty" };
 
-  let phone = getLocalPhone(cleanName);
-  if (phone) {
-    const tel = sanitizePhoneForTel(phone);
-    if (tel) {
-      window.location.href = `tel:${tel}`;
-      return { status: "called", phone };
-    }
+  const exactPhone = getLocalPhone(cleanName);
+  if (exactPhone && dialPhoneNumber(exactPhone)) {
+    return { status: "called", phone: exactPhone, name: cleanName };
   }
 
-  // 저장된 번호가 없을 때: Contact Picker 지원 시 그 시점에 연락처 권한 요청
-  if (isContactPickerSupported()) {
-    const picked = await pickContactsFromDevice(false);
-    if (picked && picked.length > 0) {
-      const telList = picked[0].tel || [];
-      const firstTel = Array.isArray(telList) ? telList[0] : telList;
-      if (firstTel) {
-        saveLocalPhone(cleanName, firstTel);
-        const tel = sanitizePhoneForTel(firstTel);
-        if (tel) {
-          window.location.href = `tel:${tel}`;
-          return { status: "picked_and_called", phone: firstTel };
-        }
-      }
-    }
-  }
-
-  // 미지원 환경이거나 연락처 선택을 건너뛴 경우: 본인 브라우저에 직접 저장 후 연결
-  const entered = window.prompt(
-    `'${cleanName}' 님의 저장된 전화번호가 없습니다.\n전화번호를 입력하면 본인 브라우저에만 저장되고 바로 연결합니다.`,
-    ""
-  );
-  if (entered && entered.trim()) {
-    saveLocalPhone(cleanName, entered.trim());
-    const tel = sanitizePhoneForTel(entered.trim());
-    if (tel) {
-      window.location.href = `tel:${tel}`;
-      return { status: "saved_and_called", phone: entered.trim() };
-    }
-  }
-  return { status: "cancelled" };
+  const localCandidates = findLocalPhoneCandidates(cleanName);
+  return openContactCandidateModal(cleanName, localCandidates);
 }
 
 /**
@@ -225,7 +404,49 @@ export function saveMySwimmerName(compId, name) {
     if (clean) localStorage.setItem(MY_NAME_PREFIX + compId, clean);
     else localStorage.removeItem(MY_NAME_PREFIX + compId);
   } catch (e) {}
+  if (clean && compId) {
+    updateSwimmerPresence(compId, clean).catch(() => {});
+  }
   return clean;
+}
+
+/**
+ * 현재 접속 중인 선수 온라인 하트비트 기록 (competition_live_status/swimmers_online_{compId})
+ */
+export async function updateSwimmerPresence(compId, swimmerName) {
+  const clean = String(swimmerName || "").trim();
+  if (!compId || !clean) return;
+  try {
+    const { db, doc, setDoc } = await getFsDeps();
+    const key = clean.replace(/[./#$[\]\s]/g, "_");
+    await setDoc(doc(db, "competition_live_status", `swimmers_online_${compId}`), {
+      [key]: {
+        name: clean,
+        lastSeen: Date.now()
+      }
+    }, { merge: true });
+  } catch (e) {}
+}
+
+/**
+ * 대상 이름의 사용자가 최근 2분 30초 이내 온라인인지 확인
+ */
+export async function isSwimmerOnline(compId, targetName) {
+  const clean = String(targetName || "").trim();
+  if (!compId || !clean) return false;
+  try {
+    const { db, doc, getDoc } = await getFsDeps();
+    const snap = await getDoc(doc(db, "competition_live_status", `swimmers_online_${compId}`));
+    if (!snap.exists()) return false;
+    const data = snap.data() || {};
+    const now = Date.now();
+    for (const entry of Object.values(data)) {
+      if (entry && String(entry.name || "").trim() === clean && now - Number(entry.lastSeen || 0) <= 150000) {
+        return true;
+      }
+    }
+  } catch (e) {}
+  return false;
 }
 
 /**
@@ -250,7 +471,7 @@ let fsDepsPromise = null;
 async function getFsDeps() {
   if (!fsDepsPromise) {
     fsDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261129v8"),
+      import("./firebase-config.js?v=20261129v9"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfg, fs]) => ({
       db: fs.getFirestore(cfg.firebaseApp),
@@ -297,6 +518,72 @@ export async function fetchUserMappedSwimmerName(user) {
   return "";
 }
 
+const PUSH_TOKEN_STATUS_KEY = "swimmers_push_token_status_v1";
+
+export function getSwimmersPushTokenStatus(compId) {
+  try {
+    const raw = localStorage.getItem(PUSH_TOKEN_STATUS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && (!compId || !parsed.compId || parsed.compId === compId)) {
+      return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
+
+/**
+ * 백그라운드 웹 푸시(FCM) 토큰 발급 및 iseohyun Cloud Function 등록
+ * 앱이 닫혀 있거나 화면이 꺼진 상태에서도 OS 푸시 알림을 받기 위해 필요
+ */
+export async function registerSwimmersPushToken(compId, swimmerName) {
+  const cleanName = String(swimmerName || "").trim();
+  if (!cleanName) return { ok: false, reason: "no_name" };
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") {
+    return { ok: false, reason: "no_permission" };
+  }
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    return { ok: false, reason: "no_sw" };
+  }
+
+  try {
+    const [cfg, msgMod] = await Promise.all([
+      import("./firebase-config.js?v=20261129v9"),
+      import("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js")
+    ]);
+    const supported = await msgMod.isSupported().catch(() => false);
+    if (!supported) return { ok: false, reason: "unsupported" };
+
+    const reg = await navigator.serviceWorker.register("./sw.js?v=20261129v9").catch(() => navigator.serviceWorker.ready);
+    await navigator.serviceWorker.ready;
+    const messaging = msgMod.getMessaging(cfg.authFirebaseApp);
+    const token = await msgMod.getToken(messaging, {
+      vapidKey: cfg.ISEOHYUN_VAPID_KEY,
+      serviceWorkerRegistration: reg
+    });
+    if (!token) return { ok: false, reason: "no_token" };
+
+    const res = await fetch(cfg.SWIMMERS_PUSH_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "register",
+        compId: compId || "",
+        swimmerName: cleanName,
+        token
+      })
+    });
+    if (!res.ok) return { ok: false, reason: "server_error" };
+
+    const statusObj = { ok: true, compId: compId || "", swimmerName: cleanName, updatedAt: Date.now() };
+    try { localStorage.setItem(PUSH_TOKEN_STATUS_KEY, JSON.stringify(statusObj)); } catch (e) {}
+    return statusObj;
+  } catch (err) {
+    console.warn("[Swimmers] push token registration skipped:", err);
+    return { ok: false, reason: err?.message || "error" };
+  }
+}
+
 export async function sendCallAlert(compId, { targetName, targetEmail = "", message = "", matchNo = "", eventLabel = "", lane = "", diff = null, senderName = "운영자", isTest = false }) {
   const { db, doc, setDoc, arrayUnion } = await getFsDeps();
   const alertId = `al_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -322,7 +609,48 @@ export async function sendCallAlert(compId, { targetName, targetEmail = "", mess
     recent: arrayUnion(payload),
     updatedAt: Date.now()
   }, { merge: true });
-  return payload;
+
+  // 앱이 닫혀 있거나 백그라운드 상태인 기기에도 도달하도록 FCM 웹 푸시 발송 + 온라인 여부 확인
+  const [onlineResult, pushSentCount] = await Promise.all([
+    isSwimmerOnline(compId, payload.targetName).catch(() => false),
+    (async () => {
+      try {
+        const cfg = await import("./firebase-config.js?v=20261129v9");
+        const diffText = numericDiff === 0 ? "현재 진행중" : (numericDiff !== null ? `${numericDiff}경기 전` : "");
+        const detail = [
+          payload.matchNo ? `${payload.matchNo}번` : "",
+          payload.eventLabel || "",
+          payload.lane ? `(${payload.lane}레인)` : ""
+        ].filter(Boolean).join(" ").trim() || payload.message;
+        const pushBody = `${payload.senderName}에게서 알람이 왔습니다.\n${detail}${diffText ? ` · ${diffText}` : ""}`;
+        const res = await fetch(cfg.SWIMMERS_PUSH_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "send",
+            compId,
+            targetName: payload.targetName,
+            title: `${isTest ? "[테스트 알람]" : "[Swimmers 호출]"} ${payload.targetName}`,
+            body: pushBody,
+            url: "https://swimmers.iseohyun.com/",
+            tag: `swimmers-call-${compId}`
+          })
+        });
+        if (!res.ok) return 0;
+        const json = await res.json().catch(() => ({}));
+        return Number(json.sent || 0);
+      } catch (e) {
+        return 0;
+      }
+    })()
+  ]);
+
+  return {
+    ...payload,
+    isOnline: Boolean(onlineResult),
+    pushSent: pushSentCount,
+    delivered: Boolean(onlineResult) || pushSentCount > 0
+  };
 }
 
 export function subscribeCallAlerts(compId, onAlert) {
