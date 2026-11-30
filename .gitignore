@@ -11,3 +11,6 @@ open-test-server.bat
 
 # Firestore 개인정보 정리 도구 (로컬 전용 1회성)
 pii-cleanup*
+
+# 대회 중계 음성 원본 (용량 큼, 로컬 보관)
+recordings/
