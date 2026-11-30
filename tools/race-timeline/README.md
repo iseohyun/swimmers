@@ -48,6 +48,26 @@ python -X utf8 tools/race-timeline/race_timeline.py --url "https://www.youtube.c
 3. **안내 읽기**: 영법 낱말 앞뒤에서 성별·나이 구분·거리·조를 읽는다. 오인식 변형(자영·자형=자유형, 개형·계양=계영, 얌자=남자, "50에서 59세" …)도 받아 준다. "총 3조로 진행"은 조 수이므로 그 종목 1조로 본다.
 4. **맞추기**: 출발음(시간순)과 경기(번호순)를 하나씩, 둘 다 증가하게 짝짓는 동적 계획법이다. 출발음 직전 안내가 그 경기를 가리키면 가산하고, 다른 경기를 가리키면 감산한다. 그 구간 해설에 나온 선수 이름 수도 가산한다.
 
+## 전광판으로 기록지 만들기 · 경기별 영상 · Firestore 반영
+
+중계 화면은 경기마다 전광판(경기번호·레인·성명·소속·기록·순위)으로 넘어간다. 이를 읽어 기록지를 만든다.
+
+```powershell
+pip install rapidocr_onnxruntime opencv-python-headless
+yt-dlp --js-runtimes node -f 299 --http-chunk-size 10M -o recordings/busan-2026/busan-2026-fOmKYOjN2rg_1080p.mp4 "https://www.youtube.com/watch?v=fOmKYOjN2rg"
+python -X utf8 tools/race-timeline/scoreboard.py --video recordings/busan-2026/busan-2026-fOmKYOjN2rg_1080p.mp4 --races data_races_busan_student_2026.json data_races_busan_adult_2026.json --timeline recordings/busan-2026/timeline.json --work recordings/busan-2026/work --out recordings/busan-2026/results.txt --url "https://www.youtube.com/watch?v=fOmKYOjN2rg"
+python -X utf8 tools/race-timeline/reconcile.py --results recordings/busan-2026/results.json --timeline recordings/busan-2026/timeline.json --beeps recordings/busan-2026/work/beeps_890_1023.json --ocr recordings/busan-2026/work/scoreboard/ocr --date 2026-11-29 --out recordings/busan-2026/reconciled.json
+python -X utf8 tools/race-timeline/cut_clips.py --video recordings/busan-2026/busan-2026-fOmKYOjN2rg_1080p.mp4 --audio recordings/busan-2026/busan-2026-fOmKYOjN2rg.webm --results recordings/busan-2026/results.json --timeline recordings/busan-2026/timeline.json --keyframes recordings/busan-2026/work/scoreboard/keyframes_pts.txt --out recordings/busan-2026/clips
+python -X utf8 tools/race-timeline/publish_firebase.py --races data_races_busan_student_2026.json data_races_busan_adult_2026.json --reconciled recordings/busan-2026/reconciled.json --results recordings/busan-2026/results.json --backup recordings/busan-2026/work/firestore
+```
+
+- `scoreboard.py`: 키프레임에서 화면 대부분이 어두운 장면(전광판)을 찾고, 2초 간격으로 OCR 한다. 경기번호는 머리글에서, 기록은 레인 줄 위치에서 읽는다. 카메라 확대가 장면마다 달라 머리글과 `SAMIK` 상표 사이 거리로 줄 간격을 잰다. 이름·소속은 대진표에서 가져오고, 순위는 조 안의 기록 순서로 매긴다(전광판 순위는 대조용).
+- `reconcile.py`: 전광판 아래 시계(HH:MM)로 영상 0초의 실제 시각을 잡고, (앞 경기 결과가 뜬 때, 이 경기 결과가 뜬 때) 사이의 마지막 출발음을 실제 출발 시각으로 정한다.
+- `cut_clips.py`: 조마다 (안내 ~ 결과 전광판 끝) 구간을 다시 인코딩 없이 잘라 음성을 붙인다.
+- `drive_links.py`: 잘라낸 영상을 구글 드라이브 데스크톱 앱의 동기화 폴더(공유 폴더)에 넣은 뒤 돌린다. 앱이 PC에 두는 메타데이터 DB 사본에서 파일 이름 → 파일 ID 를 읽어 `race-videos.js` 를 채운다(기록지DB·결과분석의 ▶ 영상 링크). 업로드 중인 파일은 ID 가 아직 없으니 끝난 뒤 다시 돌린다.
+  `python -X utf8 tools/race-timeline/drive_links.py --folder-id 17lb55NDT6Hhz_waDIimCMJlZ_F0ODATA --comp busan-2026 --out race-videos.js`
+- `publish_firebase.py`: 실시간 진행 상태 문서의 history 를 실제 출발 시각으로, 기록지 DB(`ocr_results_*`)를 전광판 기록으로 채운다. 기본은 미리보기, `--apply` 로 반영(기존 문서는 백업).
+
 ## 다른 대회에 쓸 때
 
 - 출발음 기계가 다르면 주파수가 다를 수 있다. 출발 직전 몇 초의 스펙트럼을 보고 `--beep-hz 주파수1 주파수2` 로 바꾼다.

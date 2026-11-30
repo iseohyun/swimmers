@@ -488,6 +488,15 @@
       <p id="settingsSubheading">우리팀 · 전화번호(브라우저 전용) 및 공유 관리</p>
     </header>
 
+    <!-- 0. 기본 설정 (화면 표시, 이 기기 전용) -->
+    <section class="settings-section-card" id="secGeneralSettings" style="display:none;">
+      <div class="settings-section-title">
+        <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg> 기본 설정</h2>
+        <span class="local-only-pill">이 기기에만 저장</span>
+      </div>
+      <div id="generalSettingsMount"></div>
+    </section>
+
     <!-- 1. 우리팀 설정 (로컬 브라우저 전용) -->
     <section class="settings-section-card" id="secTeamSettings" style="display:none;">
       <div class="settings-section-title">
@@ -552,7 +561,8 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v22";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261130v2";
+    import { getDisplayPrefs, setDisplayPref, DISPLAY_PREF_DEFAULTS } from "./display-prefs.js?v=20261130v10";
     import { getRacesData } from "./races-data.js?v=20261129v22";
     import {
       getUserTeamConfig,
@@ -593,14 +603,20 @@
     ];
 
     const urlParams = new URLSearchParams(window.location.search);
-    const activeTab = ["team", "permissions", "share", "test"].includes(urlParams.get("tab")) ? urlParams.get("tab") : "share";
+    const activeTab = ["general", "team", "permissions", "share", "test"].includes(urlParams.get("tab")) ? urlParams.get("tab") : "share";
 
     const secTeam = document.getElementById("secTeamSettings");
     const secPerms = document.getElementById("secPermissions");
     const secShare = document.getElementById("secShareSection");
     const secTest = document.getElementById("secVirtualTest");
 
-    if (activeTab === "team") {
+    if (activeTab === "general") {
+      document.body.classList.add("is-fullbleed-settings");
+      const secGeneral = document.getElementById("secGeneralSettings");
+      if (secGeneral) secGeneral.style.display = "block";
+      document.title = `기본 설정 - ${comp.shortTitle}`;
+      renderGeneralSettings();
+    } else if (activeTab === "team") {
       document.body.classList.add("is-fullbleed-settings");
       if (secTeam) secTeam.style.display = "block";
       document.title = `우리팀 설정 - ${comp.shortTitle}`;
@@ -933,6 +949,76 @@
             }
           } catch (err) {}
         }
+      });
+    }
+
+    // ─── 0. 기본 설정: 대진표 화면 표시 방식 (이 기기 전용) ─────────────────────
+    function renderGeneralSettings() {
+      const mount = document.getElementById("generalSettingsMount");
+      if (!mount) return;
+      const prefs = getDisplayPrefs();
+      const items = [
+        {
+          key: "compactEventName",
+          title: "경기명 줄여보기",
+          desc: "대진표의 경기명을 짧게 보여 줍니다. 예) 29세이하 자유형 50m 결승 → 29 자유, 초등3,4부 평영 50m 결승 → 초3,4 평영",
+          defaultOn: true
+        },
+        {
+          key: "compactTeamName",
+          parent: "compactEventName",
+          title: "팀명 줄여보기",
+          desc: "팀명이 5자를 넘으면 뒤를 ...으로 줄입니다. 예) 동의과학대 스포츠 → 동의과학대...",
+          defaultOn: true
+        },
+        {
+          key: "showRaceDuration",
+          title: "경기당 소요시간 보기",
+          desc: "끝난 경기의 시작 시각 옆에 그 경기가 걸린 시간을 함께 보여 줍니다. 예) 09:12:30(1:40)",
+          defaultOn: false
+        },
+        {
+          key: "showTotalRaceCount",
+          title: "진행률에 전체 경기수 보기",
+          desc: "대진표 위 진행률을 35/129 27%처럼 보여 줍니다. 끄면 27%만 보이고 그 칸이 진행 막대로 채워집니다.",
+          defaultOn: false
+        },
+        {
+          key: "hideFunctionIcons",
+          title: "기능 아이콘 숨기기",
+          desc: "대진표 위의 공식 대진표 링크, 그림으로 저장, 새로고침 아이콘을 숨깁니다.",
+          defaultOn: true
+        }
+      ];
+      mount.innerHTML = items.map(it => {
+        const on = Boolean(prefs[it.key]);
+        // 하위 설정은 들여 쓰고, 상위 설정이 꺼져 있으면 흐리게 (값은 그대로 두고 적용만 안 됨)
+        const sub = Boolean(it.parent);
+        const parentOff = sub && !prefs[it.parent];
+        return `
+          <label for="pref-${it.key}" style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:${sub ? "10px 4px 12px 26px" : "14px 4px"};border-bottom:1px solid #e2e8f0;cursor:pointer;${parentOff ? "opacity:.45;" : ""}">
+            <span style="min-width:0;">
+              <span style="display:block;font-size:15px;font-weight:800;color:#0f172a;">${it.title}
+                <span style="font-size:11.5px;font-weight:700;color:#64748b;margin-left:6px;">기본 ${it.defaultOn ? "켜짐" : "꺼짐"}</span></span>
+              <span style="display:block;font-size:13px;color:#475569;font-weight:600;line-height:1.5;margin-top:2px;">${it.desc}</span>
+            </span>
+            <input type="checkbox" id="pref-${it.key}" data-pref-key="${it.key}" ${on ? "checked" : ""} style="width:22px;height:22px;flex:0 0 auto;accent-color:#0284c7;cursor:pointer;">
+          </label>`;
+      }).join("") + `
+        <div style="padding-top:12px;">
+          <button type="button" class="btn-setting-secondary" id="btnResetDisplayPrefs">기본값으로 되돌리기</button>
+        </div>`;
+      mount.querySelectorAll("[data-pref-key]").forEach(input => {
+        input.addEventListener("change", () => {
+          setDisplayPref(input.getAttribute("data-pref-key"), input.checked);
+          renderGeneralSettings();
+          showToast("저장되었습니다. 대진표에 바로 적용됩니다.");
+        });
+      });
+      mount.querySelector("#btnResetDisplayPrefs")?.addEventListener("click", () => {
+        for (const [k, v] of Object.entries(DISPLAY_PREF_DEFAULTS)) setDisplayPref(k, v);
+        renderGeneralSettings();
+        showToast("기본값으로 되돌렸습니다.");
       });
     }
 

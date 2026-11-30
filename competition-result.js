@@ -4,7 +4,8 @@
 // ==========================================================================
 
 import { getRacesData } from "./races-data.js?v=20261129v22";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v23";
+import { getDisplayPrefs, shortenFullTitle, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261130v10";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261130v2";
 import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261129v26";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
@@ -5107,6 +5108,11 @@ function renderAdultResultAnalysisView(container) {
 // ==========================================================================
 let activeRecordsDbPanel = null; // null | 'columns' | 'filter' | 'search'
 let isCurrentUserAdmin = false;
+
+// 결과 DB를 바꾸는 버튼(OCR·엑셀 입력)은 관리자에게만 보이게 한다. 가상모드는 연습용 문서라 허용.
+function syncCompAdminClass() {
+  document.documentElement.classList.toggle("is-comp-admin", isCurrentUserAdmin || IS_VIRTUAL_OCR_MODE);
+}
 let isAdultEditMode = false;
 
 function initCompResultAuthWatcher() {
@@ -5115,6 +5121,7 @@ function initCompResultAuthWatcher() {
       const nextAdmin = Boolean(mod.isAdmin());
       const changed = nextAdmin !== isCurrentUserAdmin;
       isCurrentUserAdmin = nextAdmin;
+      syncCompAdminClass();
       if (!isCurrentUserAdmin && isAdultEditMode) {
         isAdultEditMode = false;
       }
@@ -5170,7 +5177,8 @@ function postRecordsDbHeaderStateToParent() {
   try {
     window.parent.postMessage({
       type: "GMDC_RECORDS_DB_HEADER_STATE",
-      isRecordsTab: currentSubTab === "records",
+      // 거제 외 대회는 기록지DB 자체 검색창을 쓰므로 상위 화면의 열설정·필터·검색 아이콘을 띄우지 않는다
+      isRecordsTab: currentSubTab === "records" && ACTIVE_COMP_ID === "geoje-2026",
       division: currentDivision,
       activePanel: activeRecordsDbPanel,
       isAdmin: isCurrentUserAdmin,
@@ -5704,6 +5712,525 @@ function renderDynamicProgressSummary(container) {
   `;
 }
 
+// ==========================================================================
+//  거제 외 대회 기록지DB (학생부·성인부 공통)
+//  - 기록: competition_live_status/ocr_results_<대회>_<부> 의 entries["경기번호_레인"] = {sec, note}
+//  - 종합순위: 같은 종목(같은 제목)의 모든 조를 합쳐 기록순
+//  - 영상: race-videos.js 의 경기번호 → 구글 드라이브 링크 (중계 영상을 조마다 자른 파일)
+// ==========================================================================
+const genericRecords = { student: null, adult: null };   // 부 → entries
+const genericRecordsListening = new Set();
+let genericRecordsQuery = "";
+let genericRecordsOurOnly = false;
+let raceVideoLinks = null;
+
+function loadRaceVideoLinks() {
+  if (raceVideoLinks) return;
+  raceVideoLinks = {};
+  import(`./race-videos.js?t=${Date.now()}`)   // 업로드가 진행될수록 다시 만들어지는 자료라 매번 새로 받음
+    .then(mod => {
+      raceVideoLinks = (mod.RACE_VIDEO_LINKS && mod.RACE_VIDEO_LINKS[ACTIVE_COMP_ID]) || {};
+      if (currentSubTab === "records") renderGenericRecordsRows();
+    })
+    .catch(() => {});
+}
+
+function startGenericRecordsListener(div) {
+  if (genericRecordsListening.has(div)) return;
+  genericRecordsListening.add(div);
+  const docId = `${IS_VIRTUAL_OCR_MODE ? "virtual_" : ""}ocr_results_${ACTIVE_COMP_ID}_${div}`;
+  getAdultFirestoreDeps()
+    .then(({ db, doc, onSnapshot }) => {
+      onSnapshot(doc(db, "competition_live_status", docId), snap => {
+        genericRecords[div] = snap.exists() ? (snap.data().entries || {}) : {};
+        if (currentSubTab === "records" && currentDivision === div) renderGenericRecordsRows();
+        if (currentSubTab === "result" && currentDivision === div) {
+          renderGenericResultAnalysisView(document.getElementById("viewContainerResult"));
+        }
+      });
+    })
+    .catch(err => {
+      genericRecordsListening.delete(div);
+      console.warn("[Records] 기록 DB 구독 실패:", err);
+    });
+}
+
+// 설정 > 기본 설정의 '경기명 줄여보기'(기본 켜짐)를 기록지DB·결과분석에도 쓴다. "남자 29세이하 자유형 50m 결승" → "남 29 자유"
+// matchNo 를 주면 같은 경기명이 여러 조일 때 "-2" 처럼 조 번호를 붙인다.
+const sameTitleCountCache = new Map();
+function sameTitleCount(title) {
+  const key = `${currentDivision}|${title}`;
+  if (!sameTitleCountCache.has(key)) {
+    const races = currentDivision === "adult" ? ADULT_RACES_DATA : STUDENT_RACES_DATA;
+    const norm = t => String(t || "").replace(/\s+/g, " ").trim();
+    sameTitleCountCache.set(key, races.filter(r => norm(r.title) === norm(title)).length);
+  }
+  return sameTitleCountCache.get(key);
+}
+
+function displayRaceTitle(title, matchNo) {
+  if (getDisplayPrefs().compactEventName) {
+    const short = shortenFullTitle(title);
+    if (short) return matchNo ? withHeatSuffix(short, matchNo, sameTitleCount(title)) : short;
+  }
+  return title;
+}
+
+function onDisplayPrefsChanged(e) {
+  if (e.key !== DISPLAY_PREFS_KEY || ACTIVE_COMP_ID === "geoje-2026") return;
+  if (currentSubTab === "records" || currentSubTab === "result" || currentSubTab === "progress") {
+    try { renderAll(); } catch (err) {}
+  }
+}
+window.addEventListener("storage", onDisplayPrefsChanged);
+try {
+  if (window.top && window.top !== window) window.top.addEventListener("storage", onDisplayPrefsChanged);
+} catch (e) {}
+
+function buildGenericRecordRows(div) {
+  const races = div === "adult" ? ADULT_RACES_DATA : STUDENT_RACES_DATA;
+  const entries = genericRecords[div] || {};
+  const rows = [];
+  for (const race of races) {
+    for (const lane of (race.lanes || [])) {
+      const e = entries[`${race.primary_match_no}_${lane.lane}`] || {};
+      const sec = parseFloat(e.sec);
+      rows.push({
+        matchNo: String(race.primary_match_no),
+        title: String(race.title || "").replace(/\s+/g, " ").trim(),
+        lane: lane.lane,
+        name: String(lane.name || "").replace(/\s+/g, " ").trim(),
+        team: String(lane.team || "").trim(),
+        sec: Number.isFinite(sec) && sec > 0 ? sec : null,
+        note: String(e.note || "").trim(),
+        isOurTeam: OUR_TEAMS.has(String(lane.team || "").trim())
+      });
+    }
+  }
+  // 같은 종목(제목) 안에서 조를 합쳐 기록순 순위
+  const byEvent = new Map();
+  for (const r of rows) {
+    if (r.sec == null) continue;
+    if (!byEvent.has(r.title)) byEvent.set(r.title, []);
+    byEvent.get(r.title).push(r);
+  }
+  for (const list of byEvent.values()) {
+    for (const r of list) {
+      r.rank = 1 + list.filter(o => o.sec < r.sec).length;
+      r.eventSize = list.length;
+    }
+  }
+  return rows;
+}
+
+function formatGenericRecord(sec) {
+  if (sec == null) return "";
+  const m = Math.floor(sec / 60);
+  const s = (sec - m * 60).toFixed(2).padStart(5, "0");
+  return m > 0 ? `${m}:${s}` : (sec).toFixed(2);
+}
+
+function renderGenericRecordsDbView() {
+  const container = document.getElementById("viewContainerRecords");
+  if (!container) return;
+  const commonHeader = document.getElementById("compAnalysisHeader");
+  if (commonHeader) commonHeader.style.display = "block";
+  const div = currentDivision;
+  startGenericRecordsListener(div);
+  loadRaceVideoLinks();
+  container.innerHTML = `
+    <section class="progress-card-section">
+      <div class="progress-sec-header">
+        <div>
+          <h3 style="margin:0; font-size:17px; font-weight:900;">${escapeHtml(ACTIVE_COMP.shortTitle)} ${div === "adult" ? "성인부" : "학생부"} 기록지DB</h3>
+          <p style="margin:4px 0 0; font-size:13px; color:#64748b;">중계 영상 전광판에서 읽은 기록입니다. 순위는 같은 종목의 모든 조를 합친 기록순, 영상은 그 조의 경기 장면입니다.</p>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:12px 0;">
+        <input type="search" id="genericRecordsSearch" placeholder="이름·소속·경기번호·종목 검색" value="${escapeHtml(genericRecordsQuery)}"
+          style="flex:1; min-width:200px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:14px;">
+        <label style="display:inline-flex; align-items:center; gap:5px; font-size:13px; font-weight:700; color:#c2410c;">
+          <input type="checkbox" id="genericRecordsOurOnly" ${genericRecordsOurOnly ? "checked" : ""}> 우리 팀(${escapeHtml((ACTIVE_COMP.ourTeams || []).join("·"))})만
+        </label>
+        <span id="genericRecordsCount" style="font-size:12.5px; color:#64748b; font-weight:700;"></span>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-bottom:8px;">
+        <button type="button" data-open-records-excel="1" style="padding:6px 12px;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:12.5px;font-weight:800;cursor:pointer;">📊 엑셀 입력</button>
+        <button type="button" data-open-records-ocr="1" style="padding:6px 12px;border-radius:8px;border:none;background:#0284c7;color:#ffffff;font-size:12.5px;font-weight:800;cursor:pointer;">📷 OCR 촬영/입력</button>
+      </div>
+      <div class="table-responsive">
+        <table class="record-table">
+          <thead><tr>
+            <th style="width:70px; text-align:center;">경기번호</th>
+            <th style="text-align:left; white-space:nowrap;">종목</th>
+            <th style="width:46px; text-align:center;">레인</th>
+            <th style="width:120px; text-align:left;">이름</th>
+            <th style="width:120px; text-align:left;">소속</th>
+            <th style="width:80px; text-align:center;">기록</th>
+            <th style="width:64px; text-align:center;">순위</th>
+            <th style="width:64px; text-align:center;">영상</th>
+          </tr></thead>
+          <tbody id="genericRecordsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  `;
+  container.querySelector("#genericRecordsSearch")?.addEventListener("input", (e) => {
+    genericRecordsQuery = e.target.value;
+    renderGenericRecordsRows();
+  });
+  container.querySelector("#genericRecordsOurOnly")?.addEventListener("change", (e) => {
+    genericRecordsOurOnly = e.target.checked;
+    renderGenericRecordsRows();
+  });
+  renderGenericRecordsRows();
+}
+
+function renderGenericRecordsRows() {
+  const tbody = document.getElementById("genericRecordsBody");
+  if (!tbody) return;
+  const all = buildGenericRecordRows(currentDivision);
+  const q = genericRecordsQuery.trim().toLowerCase();
+  const list = all.filter(r =>
+    (!genericRecordsOurOnly || r.isOurTeam) &&
+    (!q || `${r.matchNo} ${r.title} ${displayRaceTitle(r.title, r.matchNo)} ${r.name} ${r.team}`.toLowerCase().includes(q)));
+  const countEl = document.getElementById("genericRecordsCount");
+  if (countEl) {
+    const filled = all.filter(r => r.sec != null || r.note).length;
+    countEl.textContent = `${list.length}건 표시 · 기록 입력 ${filled}/${all.length}건`;
+  }
+  const links = raceVideoLinks || {};
+  tbody.innerHTML = list.slice(0, 600).map(r => {
+    const url = links[r.matchNo];
+    const video = url
+      ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(r.matchNo)} 경기 영상 (구글 드라이브)" style="font-weight:800; color:#0284c7; text-decoration:none;">▶ 영상</a>`
+      : `<span style="color:#cbd5e1;">-</span>`;
+    const rank = r.rank ? String(r.rank) : "";
+    return `
+      <tr${r.isOurTeam ? ' style="background:#fff7ed;"' : ""}>
+        <td style="text-align:center; font-weight:700;">${escapeHtml(r.matchNo)}</td>
+        <td title="${escapeHtml(r.title)}" style="white-space:nowrap;">${escapeHtml(displayRaceTitle(r.title, r.matchNo))}</td>
+        <td style="text-align:center;">${r.lane}</td>
+        <td style="font-weight:800;">${escapeHtml(r.name)}</td>
+        <td title="${escapeHtml(r.team)}">${escapeHtml(displayTeamName(r.team))}</td>
+        <td style="text-align:center; font-variant-numeric:tabular-nums; font-weight:700;">${r.sec != null ? formatGenericRecord(r.sec) : escapeHtml(r.note)}</td>
+        <td style="text-align:center;">${rank}</td>
+        <td style="text-align:center;">${video}</td>
+      </tr>`;
+  }).join("") || `<tr><td colspan="8" style="text-align:center; color:#64748b; padding:20px;">검색 결과가 없습니다.</td></tr>`;
+}
+
+// ==========================================================================
+//  거제 외 대회 진행요약: 실시간 진행 문서(attendance/live_status_*)의 경기별 실제 출발 시각
+// ==========================================================================
+const liveProgressDocs = { student: undefined, adult: undefined };   // undefined: 불러오는 중, null: 없음
+const liveProgressListening = new Set();
+
+function startLiveProgressListener(div) {
+  if (liveProgressListening.has(div)) return;
+  liveProgressListening.add(div);
+  const docId = (ACTIVE_COMP.liveDocIds && ACTIVE_COMP.liveDocIds[div]) || `live_status_${ACTIVE_COMP_ID}_${div}`;
+  getAdultFirestoreDeps()
+    .then(({ db, doc, onSnapshot }) => {
+      onSnapshot(doc(db, "attendance", docId), snap => {
+        liveProgressDocs[div] = snap.exists() ? snap.data() : null;
+        if (currentSubTab === "progress") {        // 다른 부 기록도 그래프에 함께 그리므로 부와 상관없이 다시 그림
+          renderLiveProgressView(document.getElementById("viewContainerProgress"));
+        }
+      });
+    })
+    .catch(err => {
+      liveProgressListening.delete(div);
+      console.warn("[Progress] 진행 기록 구독 실패:", err);
+    });
+}
+
+function strokeKeyOfRace(race) {
+  const m = String(race.title || "").match(/(자유형|배영|평영|접영|개인혼영|혼계영|계영|울트라핀)\s*(\d+m)/);
+  return m ? `${m[1]} ${m[2]}` : `${race.stroke || ""} ${race.distance || ""}`.trim();
+}
+
+function fmtClock(d, withSec = true) {
+  const p = n => String(n).padStart(2, "0");
+  return withSec ? `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` : `${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function median(arr) {
+  if (!arr.length) return null;
+  const s = [...arr].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+function buildLiveProgressChartSvg(series) {
+  // series: [{label, color, starts: Date[]}]
+  const all = series.flatMap(s => s.starts);
+  if (!all.length) return "";
+  const minT = Math.min(...all.map(d => d.getTime()));
+  const maxT = Math.max(...all.map(d => d.getTime()));
+  const h0 = new Date(minT); h0.setMinutes(0, 0, 0);
+  const h1 = new Date(maxT); h1.setMinutes(0, 0, 0); h1.setHours(h1.getHours() + 1);
+  const W = 760, H = 280, L = 44, B = 32, T = 14, R = 64;
+  const X = t => L + (t - h0.getTime()) / (h1.getTime() - h0.getTime()) * (W - L - R);
+  const Y = (i, n) => H - B - (i / n) * (H - B - T);
+  const out = [`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="시각별 진행한 경기 비율">`];
+  for (let t = h0.getTime(); t <= h1.getTime(); t += 3600000) {
+    const x = X(t).toFixed(1);
+    out.push(`<line x1="${x}" y1="${T}" x2="${x}" y2="${H - B}" stroke="#e2e8f0"/><text x="${x}" y="${H - B + 18}" font-size="11" fill="#64748b" text-anchor="middle">${new Date(t).getHours()}시</text>`);
+  }
+  for (const p of [0, 50, 100]) {
+    const y = Y(p, 100).toFixed(1);
+    out.push(`<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" stroke="#e2e8f0"/><text x="${L - 6}" y="${(+y + 4).toFixed(1)}" font-size="11" fill="#64748b" text-anchor="end">${p}%</text>`);
+  }
+  for (const s of series) {
+    const n = s.starts.length;
+    const pts = s.starts.map((d, i) => `${X(d.getTime()).toFixed(1)},${Y(i + 1, n).toFixed(1)}`).join(" ");
+    out.push(`<polyline points="${X(s.starts[0].getTime()).toFixed(1)},${Y(0, n).toFixed(1)} ${pts}" fill="none" stroke="${s.color}" stroke-width="${s.bold ? 2.6 : 1.6}" ${s.bold ? "" : 'stroke-dasharray="4 3"'}/>`);
+    const last = s.starts[n - 1];
+    out.push(`<text x="${(X(last.getTime()) + 6).toFixed(1)}" y="${(Y(n, n) + 4).toFixed(1)}" font-size="12" font-weight="800" fill="${s.color}">${escapeHtml(s.label)}</text>`);
+  }
+  out.push("</svg>");
+  return out.join("");
+}
+
+function renderLiveProgressView(container) {
+  if (!container) return;
+  const div = currentDivision;
+  startLiveProgressListener(div);
+  container.innerHTML = `<div id="liveProgressBlock"></div><div id="entryProgressBlock"></div>`;
+  renderDynamicProgressSummary(container.querySelector("#entryProgressBlock"));
+
+  const block = container.querySelector("#liveProgressBlock");
+  const live = liveProgressDocs[div];
+  const races = div === "adult" ? ADULT_RACES_DATA : STUDENT_RACES_DATA;
+  const divLabel = div === "adult" ? "성인부" : "학생부";
+  if (live === undefined) {
+    block.innerHTML = `<section class="progress-card-section"><p style="margin:0;color:#64748b;">실제 진행 기록을 불러오는 중입니다…</p></section>`;
+    return;
+  }
+  const hist = (live && Array.isArray(live.history) ? live.history : [])
+    .filter(h => h && h.started_at && h.race_index >= 1 && h.race_index <= races.length)
+    .sort((a, b) => a.race_index - b.race_index);
+  if (!hist.length) {
+    block.innerHTML = `<section class="progress-card-section"><p style="margin:0;color:#64748b;">아직 기록된 실제 진행 시각이 없습니다. 대회 당일 대진표에서 경기를 시작하면 여기에 쌓입니다.</p></section>`;
+    return;
+  }
+
+  const rows = hist.map(h => ({ h, race: races[h.race_index - 1], start: new Date(h.started_at) }));
+  const gaps = [];
+  for (let i = 0; i < rows.length - 1; i++) {
+    gaps.push({ a: rows[i], b: rows[i + 1], sec: (rows[i + 1].start - rows[i].start) / 1000 });
+  }
+  const normalGaps = gaps.filter(g => g.sec > 0 && g.sec < 600).map(g => g.sec);
+  const longGaps = gaps.filter(g => g.sec >= 420);
+  const measured = rows.filter(r => !r.h.is_interpolated).length;
+  const finished = live.status === "finished";
+  const first = rows[0].start;
+  const last = rows[rows.length - 1].start;
+  const endAt = live.finished_at ? new Date(live.finished_at) : null;
+
+  // 계획 시각: 대회 시작 시각부터 보통 경기 간격으로 쭉 진행했다면
+  const byStroke = new Map();
+  for (const g of gaps) {
+    if (g.sec <= 0 || g.sec >= 600) continue;
+    const k = strokeKeyOfRace(g.a.race);
+    if (!byStroke.has(k)) byStroke.set(k, []);
+    byStroke.get(k).push(g.sec);
+  }
+  const strokeRows = [...byStroke.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, v]) => `
+    <tr><td style="font-weight:700;">${escapeHtml(k)}</td><td style="text-align:center;">${v.length}</td>
+    <td style="text-align:center; font-variant-numeric:tabular-nums;">${Math.round(median(v))}초</td></tr>`).join("");
+
+  const breaks = Array.isArray(live.breaks) ? live.breaks.filter(b => b && b.started_at && b.finished_at) : [];
+  const longRows = longGaps.map(g => {
+    const brk = breaks.find(b => Number(b.after_race_index) === g.a.h.race_index);
+    return `<tr>
+      <td style="text-align:center; font-weight:700;">${escapeHtml(g.a.race.primary_match_no)}</td>
+      <td title="${escapeHtml(g.a.race.title || "")}">${escapeHtml(displayRaceTitle(g.a.race.title || "", g.a.race.primary_match_no))}</td>
+      <td style="text-align:center; font-variant-numeric:tabular-nums;">${fmtClock(g.a.start)}</td>
+      <td style="text-align:center; font-variant-numeric:tabular-nums;">${fmtClock(g.b.start)}</td>
+      <td style="text-align:center; font-weight:800;">${Math.floor(g.sec / 60)}분 ${Math.round(g.sec % 60)}초</td>
+      <td style="text-align:center;">${brk ? escapeHtml(brk.label || "휴게") : "-"}</td></tr>`;
+  }).join("") || `<tr><td colspan="6" style="text-align:center; color:#64748b; padding:14px;">7분 넘게 빈 구간이 없습니다.</td></tr>`;
+
+  const ourRows = rows.filter(r => (r.race.lanes || []).some(l => OUR_TEAMS.has(String(l.team || "").trim()))).map(r => {
+    const names = (r.race.lanes || []).filter(l => OUR_TEAMS.has(String(l.team || "").trim())).map(l => `${l.lane}레인 ${l.name}`).join(", ");
+    return `<tr>
+      <td style="text-align:center; font-variant-numeric:tabular-nums; font-weight:800; color:#0284c7;">${fmtClock(r.start)}</td>
+      <td style="text-align:center; font-weight:700;">${escapeHtml(r.race.primary_match_no)}</td>
+      <td title="${escapeHtml(r.race.title || "")}">${escapeHtml(displayRaceTitle(r.race.title || "", r.race.primary_match_no))}</td>
+      <td style="font-weight:800; color:#c2410c;">${escapeHtml(names)}</td>
+      <td style="text-align:center; color:#64748b; font-size:12px;">${r.h.is_interpolated ? "추정" : "실측"}</td></tr>`;
+  }).join("");
+
+  // 다른 부 진행 기록이 있으면 함께 그린다
+  const series = [{ label: divLabel, color: "#0284c7", bold: true, starts: rows.map(r => r.start) }];
+  const otherDiv = div === "adult" ? "student" : "adult";
+  startLiveProgressListener(otherDiv);
+  const other = liveProgressDocs[otherDiv];
+  if (other && Array.isArray(other.history) && other.history.length) {
+    const os = other.history.filter(h => h && h.started_at).sort((a, b) => a.race_index - b.race_index).map(h => new Date(h.started_at));
+    series.push({ label: otherDiv === "adult" ? "성인부" : "학생부", color: "#94a3b8", bold: false, starts: os });
+  }
+
+  const kpi = (label, value, sub, warm) => `
+    <div style="background:${warm ? "#fff7ed" : "#f8fafc"}; border:1px solid ${warm ? "#fdba74" : "#e2e8f0"}; border-radius:12px; padding:14px;">
+      <div style="font-size:12px; color:${warm ? "#c2410c" : "#64748b"}; font-weight:700;">${label}</div>
+      <div style="font-size:22px; font-weight:900; color:${warm ? "#c2410c" : "#0f172a"}; margin-top:4px; font-variant-numeric:tabular-nums;">${value}</div>
+      <div style="font-size:12px; color:#64748b;">${sub}</div>
+    </div>`;
+
+  block.innerHTML = `
+    <section class="progress-card-section">
+      <div class="progress-sec-header"><div>
+        <h3 style="margin:0; font-size:17px; font-weight:900;">${escapeHtml(ACTIVE_COMP.shortTitle)} ${divLabel} 실제 진행</h3>
+        <p style="margin:4px 0 0; font-size:13px; color:#64748b;">경기별 실제 출발 시각 기준 (${finished ? "대회 종료" : "진행 중"} · 실측 ${measured} / 추정 ${rows.length - measured}경기 · 마지막 갱신 ${escapeHtml(live.updated_by || "")})</p>
+      </div></div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:16px 0;">
+        ${kpi("첫 출발", fmtClock(first, false), escapeHtml(rows[0].race.primary_match_no))}
+        ${kpi(finished ? "마지막 출발" : "현재 경기", fmtClock(last, false), escapeHtml(rows[rows.length - 1].race.primary_match_no))}
+        ${kpi("진행한 경기", `${rows.length}/${races.length}`, finished && endAt ? `${fmtClock(endAt, false)} 종료` : "경기")}
+        ${kpi("경기 간격", normalGaps.length ? `${Math.round(median(normalGaps))}초` : "-", "출발→다음 출발 중앙값", true)}
+      </div>
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:12px;">${buildLiveProgressChartSvg(series)}</div>
+      <p style="margin:6px 0 0; font-size:12px; color:#64748b;">선은 시각별로 경기가 몇 % 출발했는지 보여 줍니다. 회색 점선은 다른 부입니다.</p>
+
+      <h4 style="margin:22px 0 10px; font-size:15px; font-weight:800;">길게 비었던 구간 (7분 이상)</h4>
+      <div style="overflow-x:auto;"><table class="rules-table" style="width:100%;">
+        <thead><tr><th style="width:80px;">앞 경기</th><th>종목</th><th style="width:90px;">앞 경기 출발</th><th style="width:90px;">다음 출발</th><th style="width:90px;">간격</th><th style="width:90px;">휴게</th></tr></thead>
+        <tbody>${longRows}</tbody></table></div>
+
+      <h4 style="margin:22px 0 10px; font-size:15px; font-weight:800;">종목별 경기 간격</h4>
+      <div style="overflow-x:auto;"><table class="rules-table" style="width:100%;">
+        <thead><tr><th>종목</th><th style="width:90px;">표본</th><th style="width:120px;">간격(중앙값)</th></tr></thead>
+        <tbody>${strokeRows}</tbody></table></div>
+      <p style="margin:6px 0 0; font-size:12px; color:#64748b;">한 조가 출발하고 다음 조가 출발하기까지의 시간입니다(10분 넘는 공백 제외).</p>
+
+      ${ourRows ? `
+      <h4 style="margin:22px 0 10px; font-size:15px; font-weight:800;">우리 팀(${escapeHtml((ACTIVE_COMP.ourTeams || []).join("·"))}) 실제 출발 시각</h4>
+      <div style="overflow-x:auto;"><table class="rules-table" style="width:100%;">
+        <thead><tr><th style="width:90px;">출발</th><th style="width:80px;">경기</th><th>종목</th><th>선수</th><th style="width:60px;">근거</th></tr></thead>
+        <tbody>${ourRows}</tbody></table></div>` : ""}
+    </section>`;
+}
+
+// ==========================================================================
+//  거제 외 대회 결과분석: 기록 DB(ocr_results_*)로 종합순위·우리 팀·팀별 입상
+// ==========================================================================
+function renderGenericResultAnalysisView(container) {
+  if (!container) return;
+  const div = currentDivision;
+  const divLabel = div === "adult" ? "성인부" : "학생부";
+  startGenericRecordsListener(div);
+  loadRaceVideoLinks();
+  if (genericRecords[div] == null) {
+    container.innerHTML = `<section class="progress-card-section"><p style="margin:0;color:#64748b;">기록을 불러오는 중입니다…</p></section>`;
+    return;
+  }
+  const races = div === "adult" ? ADULT_RACES_DATA : STUDENT_RACES_DATA;
+  const rows = buildGenericRecordRows(div);
+  const timed = rows.filter(r => r.sec != null);
+  if (!timed.length) {
+    renderGenericNoDataCard(container, "", `${ACTIVE_COMP.shortTitle} ${divLabel} 결과 분석`, "기록지DB에 입력된 기록이 아직 없습니다.");
+    return;
+  }
+  const racesWithRecords = new Set(timed.map(r => r.matchNo));
+  const links = raceVideoLinks || {};
+  const videoCell = no => links[no]
+    ? `<a href="${escapeHtml(links[no])}" target="_blank" rel="noopener" style="font-weight:800; color:#0284c7; text-decoration:none;">▶ 영상</a>`
+    : `<span style="color:#cbd5e1;">-</span>`;
+
+  // 우리 팀
+  const ourAll = rows.filter(r => r.isOurTeam);
+  const ourTimed = ourAll.filter(r => r.sec != null).sort((a, b) => a.matchNo.localeCompare(b.matchNo, "ko", { numeric: true }));
+  const ourMissing = ourAll.filter(r => r.sec == null);
+  const ourPodium = ourTimed.filter(r => r.rank <= 3).length;
+  const ourRows = ourTimed.map(r => `
+    <tr style="background:#fff7ed;">
+      <td style="text-align:center; font-weight:700;">${escapeHtml(r.matchNo)}</td>
+      <td title="${escapeHtml(r.title)}">${escapeHtml(displayRaceTitle(r.title, r.matchNo))}</td>
+      <td style="font-weight:800;">${escapeHtml(r.name)}</td>
+      <td style="text-align:center; font-variant-numeric:tabular-nums; font-weight:800;">${formatGenericRecord(r.sec)}</td>
+      <td style="text-align:center; font-weight:800; color:${r.rank <= 3 ? "#c2410c" : "#0f172a"};">${r.rank} <span style="color:#64748b; font-weight:600;">/ ${r.eventSize}</span></td>
+      <td style="text-align:center;">${videoCell(r.matchNo)}</td>
+    </tr>`).join("") || `<tr><td colspan="6" style="text-align:center; color:#64748b; padding:14px;">우리 팀 기록이 아직 없습니다.</td></tr>`;
+
+  // 팀별 1~3위 (개인 출전 제외)
+  const medal = new Map();
+  for (const r of timed) {
+    if (r.rank > 3 || !r.team || /^개인/.test(r.team)) continue;
+    if (!medal.has(r.team)) medal.set(r.team, [0, 0, 0]);
+    medal.get(r.team)[r.rank - 1] += 1;
+  }
+  const medalRows = [...medal.entries()]
+    .sort((a, b) => (b[1][0] - a[1][0]) || (b[1][1] - a[1][1]) || (b[1][2] - a[1][2]))
+    .slice(0, 15)
+    .map(([team, m]) => `
+      <tr${OUR_TEAMS.has(team) ? ' style="background:#fff7ed;"' : ""}>
+        <td style="font-weight:800;" title="${escapeHtml(team)}">${escapeHtml(displayTeamName(team))}</td>
+        <td style="text-align:center;">${m[0]}</td><td style="text-align:center;">${m[1]}</td><td style="text-align:center;">${m[2]}</td>
+        <td style="text-align:center; font-weight:800;">${m[0] + m[1] + m[2]}</td>
+      </tr>`).join("");
+
+  // 종목별 1위
+  const byEvent = new Map();
+  for (const r of rows) {
+    if (!byEvent.has(r.title)) byEvent.set(r.title, { first: r.matchNo, all: 0, timed: [] });
+    const e = byEvent.get(r.title);
+    e.all += 1;
+    if (r.sec != null) e.timed.push(r);
+  }
+  const winnerRows = [...byEvent.entries()]
+    .filter(([, e]) => e.timed.length)
+    .sort((a, b) => a[1].first.localeCompare(b[1].first, "ko", { numeric: true }))
+    .map(([title, e]) => {
+      const w = e.timed.reduce((a, b) => (b.sec < a.sec ? b : a));
+      return `<tr${w.isOurTeam ? ' style="background:#fff7ed;"' : ""}>
+        <td title="${escapeHtml(title)}">${escapeHtml(displayRaceTitle(title))}</td><td style="font-weight:800;">${escapeHtml(w.name)}</td><td title="${escapeHtml(w.team)}">${escapeHtml(displayTeamName(w.team))}</td>
+        <td style="text-align:center; font-variant-numeric:tabular-nums; font-weight:800;">${formatGenericRecord(w.sec)}</td>
+        <td style="text-align:center; color:${e.timed.length < e.all ? "#c2410c" : "#64748b"};">${e.timed.length}/${e.all}</td>
+        <td style="text-align:center;">${videoCell(w.matchNo)}</td></tr>`;
+    }).join("");
+
+  const kpi = (label, value, sub, warm) => `
+    <div style="background:${warm ? "#fff7ed" : "#f8fafc"}; border:1px solid ${warm ? "#fdba74" : "#e2e8f0"}; border-radius:12px; padding:14px;">
+      <div style="font-size:12px; color:${warm ? "#c2410c" : "#64748b"}; font-weight:700;">${label}</div>
+      <div style="font-size:22px; font-weight:900; color:${warm ? "#c2410c" : "#0f172a"}; margin-top:4px; font-variant-numeric:tabular-nums;">${value}</div>
+      <div style="font-size:12px; color:#64748b;">${sub}</div>
+    </div>`;
+
+  container.innerHTML = `
+    <section class="progress-card-section">
+      <div class="progress-sec-header"><div>
+        <h3 style="margin:0; font-size:17px; font-weight:900;">${escapeHtml(ACTIVE_COMP.shortTitle)} ${divLabel} 결과 분석</h3>
+        <p style="margin:4px 0 0; font-size:13px; color:#64748b;">기록지DB 기준. 순위는 같은 종목의 모든 조를 합친 기록순이며, 기록이 없는 조는 빠져 있어 공식 결과와 다를 수 있습니다.</p>
+      </div></div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:16px 0;">
+        ${kpi("기록 확보 경기", `${racesWithRecords.size}/${races.length}`, "조")}
+        ${kpi("기록 건수", `${timed.length}`, `전체 ${rows.length}레인 중`)}
+        ${kpi(`우리 팀 기록`, `${ourTimed.length}/${ourAll.length}`, "출전 중 기록 확인", true)}
+        ${kpi(`우리 팀 3위 이내`, `${ourPodium}`, "종합순위 기준", true)}
+      </div>
+
+      <h4 style="margin:20px 0 10px; font-size:15px; font-weight:800;">우리 팀(${escapeHtml((ACTIVE_COMP.ourTeams || []).join("·"))}) 기록</h4>
+      <div style="overflow-x:auto;"><table class="rules-table" style="width:100%;">
+        <thead><tr><th style="width:70px;">경기</th><th>종목</th><th style="width:110px;">선수</th><th style="width:80px;">기록</th><th style="width:110px;">종합순위</th><th style="width:70px;">영상</th></tr></thead>
+        <tbody>${ourRows}</tbody></table></div>
+      ${ourMissing.length ? `<p style="margin:6px 0 0; font-size:12px; color:#64748b;">기록 미확인: ${ourMissing.map(r => `${escapeHtml(r.matchNo)} ${escapeHtml(r.name)}`).join(", ")}</p>` : ""}
+
+      <h4 style="margin:22px 0 10px; font-size:15px; font-weight:800;">팀별 3위 이내 (개인 출전 제외)</h4>
+      <div style="overflow-x:auto;"><table class="rules-table" style="width:100%;">
+        <thead><tr><th>팀</th><th style="width:60px;">1위</th><th style="width:60px;">2위</th><th style="width:60px;">3위</th><th style="width:70px;">합계</th></tr></thead>
+        <tbody>${medalRows || `<tr><td colspan="5" style="text-align:center; color:#64748b;">-</td></tr>`}</tbody></table></div>
+
+      <h4 style="margin:22px 0 10px; font-size:15px; font-weight:800;">종목별 1위</h4>
+      <div style="overflow-x:auto;"><table class="rules-table" style="width:100%;">
+        <thead><tr><th>종목</th><th style="width:110px;">1위</th><th style="width:130px;">소속</th><th style="width:80px;">기록</th><th style="width:90px;">확인한 기록</th><th style="width:70px;">영상</th></tr></thead>
+        <tbody>${winnerRows}</tbody></table></div>
+      <p style="margin:6px 0 0; font-size:12px; color:#64748b;">확인한 기록이 주황색이면 그 종목에 기록이 없는 조가 있어 1위가 바뀔 수 있습니다.</p>
+    </section>`;
+}
+
 function renderAll() {
   if (currentSubTab !== "result") {
     stopAdultPlayback();
@@ -5721,10 +6248,12 @@ function renderAll() {
     if (ACTIVE_COMP_ID === "geoje-2026") {
       renderProgressSummaryView();
     } else {
-      renderDynamicProgressSummary(document.getElementById("viewContainerProgress"));
+      renderLiveProgressView(document.getElementById("viewContainerProgress"));
     }
   } else if (currentSubTab === "result") {
-    if (ACTIVE_COMP.hasResultAnalysis && ACTIVE_COMP.hasResultAnalysis[currentDivision]) {
+    if (ACTIVE_COMP_ID !== "geoje-2026" && ACTIVE_COMP.hasResultAnalysis && ACTIVE_COMP.hasResultAnalysis[currentDivision]) {
+      renderGenericResultAnalysisView(document.getElementById("viewContainerResult"));
+    } else if (ACTIVE_COMP.hasResultAnalysis && ACTIVE_COMP.hasResultAnalysis[currentDivision]) {
       renderResultAnalysisView();
     } else {
       renderGenericNoDataCard(
@@ -5735,7 +6264,9 @@ function renderAll() {
       );
     }
   } else if (currentSubTab === "records") {
-    if (ACTIVE_COMP.hasRecordsDb && ACTIVE_COMP.hasRecordsDb[currentDivision]) {
+    if (ACTIVE_COMP_ID !== "geoje-2026" && ACTIVE_COMP.hasRecordsDb && ACTIVE_COMP.hasRecordsDb[currentDivision]) {
+      renderGenericRecordsDbView();
+    } else if (ACTIVE_COMP.hasRecordsDb && ACTIVE_COMP.hasRecordsDb[currentDivision]) {
       renderRecordsDbView();
     } else {
       const commonHeader = document.getElementById("compAnalysisHeader");
@@ -5752,7 +6283,7 @@ function renderAll() {
       }
     }
   }
-  if (currentSubTab !== "records") {
+  if (currentSubTab !== "records" || ACTIVE_COMP_ID !== "geoje-2026") {
     postRecordsDbHeaderStateToParent();
   }
   updateCompFloatingStrokeBar();
@@ -5778,6 +6309,7 @@ function bindEvents() {
       if (typeof e.data.isAdmin === "boolean") {
         isCurrentUserAdmin = e.data.isAdmin;
         if (!isCurrentUserAdmin) isAdultEditMode = false;
+        syncCompAdminClass();
       }
       if (nextDiv !== currentDivision) {
         selectedTeamFilter = "all";
@@ -5793,6 +6325,7 @@ function bindEvents() {
       const changed = nextAdmin !== isCurrentUserAdmin;
       isCurrentUserAdmin = nextAdmin;
       if (!isCurrentUserAdmin) isAdultEditMode = false;
+      syncCompAdminClass();
       if (changed) {
         updateRecordsDbPanelsAndIconsDOM();
         if (currentSubTab === "records" && currentDivision === "adult") {
@@ -6103,6 +6636,10 @@ function bindEvents() {
     const isOcrTrigger = Boolean(e.target.closest("[data-open-records-ocr]"));
     const isExcelTrigger = Boolean(e.target.closest("[data-open-records-excel]"));
     if (isOcrTrigger || isExcelTrigger) {
+      if (!isCurrentUserAdmin && !IS_VIRTUAL_OCR_MODE) {
+        window.alert("기록 입력은 관리자만 할 수 있습니다. 관리자 계정으로 로그인해 주세요.");
+        return;
+      }
       const isAdultDiv = currentDivision === "adult";
       const targetCol = isAdultDiv ? ADULT_RESULTS_FIRESTORE_COL : "competition_live_status";
       const targetDoc = isAdultDiv
@@ -6778,6 +7315,7 @@ function bootstrapCompetitionResultPage() {
     document.body.classList.toggle("is-parent-mobile", isParentMobileHeaderVisible());
   }
   initFromUrl();
+  syncCompAdminClass();
   initCompResultAuthWatcher();
   bindEvents();
   bindCompFloatingStrokeBarEvents();

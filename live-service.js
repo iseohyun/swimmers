@@ -4,7 +4,7 @@
 // ==========================================================================
 
 import { getRacesData } from "./races-data.js?v=20261129v22";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261129v22";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261130v2";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -1511,6 +1511,7 @@ export function calculateScheduleEstimates(races, status, referenceTime = new Da
         actual_started_at: h ? h.started_at : null,
         estimated_start_time: startD,
         display_time: timeWithDur,
+        display_time_plain: startD ? formatTimeHM(startD, true) : '완료',
         is_current: false
       });
       advanceForAttachedBreaks(raceIdx, activeBreak && raceIdx === activeBreak.after_race_index);

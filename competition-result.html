@@ -2028,6 +2028,9 @@
         grid-template-columns: repeat(7, minmax(82px, 1fr));
       }
     }
+    /* 결과 DB를 바꾸는 입력 버튼은 관리자 전용 (competition-result.js syncCompAdminClass) */
+    html:not(.is-comp-admin) [data-open-records-ocr],
+    html:not(.is-comp-admin) [data-open-records-excel] { display: none !important; }
   </style>
 </head>
 
@@ -2225,7 +2228,7 @@
 
   </div>
 
-  <script type="module" src="competition-result.js?v=20261129v26"></script>
+  <script type="module" src="competition-result.js?v=20261130v10"></script>
   
 </body>
 

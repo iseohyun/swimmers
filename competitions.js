@@ -44,11 +44,11 @@ export const COMPETITIONS = [
       adult: true
     },
     hasResultAnalysis: {
-      student: false,
-      adult: false
+      student: true,
+      adult: true
     },
     hasRecordsDb: {
-      student: false,
+      student: true,
       adult: true
     },
     liveDocIds: {

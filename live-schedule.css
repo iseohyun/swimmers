@@ -1910,3 +1910,38 @@ body.is-my-call-alert::after {
   box-sizing: border-box;
   animation: my-call-edge-blink 1.1s ease-in-out infinite;
 }
+
+/* ── 경기 진행 조작 버튼은 관리자 전용 (live-schedule.js applyLiveControlLock) ── */
+body.live-control-locked [data-action="start-race"],
+body.live-control-locked [data-action="cancel-race"],
+body.live-control-locked [data-action="break-after-race"],
+body.live-control-locked [data-action="start-scheduled-break"],
+body.live-control-locked [data-action="end-break"],
+body.live-control-locked [data-action="cancel-break"],
+body.live-control-locked [data-action="finish-all-races"],
+body.live-control-locked [data-action="cancel-finish-all"] {
+  display: none !important;
+}
+
+/* ── 진행률 막대 (live-schedule.js setCtrlProgress) : %만 보일 때 칸 배경이 진행 막대 ── */
+.ctrl-current-no.is-progress-bar {
+  min-width: 64px;
+  background: linear-gradient(90deg, #0284c7 var(--progress, 0%), rgba(255, 255, 255, 0.16) var(--progress, 0%));
+  font-variant-numeric: tabular-nums;
+}
+.ctrl-current-no.is-progress-bar:hover {
+  background: linear-gradient(90deg, #0369a1 var(--progress, 0%), rgba(255, 255, 255, 0.24) var(--progress, 0%));
+}
+.ctrl-current-no.is-progress-bar.is-waiting {
+  background: linear-gradient(90deg, #475569 var(--progress, 0%), rgba(255, 255, 255, 0.16) var(--progress, 0%));
+}
+.ctrl-current-no.is-progress-bar.is-break {
+  background: linear-gradient(90deg, #10b981 var(--progress, 0%), rgba(255, 255, 255, 0.16) var(--progress, 0%));
+}
+
+/* ── 기능 아이콘 숨기기 (설정 > 기본 설정, 기본 켜짐) ── */
+body.hide-function-icons #btnScheduleSourceLink,
+body.hide-function-icons #btnDownloadScheduleImage,
+body.hide-function-icons #btnManualRefresh {
+  display: none !important;
+}
