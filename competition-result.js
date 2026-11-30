@@ -5738,10 +5738,10 @@ function loadRaceVideoLinks() {
     .catch(() => {});
 }
 
-// 기록지DB를 처음 열 때 한 번 안내한다: 기록은 중계 영상에서 뽑은 것, 영상은 아직 올리는 중.
+// 기록지DB를 처음 열 때 한 번 안내한다: 공식 기록지가 없어 일부 기록이 빠짐, (영상이 덜 올라갔으면) 영상 업로드 중.
 // 닫으면 이 기기에서는 다시 띄우지 않는다. 영상 링크가 전 경기에 채워지면 영상 문구는 빠진다.
 function maybeShowVideoUploadNotice() {
-  const key = `swimmers_video_upload_notice_closed_${ACTIVE_COMP_ID}`;
+  const key = `swimmers_records_notice_v2_closed_${ACTIVE_COMP_ID}`;   // 문구가 바뀌면 키를 바꿔 한 번 더 보여 준다
   try { if (localStorage.getItem(key)) return; } catch (e) { return; }
   if (document.getElementById("videoUploadNotice")) return;
   const total = ADULT_RACES_DATA.length + STUDENT_RACES_DATA.length;
@@ -5755,7 +5755,7 @@ function maybeShowVideoUploadNotice() {
   overlay.innerHTML = `
     <div style="background:#ffffff;border-radius:14px;max-width:360px;width:100%;padding:20px 20px 16px;box-shadow:0 12px 40px rgba(15,23,42,0.25);">
       <h3 style="margin:0 0 8px;font-size:16px;font-weight:900;color:#0f172a;">기록지 안내</h3>
-      <p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#334155;font-weight:600;">기록지는 영상에서 추출했습니다. 정확한 기록지 확보하면 다시 업로드 하겠습니다.</p>
+      <p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#334155;font-weight:600;">공식 기록지가 아직 업로드되지 않아 일부 기록이 누락되어 있습니다. 기록지가 업로드되면 그때 다시 기록을 업로드하겠습니다.</p>
       ${uploading ? `<p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#334155;font-weight:600;">나머지 영상을 업로드 중에 있습니다.</p>
       <p style="margin:0 0 14px;font-size:12.5px;line-height:1.5;color:#64748b;">지금은 ${have}/${total}경기의 영상을 볼 수 있습니다. 업로드가 끝나면 '영상' 칸에 차례로 링크가 생깁니다.</p>` : `<div style="height:8px;"></div>`}
       <button type="button" id="btnCloseVideoUploadNotice" style="width:100%;height:40px;border:none;border-radius:10px;background:#0284c7;color:#ffffff;font-size:14px;font-weight:800;cursor:pointer;">확인</button>
