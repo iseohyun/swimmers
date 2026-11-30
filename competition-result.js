@@ -5859,6 +5859,18 @@ function buildGenericRecordRows(div) {
   return rows;
 }
 
+// 기록 대신 남긴 비고: DNS(출발 안 함) → "-", DQ(실격) → 실격 기록에 취소선 (예: <del>44.36</del>)
+function displayRecordNote(note) {
+  const n = String(note || "").trim();
+  if (!n) return "";
+  if (/^DNS$/i.test(n)) return `<span title="출발하지 않음 (DNS)" style="color:#94a3b8;">-</span>`;
+  const dq = n.match(/^DQ\s*(?:\(([^)]*)\))?/i);
+  if (dq) return dq[1]
+    ? `<del title="실격 (DQ)" style="color:#dc2626;">${escapeHtml(dq[1])}</del>`
+    : `<span title="실격" style="color:#dc2626;">DQ</span>`;
+  return escapeHtml(n);
+}
+
 function formatGenericRecord(sec) {
   if (sec == null) return "";
   const m = Math.floor(sec / 60);
@@ -5950,7 +5962,7 @@ function renderGenericRecordsRows() {
         <td style="text-align:center;">${r.lane}</td>
         <td style="font-weight:800;">${escapeHtml(r.name)}</td>
         <td title="${escapeHtml(r.team)}">${escapeHtml(displayTeamName(r.team))}</td>
-        <td style="text-align:center; font-variant-numeric:tabular-nums; font-weight:700;">${r.sec != null ? formatGenericRecord(r.sec) : escapeHtml(r.note)}</td>
+        <td style="text-align:center; font-variant-numeric:tabular-nums; font-weight:700;">${r.sec != null ? formatGenericRecord(r.sec) : displayRecordNote(r.note)}</td>
         <td style="text-align:center;">${rank}</td>
         <td style="text-align:center;">${video}</td>
       </tr>`;
