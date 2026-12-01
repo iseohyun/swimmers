@@ -10,8 +10,8 @@ import {
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
   setActiveCompetitionId
-} from "./competitions.js?v=20261130v2";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261129v22";
+} from "./competitions.js?v=20261201v5";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261201v5";
 import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261129v22";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
@@ -55,8 +55,10 @@ function applyCategoryCollapsedStates() {
     const isCollapsed = Object.prototype.hasOwnProperty.call(states, id)
       ? Boolean(states[id])
       : id !== "cat-adult";
-    el.classList.toggle("collapsed", isCollapsed);
+    // NEW 배지가 있는 분류는 먼저 보이도록 펼친다 (저장된 접힘 상태는 그대로)
+    el.classList.toggle("collapsed", isCollapsed && !el.querySelector(".sidebar-new-badge"));
   });
+  refreshCategoryNewDots();
 }
 
 let authModRef = null;
@@ -104,13 +106,47 @@ function buildRouteInfo(compId, viewKey) {
   return routes[viewKey] || routes["adult-live"];
 }
 
+/** 대회를 열 때 첫 화면 (대회마다 defaultView, 없으면 성인부 대진표) */
+function defaultViewOf(compId) {
+  return getCompetitionById(compId).defaultView || "adult-live";
+}
+
+// ---- 사이드바 NEW 배지: 대회의 newMenus 항목, 사이드바에서 한 번 눌러 보면 사라진다 ----
+const NEW_BADGE_SEEN_KEY = "swimmers_new_badge_seen_v1";
+function loadSeenNewBadges() {
+  try { return JSON.parse(localStorage.getItem(NEW_BADGE_SEEN_KEY) || "{}") || {}; } catch (e) { return {}; }
+}
+function isNewMenu(comp, viewKey) {
+  return (comp.newMenus || []).includes(viewKey) && !loadSeenNewBadges()[`${comp.id}/${viewKey}`];
+}
+function markNewMenuSeen(compId, viewKey) {
+  const comp = getCompetitionById(compId);
+  if (!(comp.newMenus || []).includes(viewKey)) return;
+  const seen = loadSeenNewBadges();
+  if (seen[`${compId}/${viewKey}`]) return;
+  seen[`${compId}/${viewKey}`] = Date.now();
+  try { localStorage.setItem(NEW_BADGE_SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+  document.querySelector(`#navItem-${viewKey} .sidebar-new-badge`)?.remove();
+  refreshCategoryNewDots();
+}
+function newBadgeHtml(comp, viewKey) {
+  return isNewMenu(comp, viewKey) ? `<span class="sidebar-new-badge" aria-label="새 메뉴">NEW</span>` : "";
+}
+// 접힌 분류에도 새 항목이 있으면 점으로 알린다
+function refreshCategoryNewDots() {
+  document.querySelectorAll(".sidebar-category").forEach(cat => {
+    const has = !!cat.querySelector(".sidebar-new-badge");
+    cat.querySelector(".sidebar-cat-header")?.classList.toggle("has-new", has);
+  });
+}
+
 function parseHash(rawHash) {
   const clean = String(rawHash || "").trim();
   const m = clean.match(/^#\/([^/]+)\/([a-z-]+)$/);
   if (m && COMPETITIONS.some(c => c.id === m[1])) {
     return { compId: m[1], viewKey: m[2] };
   }
-  return { compId: DEFAULT_COMPETITION_ID, viewKey: "adult-live" };
+  return { compId: DEFAULT_COMPETITION_ID, viewKey: defaultViewOf(DEFAULT_COMPETITION_ID) };
 }
 
 function buildSidebarMenuHTML(comp) {
@@ -130,7 +166,7 @@ function buildSidebarMenuHTML(comp) {
       <div class="sidebar-submenu">
         <a href="#/${cid}/recruit-form" class="sidebar-item-link" id="navItem-recruit-form" data-view="recruit-form">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span>
-          <span class="item-title">모집서 작성</span>
+          <span class="item-title">모집서 작성</span>${newBadgeHtml(comp, "recruit-form")}
         </a>
         <a href="#/${cid}/recruit-status" class="sidebar-item-link" id="navItem-recruit-status" data-view="recruit-status">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg></span>
@@ -150,7 +186,7 @@ function buildSidebarMenuHTML(comp) {
       <div class="sidebar-submenu">
         <a href="#/${cid}/prospectus" class="sidebar-item-link" id="navItem-prospectus" data-view="prospectus">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
-          <span class="item-title">모집요강</span>
+          <span class="item-title">모집요강</span>${newBadgeHtml(comp, "prospectus")}
         </a>
         <a href="#/${cid}/coach-meeting" class="sidebar-item-link" id="navItem-coach-meeting" data-view="coach-meeting">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>
@@ -351,7 +387,7 @@ function openCompetitionModal() {
       if (nextCompId && nextCompId !== activeCompId) {
         if (isCompDbAlreadyCached(nextCompId)) {
           // 이미 이 버전의 DB를 받아둔 대회는 재다운로드·토스트 없이 즉시 전환
-          navigateTo(nextCompId, "adult-live");
+          navigateTo(nextCompId, defaultViewOf(nextCompId));
         } else {
           const nextComp = getCompetitionById(nextCompId);
           const spaFrame = document.getElementById("spaFrame");
@@ -367,7 +403,7 @@ function openCompetitionModal() {
             } else {
               finishDbLoadingToast(nextComp.shortTitle);
             }
-            navigateTo(nextCompId, "adult-live");
+            navigateTo(nextCompId, defaultViewOf(nextCompId));
           });
         }
       }
@@ -653,7 +689,7 @@ export function navigateTo(compId, viewKey) {
   const comp = getCompetitionById(compId);
   const compChanged = comp.id !== activeCompId;
   activeCompId = comp.id;
-  activeViewKey = viewKey || "adult-live";
+  activeViewKey = viewKey || defaultViewOf(activeCompId);
   setActiveCompetitionId(activeCompId);
 
   if (compChanged) {
@@ -925,6 +961,11 @@ export function initSidebar() {
   document.body.prepend(backdropEl);
   document.body.prepend(sidebarEl);
   applyCategoryCollapsedStates();
+  // 메뉴 항목을 누르면 그 항목의 NEW 배지를 지운다 (메뉴는 대회 전환 때 다시 그려지므로 사이드바에 위임)
+  sidebarEl.addEventListener("click", (e) => {
+    const link = e.target.closest(".sidebar-item-link[data-view]");
+    if (link) markNewMenuSeen(activeCompId, link.getAttribute("data-view"));
+  });
 
   const mobileTitleEl = document.getElementById("mobileCompTitleText");
   if (mobileTitleEl) mobileTitleEl.textContent = comp.shortTitle;

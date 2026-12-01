@@ -825,3 +825,38 @@ body.is-virtual-mode::after {
   z-index: 99999;
   box-sizing: border-box;
 }
+
+/* NEW 배지: 대회의 newMenus 항목 (사이드바에서 한 번 누르면 사라짐) */
+.sidebar-new-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  line-height: 1.5;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.18);
+  animation: sidebarNewPulse 1.8s ease-in-out infinite;
+}
+@keyframes sidebarNewPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.18); }
+  50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.05); }
+}
+/* 새 항목이 들어 있는 분류: 아이콘 옆 빨간 점 (사이드바를 접었을 때도 보임) */
+.sidebar-cat-header.has-new .cat-icon { position: relative; }
+.sidebar-cat-header.has-new .cat-icon::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-new-badge { animation: none; }
+}

@@ -65,6 +65,12 @@
         <a id="btnScheduleSource" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="font-size: 12.5px; text-decoration: none; display: none;">
           <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> 공식 대진표 공지
         </a>
+        <a id="btnDownloadOriginal" href="#" download class="btn btn-secondary" style="font-size: 12.5px; text-decoration: none; display: none;" title="연맹이 배포한 요강 원문 파일을 받습니다">
+          <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> 원문받기
+        </a>
+        <button type="button" class="btn btn-secondary" id="btnCopyNotice" style="font-size: 12.5px; display: none;" title="단톡방 등에 붙여 넣을 출전 안내문을 복사합니다">
+          <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> 안내문 복사
+        </button>
         <button type="button" class="btn btn-secondary" onclick="window.print()" style="font-size: 12.5px;">
           <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> 인쇄하기
         </button>
@@ -75,8 +81,8 @@
   </main>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261130v2";
-    import { PROSPECTUS_BY_COMP } from "./prospectus-content.js?v=20261129v22";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261201v5";
+    import { PROSPECTUS_BY_COMP } from "./prospectus-content.js?v=20261201v5";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -92,9 +98,43 @@
       srcBtn.style.display = "inline-flex";
     }
 
+    // 원문받기: reference 폴더의 요강 원문
+    const origDoc = comp.referenceDocs && comp.referenceDocs.prospectus;
+    const origBtn = document.getElementById("btnDownloadOriginal");
+    if (origDoc && origBtn) {
+      origBtn.href = origDoc.url;
+      origBtn.download = `${comp.fullTitle} ${origDoc.url.split("/").pop()}`;
+      origBtn.title = `${origDoc.label} 원문 받기`;
+      origBtn.style.display = "inline-flex";
+    }
+
     if (data && data.html) {
-      if (metaEl) metaEl.textContent = data.metaBar || `<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> ${comp.dateRange} · ${comp.venue}`;
+      if (metaEl) metaEl.textContent = data.metaBar || `${comp.dateRange} · ${comp.venue}`;
       if (bodyEl) bodyEl.innerHTML = data.html;
+
+      // 출전 안내문 복사
+      const copyBtn = document.getElementById("btnCopyNotice");
+      if (data.noticeText && copyBtn) {
+        copyBtn.style.display = "inline-flex";
+        copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(data.noticeText);
+            copyBtn.lastChild.textContent = " 복사됨";
+          } catch (e) {
+            window.prompt("아래 안내문을 복사하세요", data.noticeText);
+          }
+          setTimeout(() => { copyBtn.lastChild.textContent = " 안내문 복사"; }, 2000);
+        });
+      }
+
+      // 본문의 메뉴 링크(data-goto-view)는 앱의 해당 메뉴로 이동
+      bodyEl?.addEventListener("click", (e) => {
+        const a = e.target.closest("[data-goto-view]");
+        if (!a) return;
+        e.preventDefault();
+        const hash = `#/${comp.id}/${a.getAttribute("data-goto-view")}`;
+        try { (window.top || window).location.hash = hash; } catch (err) { location.href = `index.html${hash}`; }
+      });
     } else {
       if (metaEl) metaEl.textContent = `${comp.dateRange} · ${comp.venue}`;
       if (bodyEl) {

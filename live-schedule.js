@@ -4,9 +4,9 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v22";
+import { getRacesData } from "./races-data.js?v=20261201v5";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261130v10";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261130v2";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261201v5";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -51,7 +51,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261130v4";
+} from "./live-service.js?v=20261201v5";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -1126,6 +1126,11 @@ function renderRacesList(races, breaks = []) {
     `;
   }
 
+  if (!currentRaces.length) {
+    // 대진표 발표 전인 대회: 자료 없음 안내
+    elRacesContainer.innerHTML = `<div class="loading-placeholder" style="line-height:1.7;"><strong style="font-size:15px;color:#334155;">자료 없음</strong><br/>${escapeHtml(ACTIVE_COMP.shortTitle)} 대진표가 아직 발표되지 않았습니다. 연맹이 발표하면 여기에 올립니다.</div>`;
+    return;
+  }
   elRacesContainer.innerHTML = (html + finishAllCardHtml) || '<div class="loading-placeholder">검색 조건에 맞는 경기가 없습니다.</div>';
 }
 

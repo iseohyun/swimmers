@@ -3,10 +3,146 @@
 // 등록된 대회 메타데이터, 메뉴 구성, 팀 정보, DB 문서 경로 관리
 // ==========================================================================
 
-export const DEFAULT_COMPETITION_ID = "busan-2026";
+export const DEFAULT_COMPETITION_ID = "gyeongnam-2026";   // 처음 접속(주소에 #/대회/화면 없음) 때 여는 대회
 export const ACTIVE_COMPETITION_STORAGE_KEY = "swimmers_active_competition_id";
 
 export const COMPETITIONS = [
+  {
+    // 대진표 발표 전: 요강·모집서·접수현황만 있음. 대진표가 나오면 races-data 에 자료를 넣고 hasLiveSchedule 등을 켠다.
+    id: "gyeongnam-2026",
+    defaultView: "recruit-form",               // 이 대회를 열 때 첫 화면 (대진표 전이라 모집서 작성)
+    newMenus: ["recruit-form", "prospectus"],  // 사이드바 NEW 배지 (한 번 열어 보면 사라짐)
+    shortTitle: "경남연맹회장배 2026",
+    subtitle: "전국 마스터즈 수영대회",
+    fullTitle: "2026 경남수영연맹 회장배 전국 마스터즈 수영대회",
+    subNote: "2027 전국생활체육대축전 수영경기 경남선발전 겸",
+    dateRange: "2026. 12. 20(일)",
+    sortDate: "2026-12-20",
+    venue: "창원실내수영장",
+    host: "경상남도수영연맹",
+    organizer: "경상남도수영연맹",
+    ourTeams: ["개인"],
+    teamBadgeColors: {
+      "개인": "primary"
+    },
+    divisionDateLabels: {
+      student: "",
+      adult: ""
+    },
+    startTime: null,   // 요강에 경기 시작 시각이 없음 — 대진표가 나오면 넣는다
+    scheduleSourceUrl: null,
+    scheduleSourceLabel: null,
+    hasProspectus: true,
+    hasCoachMeeting: false,
+    hasLiveSchedule: {
+      student: false,
+      adult: false
+    },
+    hasEntryAnalysis: {
+      student: false,
+      adult: false
+    },
+    hasProgressSummary: {
+      student: false,
+      adult: false
+    },
+    hasResultAnalysis: {
+      student: false,
+      adult: false
+    },
+    hasRecordsDb: {
+      student: false,
+      adult: false
+    },
+    liveDocIds: {
+      student: "live_status_gyeongnam_2026_student",
+      adult: "live_status_gyeongnam_2026_adult"
+    },
+    localCacheKeys: {
+      student: "swimmers_live_status_gyeongnam_2026_student",
+      adult: "swimmers_live_status_gyeongnam_2026_adult"
+    },
+    // 경기순서: 핀자유형100(일반부) → 자유형50 → 배영50 → 계영200 → 접영50 → 평영50 → 혼계영200
+    eventOrder: {
+      student: {
+        "자유형 50m": 1,
+        "배영 50m": 2,
+        "계영 200m": 3,
+        "접영 50m": 4,
+        "평영 50m": 5,
+        "혼계영 200m": 6
+      },
+      adult: {
+        "핀자유형 100m": 1,
+        "자유형 50m": 2,
+        "배영 50m": 3,
+        "계영 200m": 4,
+        "접영 50m": 5,
+        "평영 50m": 6,
+        "혼계영 200m": 7
+      }
+    },
+    // 학생부 = 12세이하부(1G~3G) + 15세이하부(4G), 일반부 = 5G~8G (나이는 한국 나이: 2026 - 출생연도 + 1)
+    groups: {
+      student: ["1G", "2G", "3G", "4G"],
+      adult: ["5G", "6G", "7G", "8G"]
+    },
+    strokes: {
+      student: [
+        { key: "자유형", label: "자유형 50m", shortLabel: "자유형", cls: "seg-free", swatchCls: "swatch-free" },
+        { key: "배영", label: "배영 50m", shortLabel: "배영", cls: "seg-back", swatchCls: "swatch-back" },
+        { key: "접영", label: "접영 50m", shortLabel: "접영", cls: "seg-fly", swatchCls: "swatch-fly" },
+        { key: "평영", label: "평영 50m", shortLabel: "평영", cls: "seg-breast", swatchCls: "swatch-breast" }
+      ],
+      adult: [
+        { key: "핀자유형", label: "핀자유형 100m", shortLabel: "핀자유", cls: "seg-fin-free", swatchCls: "swatch-fin-free" },
+        { key: "자유형", label: "자유형 50m", shortLabel: "자유형", cls: "seg-free", swatchCls: "swatch-free" },
+        { key: "배영", label: "배영 50m", shortLabel: "배영", cls: "seg-back", swatchCls: "swatch-back" },
+        { key: "접영", label: "접영 50m", shortLabel: "접영", cls: "seg-fly", swatchCls: "swatch-fly" },
+        { key: "평영", label: "평영 50m", shortLabel: "평영", cls: "seg-breast", swatchCls: "swatch-breast" }
+      ]
+    },
+    divisionLabels: { student: "학생부", adult: "일반부" },
+    // 모집서 그룹 '?' 설명에 붙는 그룹 기준
+    groupRules: {
+      student: "12세이하부 1G 7~8세 · 2G 9~10세 · 3G 11~12세 / 15세이하부 4G 13~15세",
+      adult: "일반부 5G 16~29세 · 6G 30~39세 · 7G 40~49세 · 8G 50세 이상"
+    },
+    registrationFields: {
+      birthDate: { required: true, needed: true },
+      gender: { required: true, needed: true },
+      name: { required: true, needed: true },
+      event1: { required: true, needed: true },
+      event2: { required: false, needed: true, note: "1인 2종목까지 (단체전 제외)" },
+      phone: { required: false, needed: true, note: "팀 연락용 (신청서에는 들어가지 않음)" },
+      // mode "region": 시·도 + 시·군·구 선택 (주민등록상 주소). 경남이면 대축전 경남선발 대상
+      address: { required: true, needed: true, mode: "region", defaultSido: "경상남도", note: "주민등록상 주소. 경남이면 대축전 경남선발 대상" },
+      relay: { required: false, needed: true, note: "단체전 명단은 경기 당일 오전 제출" }
+    },
+    // 참가신청서 엑셀(연맹 양식) 채우기. 칸별 작성 요령은 대회마다 달라서 여기서 정하고, 시스템이 알아서 맞춰 쓴다.
+    entryFormTemplate: {
+      url: "reference/gyeongnam-2026/참가신청서.xlsx",
+      fileName: "2026 경남수영연맹회장배 참가신청서",
+      birthFormat: "yymmdd-g",   // 850101-1 (뒷자리 첫 숫자: 1900년대 남1·여2, 2000년대 남3·여4)
+      addressFormat: "sigun",    // 시 또는 군 (도 지역은 "거제시", 특별·광역시는 "부산광역시")
+      eventFormat: "compact"     // 자유형50
+    },
+    // 모집 안내 (모집 화면 머리말): 기간 강조 + 접수처 메일·메일 제목 복사
+    recruitInfo: {
+      periodLabel: "11. 30(월) 09:00 ~ 12. 6(일) 17:00",
+      deadline: "2026-12-06T17:00:00+09:00",
+      note: "선착순 · 전체 1,000명 · 팀당 40명",
+      email: "gn_aquatics@naver.com",
+      mailSubject: "2026 경남수영연맹회장배 참가신청(부별/팀명/인원)"
+    },
+    // 원문 자료 (reference 폴더). 대회요강·모집서 화면의 '원문받기'
+    referenceDocs: {
+      prospectus: { url: "reference/gyeongnam-2026/참가요강.hwp", label: "참가요강 (hwp)" },
+      entryForm: { url: "reference/gyeongnam-2026/참가신청서.xlsx", label: "참가신청서 양식 (xlsx)" },
+      refereeForm: { url: "reference/gyeongnam-2026/심판실습신청서.hwp", label: "심판 실습신청서 (hwp)" }
+    },
+    photoShare: null
+  },
   {
     id: "busan-2026",
     shortTitle: "부산체육회장배 2026",
@@ -221,7 +357,9 @@ export const COMPETITIONS = [
 ];
 
 export function getCompetitionById(compId) {
-  return COMPETITIONS.find(c => c.id === compId) || COMPETITIONS[0];
+  return COMPETITIONS.find(c => c.id === compId)
+    || COMPETITIONS.find(c => c.id === DEFAULT_COMPETITION_ID)
+    || COMPETITIONS[0];
 }
 
 export function getActiveCompetitionIdFromUrlOrStorage() {

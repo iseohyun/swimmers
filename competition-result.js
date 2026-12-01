@@ -3,9 +3,9 @@
 // 구조: 대회결과 > [학생부 / 성인부] > [접수 분석 / 진행 요약 / 결과 분석]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261129v22";
+import { getRacesData } from "./races-data.js?v=20261201v5";
 import { getDisplayPrefs, shortenFullTitle, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261130v10";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261130v2";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261201v5";
 import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261129v26";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
@@ -5671,7 +5671,7 @@ function renderDynamicProgressSummary(container) {
       <div class="progress-sec-header">
         <div>
           <h3 style="margin:0; font-size:17px; font-weight:900;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ${escapeHtml(ACTIVE_COMP.shortTitle)} ${divLabel} 진행 요약</h3>
-          <p style="margin:4px 0 0; font-size:13px; color:#64748b;">${escapeHtml(ACTIVE_COMP.dateRange)} · ${escapeHtml(ACTIVE_COMP.venue)} · ${escapeHtml(ACTIVE_COMP.startTime)} 시작</p>
+          <p style="margin:4px 0 0; font-size:13px; color:#64748b;">${escapeHtml(ACTIVE_COMP.dateRange)} · ${escapeHtml(ACTIVE_COMP.venue)}${ACTIVE_COMP.startTime ? ` · ${escapeHtml(ACTIVE_COMP.startTime)} 시작` : ""}</p>
         </div>
       </div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:16px 0;">

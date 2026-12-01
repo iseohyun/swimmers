@@ -158,6 +158,144 @@
       font-weight: 600;
     }
 
+    /* 모집 안내 (기간 강조 · 접수처 복사) */
+    .recruit-info-bar { margin-top: 6px; }
+    .info-period { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .info-period-lbl {
+      font-size: 11.5px; font-weight: 800; color: #b45309;
+      background: #fef3c7; padding: 2px 8px; border-radius: 999px;
+    }
+    .info-period strong { font-size: 17px; font-weight: 900; color: #0f172a; letter-spacing: -0.2px; }
+    .info-dday { font-size: 12px; font-weight: 900; color: #ffffff; background: #dc2626; padding: 2px 8px; border-radius: 999px; }
+    .info-dday.is-closed { background: #64748b; }
+    .info-note { font-size: 12px; color: #64748b; font-weight: 600; margin-top: 3px; }
+    .info-copy-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .info-copy {
+      display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+      padding: 5px 10px; border-radius: 9px; border: 1px solid #bae6fd; background: #f0f9ff;
+      color: #0c4a6e; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit;
+    }
+    .info-copy:hover { border-color: #0284c7; background: #e0f2fe; }
+    .info-copy-lbl { font-size: 11px; font-weight: 800; color: #0369a1; }
+    .info-copy-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* 모집서: 리스트 (항목 | 입력 | 비고) */
+    .form-doc-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .form-doc-bar .fd-title { font-size: 15px; font-weight: 900; color: #0f172a; }
+    .form-doc-bar .fd-sub { font-size: 12px; color: #64748b; font-weight: 600; margin-top: 2px; }
+    .fd-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-doc {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      text-decoration: none;
+      font-family: inherit;
+    }
+    .btn-doc:hover { border-color: #0284c7; color: #0284c7; }
+    .btn-doc:disabled { opacity: .55; cursor: wait; }
+    table.form-list {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 13px;
+    }
+    table.form-list th, table.form-list td {
+      border-bottom: 1px solid #eef2f7;
+      padding: 9px 12px;
+      vertical-align: middle;
+      text-align: left;
+    }
+    table.form-list thead th {
+      background: #f8fafc;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    table.form-list tbody th {
+      width: 150px;
+      background: #fbfdff;
+      color: #334155;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    table.form-list td.fl-input { width: 42%; }
+    table.form-list td.fl-remark {
+      color: #475569;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+    table.form-list tr.is-not-needed { opacity: .6; }
+    .fl-badge { margin-left: 6px; vertical-align: 1px; }
+    table.form-list .field-input, table.form-list .field-select { width: 100%; box-sizing: border-box; }
+    .fl-inline { display: flex; gap: 6px; }
+    .fl-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+    .fl-check { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #0f172a; cursor: pointer; padding: 6px 0; }
+    .fl-check input { width: 17px; height: 17px; accent-color: #0284c7; cursor: pointer; }
+    .fl-inline > * { flex: 1; min-width: 0; }
+    .fl-group-wrap { display: flex; gap: 6px; align-items: center; }
+    .fl-group-wrap .field-input { background: #eef2f7; color: #0f172a; cursor: default; }
+    .btn-help {
+      flex: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-weight: 900;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .fl-explain {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: #1e3a8a;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.55;
+      white-space: pre-line;
+    }
+    .rm-icon { display: inline-flex; vertical-align: -2px; color: #94a3b8; margin-right: 5px; }
+    .rm-scope {
+      display: inline-flex; align-items: center; gap: 3px; vertical-align: 1px;
+      margin-right: 6px; padding: 1px 7px; border-radius: 999px;
+      background: #e0f2fe; color: #0369a1; font-size: 10.5px; font-weight: 800;
+    }
+    .rm-scope.is-team { background: #dcfce7; color: #15803d; }
+    td.fl-remark[data-scope-toggle] { cursor: pointer; user-select: none; }
+    td.fl-remark[data-scope-toggle]:hover { background: #f8fafc; }
+    .rm-num { font-weight: 900; color: #0369a1; font-variant-numeric: tabular-nums; }
+    .rm-ok { color: #15803d; font-weight: 800; }
+    .rm-warn { color: #b45309; font-weight: 800; }
+    @media (max-width: 720px) {
+      table.form-list thead { display: none; }
+      table.form-list, table.form-list tbody, table.form-list tr, table.form-list th, table.form-list td { display: block; width: auto !important; }
+      table.form-list tr { border-bottom: 1px solid #e2e8f0; padding: 6px 0; }
+      table.form-list th, table.form-list td { border: none; padding: 4px 12px; }
+      table.form-list tbody th { background: transparent; }
+    }
+
     .form-actions {
       display: flex;
       justify-content: flex-end;
@@ -276,6 +414,77 @@
       cursor: pointer;
     }
 
+    .entry-status-card h2 {
+      margin: 0 0 4px;
+      font-size: 15px;
+      font-weight: 900;
+      color: #0f172a;
+    }
+    .entry-status-meta {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .entry-stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .entry-stat {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #f8fafc;
+    }
+    .entry-stat .lbl { font-size: 11.5px; color: #64748b; font-weight: 700; }
+    .entry-stat .num { font-size: 20px; font-weight: 900; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .entry-progress {
+      height: 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .entry-progress > span { display: block; height: 100%; background: #0284c7; }
+    .entry-team-search {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 13px;
+      font-family: inherit;
+      width: 220px;
+      max-width: 100%;
+      margin-bottom: 10px;
+    }
+    .entry-team-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 4px 14px;
+      max-height: 320px;
+      overflow-y: auto;
+      font-size: 12.5px;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 8px;
+    }
+    .entry-team-grid div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px dashed #f1f5f9; }
+    .entry-team-grid .no { color: #94a3b8; font-variant-numeric: tabular-nums; margin-right: 6px; }
+    .entry-team-grid .cnt { font-weight: 800; color: #0369a1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .entry-note { font-size: 11.5px; color: #94a3b8; margin-top: 8px; line-height: 1.5; }
+    .export-panel {
+      margin-top: 16px;
+      padding: 14px;
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      border-radius: 12px;
+    }
+    .export-panel h3 { margin: 0 0 4px; font-size: 14px; font-weight: 900; color: #0c4a6e; }
+    .export-panel p { margin: 0 0 10px; font-size: 12px; color: #475569; line-height: 1.5; }
+    .export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-bottom: 10px; }
+
     .recruit-toast {
       position: fixed;
       bottom: 26px;
@@ -302,6 +511,7 @@
       <div>
         <h1 id="recruitHeading">모집</h1>
         <p id="recruitSubheading">대회 신청서 작성 및 팀별 모집현황</p>
+        <div id="recruitInfoBar" class="recruit-info-bar" style="display:none;"></div>
       </div>
       <div class="recruit-tab-switch">
         <button type="button" class="recruit-tab-btn" id="btnTabForm" data-tab="form">모집서 작성</button>
@@ -311,14 +521,30 @@
 
     <!-- 1. 모집서 작성 -->
     <section class="recruit-card" id="secRecruitForm" style="display:none;">
+      <div class="form-doc-bar">
+        <div>
+          <div class="fd-title">모집서</div>
+          <div class="fd-sub" id="formDocSub">항목을 채우면 그룹은 자동으로 정해지고, 오른쪽 비고에 지금까지 등록된 인원이 보입니다.</div>
+        </div>
+        <div class="fd-actions">
+          <a class="btn-doc" id="btnFormOriginal" href="#" download style="display:none;" title="연맹 참가신청서 양식 원문"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> 원문받기</a>
+          <button type="button" class="btn-doc" id="btnFormExport" title="작성한 모집서를 신청서 양식에 채워 받습니다"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> 작성 내용 받기</button>
+        </div>
+      </div>
       <form id="recruitFormEl" autocomplete="off">
-        <div class="form-grid" id="recruitFormGrid"></div>
+        <table class="form-list">
+          <thead><tr><th>항목</th><th>입력</th><th>비고</th></tr></thead>
+          <tbody id="recruitFormRows"></tbody>
+        </table>
         <div class="form-actions">
           <button type="reset" class="btn-secondary-outline">초기화</button>
           <button type="submit" class="btn-primary-solid">모집서 제출</button>
         </div>
       </form>
     </section>
+
+    <!-- 2-1. 대회 전체 접수현황 (연맹 발표 명단, 대진표 전까지) -->
+    <section class="recruit-card entry-status-card" id="secEntryStatus" style="display:none;"></section>
 
     <!-- 2. 모집현황 -->
     <section class="recruit-card" id="secRecruitStatus" style="display:none;">
@@ -341,11 +567,26 @@
               <th>출전종목2</th>
               <th>전화번호</th>
               <th>주소</th>
+              <th>단체전</th>
               <th>관리</th>
             </tr>
           </thead>
           <tbody id="recruitStatusTbody"></tbody>
         </table>
+      </div>
+      <div class="export-panel" id="entryExportPanel" style="display:none;">
+        <h3>참가신청서 엑셀 만들기 (연맹 양식)</h3>
+        <p>이 기기에서 작성한 모집서 중 <strong id="exportScopeLabel">선택한 팀</strong>의 명단으로 연맹 참가신청서 양식을 채웁니다. 칸마다 양식의 작성 요령에 맞춰 자동으로 씁니다. 단체전 시트는 당일 오전 제출이라 비워 둡니다.</p>
+        <div class="export-grid">
+          <input type="text" class="field-input" id="exTeamName" placeholder="팀명 (예: 개인)" />
+          <input type="text" class="field-input" id="exTeamAddress" placeholder="팀 주소" />
+          <input type="text" class="field-input" id="exTeamRep" placeholder="대표자" />
+          <input type="tel" class="field-input" id="exTeamPhone" placeholder="대표자 연락처" />
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+          <a class="btn-secondary-outline" id="exTemplateLink" href="#" download style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> 원문받기</a>
+          <button type="button" class="btn-primary-solid" id="btnExportEntryForm">참가신청서 엑셀 만들기</button>
+        </div>
       </div>
     </section>
   </div>
@@ -353,9 +594,12 @@
   <div class="recruit-toast" id="recruitToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261130v2";
-    import { getRacesData } from "./races-data.js?v=20261129v22";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261201v5";
+    import { getRacesData } from "./races-data.js?v=20261201v5";
     import { getUserTeamConfig, getAllTeamsFromRaces } from "./user-team-store.js?v=20261129v22";
+    import { ENTRY_STATUS_BY_COMP } from "./entry-status-content.js?v=20261201v5";
+    import { buildEntryFormFiles, downloadBlob, formEventLabel, formBirthCode } from "./entry-form-export.js?v=20261201v5";
+    import { SIDO_LIST, findSido, formatAddress } from "./admin-regions.js?v=20261201v5";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -371,10 +615,49 @@
     const defaultTeamName = userTeamCfg.entries[0] || (comp.ourTeams && comp.ourTeams[0]) || "";
     let selectedTeamFilter = defaultTeamName || "ALL";
     let formDivision = "adult";
+    const DIV_LABEL = { student: "학생부", adult: "성인부", ...(comp.divisionLabels || {}) };
+    const divKeyOf = (label) => (label === "학생부" ? "student" : "adult");
 
     document.title = `모집 - ${comp.shortTitle}`;
     document.getElementById("recruitHeading").textContent = `${comp.shortTitle} 모집`;
     document.getElementById("recruitSubheading").textContent = `${comp.fullTitle} · 대회 신청서 작성 및 팀별 모집현황`;
+
+    // 모집 안내가 있으면 설명 문구 대신 모집 기간(강조)과 접수처 메일(눌러서 복사)을 보여 준다
+    (function renderRecruitInfo() {
+      const info = comp.recruitInfo;
+      const bar = document.getElementById("recruitInfoBar");
+      if (!info || !bar) return;
+      document.getElementById("recruitSubheading").style.display = "none";
+      const left = info.deadline ? Math.ceil((new Date(info.deadline) - Date.now()) / 86400000) : null;
+      const dday = left === null ? "" : (left > 0 ? `D-${left}` : (left === 0 ? "D-DAY" : "마감"));
+      const copyChip = (value, label, title) => `<button type="button" class="info-copy" data-copy="${escapeHtml(value)}" title="${escapeHtml(title)}">
+          <span class="info-copy-lbl">${escapeHtml(label)}</span><span class="info-copy-val">${escapeHtml(value)}</span>
+          <svg class="ui-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>`;
+      bar.innerHTML = `
+        <div class="info-period">
+          <span class="info-period-lbl">모집 기간</span>
+          <strong>${escapeHtml(info.periodLabel)}</strong>
+          ${dday ? `<span class="info-dday ${left !== null && left < 0 ? "is-closed" : ""}">${dday}</span>` : ""}
+        </div>
+        ${info.note ? `<div class="info-note">${escapeHtml(info.note)}</div>` : ""}
+        <div class="info-copy-row">
+          ${info.email ? copyChip(info.email, "접수처", "눌러서 접수처 메일 주소 복사") : ""}
+          ${info.mailSubject ? copyChip(info.mailSubject, "메일 제목", "눌러서 메일·파일 제목 형식 복사") : ""}
+        </div>`;
+      bar.style.display = "block";
+      bar.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-copy]");
+        if (!btn) return;
+        const text = btn.getAttribute("data-copy");
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(`복사했습니다: ${text}`);
+        } catch (err) {
+          window.prompt("아래 내용을 복사하세요", text);
+        }
+      });
+    })();
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -414,6 +697,23 @@
       const y = Number(String(birthStr).slice(0, 4));
       if (!y || Number.isNaN(y)) return "";
       const age = 2026 - y;
+      if (comp.id === "gyeongnam-2026") {
+        // 한국 나이 (2026 - 출생연도 + 1)
+        const kAge = 2027 - y;
+        if (divKey === "student") {
+          if (kAge < 7) return "출전 나이 미달 (7세부터)";
+          if (kAge <= 8) return "1G";
+          if (kAge <= 10) return "2G";
+          if (kAge <= 12) return "3G";
+          if (kAge <= 15) return "4G";
+          return "학생부 나이 초과 → 일반부";
+        }
+        if (kAge < 16) return "일반부 나이 미달 → 학생부";
+        if (kAge <= 29) return "5G";
+        if (kAge <= 39) return "6G";
+        if (kAge <= 49) return "7G";
+        return "8G";
+      }
       if (comp.id === "busan-2026") {
         if (divKey === "student") {
           if (age <= 7) return "유아부";
@@ -438,60 +738,268 @@
       }
     }
 
-    function buildFormHtml() {
-      const cfg = comp.registrationFields || {};
-      const f = (key) => cfg[key] || { required: false, needed: true };
+    // ---- 모집서 작성 (리스트: 항목 | 입력 | 비고) ----
+    const REG = comp.registrationFields || {};
+    const fieldMeta = (key) => REG[key] || { required: false, needed: true };
+    const ENTRY_STATUS = ENTRY_STATUS_BY_COMP[comp.id] || null;
+    const ADDRESS_REGION = fieldMeta("address").mode === "region";
+    const FORM_IDS = ["fTeam", "fName", "fGender", "fBirthDate", "fEvent1", "fEvent2", "fSido", "fSigungu", "fAddress", "fPhone", "fRelay"];
+    let groupHelpOpen = false;
+
+    /** 생년월일 → 그룹과 계산 설명 (그룹 칸 '?' 에 보여 줌) */
+    function groupInfo(birthStr, divKey) {
+      const group = inferAgeGroupFromBirth(birthStr, divKey);
+      const y = Number(String(birthStr || "").slice(0, 4));
+      if (!group || !y) return { group: "", explain: "생년월일을 입력하면 그룹이 자동으로 정해집니다." };
+      let explain;
+      if (comp.id === "gyeongnam-2026") explain = `한국 나이: 2026 − ${y} + 1 = ${2027 - y}세 → ${group}`;
+      else if (comp.id === "busan-2026") explain = `${y}년생 (2026 − ${y} = ${2026 - y}세) → ${group}`;
+      else explain = `${y}년생 → ${group}`;
+      const rule = comp.groupRules && comp.groupRules[divKey];
+      return { group, explain: rule ? `${explain}\n기준: ${rule}` : explain, valid: (comp.groups?.[divKey] || []).includes(group) };
+    }
+
+    /** 지금까지 등록된 사람 (이 기기 모집서 + 대진표 명단) — 비고 칸 인원 */
+    function registeredRoster() {
+      const rows = loadSubmittedEntries().map(s => ({
+        division: divKeyOf(s.division),
+        team: s.team || "",
+        gender: s.gender || "",
+        group: inferAgeGroupFromBirth(s.birthDate, divKeyOf(s.division)),
+        events: [s.event1, s.event2].filter(Boolean),
+        relay: s.relay || ""
+      }));
+      for (const r of raceRosterRows) {
+        rows.push({ division: divKeyOf(r.division), team: r.team, gender: r.gender, group: r.birthOrGroup, events: r.events, relay: "" });
+      }
+      return rows;
+    }
+
+    function formRowHtml(key, label, inputHtml, { required, noBadge } = {}) {
+      const meta = fieldMeta(key);
+      const notNeeded = meta.needed === false;
+      const req = required !== undefined ? required : meta.required;
+      const badge = noBadge ? "" : notNeeded
+        ? `<span class="field-badge-none fl-badge">필요없음</span>`
+        : (req ? `<span class="field-badge-req fl-badge">필수</span>` : `<span class="field-badge-none fl-badge">선택</span>`);
+      return `<tr class="${notNeeded ? "is-not-needed" : ""}" data-row="${key}">
+          <th scope="row">${label}${badge}</th>
+          <td class="fl-input">${inputHtml(notNeeded, req && !notNeeded)}</td>
+          <td class="fl-remark" id="rm-${key}"></td>
+        </tr>`;
+    }
+
+    function captureForm() {
+      const o = {};
+      FORM_IDS.forEach(id => { const el = document.getElementById(id); if (el) o[id] = el.value; });
+      return o;
+    }
+    function restoreForm(o) {
+      if (!o) return;
+      FORM_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el || o[id] === undefined) return;
+        if (el.tagName === "SELECT" && ![...el.options].some(op => op.value === o[id])) return;
+        el.value = o[id];
+        if (id === "fSido") fillSigungu();
+        if (id === "fRelay") syncRelayChecks();
+      });
+    }
+
+    /** 단체전 종목 (이 부의 경기순서에서 계영·혼계영) */
+    function relayOptions() {
+      const order = (comp.eventOrder && comp.eventOrder[formDivision]) || {};
+      const list = Object.keys(order).filter(k => /계영/.test(k)).sort((a, b) => order[a] - order[b]);
+      return list.length ? list : ["계영 200m", "혼계영 200m"];
+    }
+    const RELAY_SEP = "·";
+    function syncRelayChecks() {
+      const picked = (document.getElementById("fRelay")?.value || "").split(RELAY_SEP).filter(Boolean);
+      document.querySelectorAll('input[name="fRelayOpt"]').forEach(cb => { cb.checked = picked.includes(cb.value); });
+    }
+    function collectRelayChecks() {
+      const hidden = document.getElementById("fRelay");
+      if (!hidden) return;
+      hidden.value = [...document.querySelectorAll('input[name="fRelayOpt"]:checked')].map(cb => cb.value).join(RELAY_SEP);
+    }
+
+    function fillSigungu() {
+      const sidoEl = document.getElementById("fSido");
+      const sggEl = document.getElementById("fSigungu");
+      if (!sidoEl || !sggEl) return;
+      const sido = findSido(sidoEl.value);
+      const list = sido ? sido.sigungu : [];
+      sggEl.innerHTML = list.length
+        ? `<option value="">시·군·구 선택</option>${list.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("")}`
+        : `<option value="">(구분 없음)</option>`;
+      sggEl.disabled = !list.length;
+    }
+
+    function buildFormHtml(keep) {
       const strokes = (comp.strokes && comp.strokes[formDivision]) || [];
-      const eventOpts = strokes.map(s => `<option value="${escapeHtml(s.label)}">${escapeHtml(s.label)}</option>`).join("");
+      const eventOpts = strokes.map(st => `<option value="${escapeHtml(st.label)}">${escapeHtml(st.label)}</option>`).join("");
+      const addrMeta = fieldMeta("address");
+      const sidoOpts = SIDO_LIST.map(sd => `<option value="${escapeHtml(sd.name)}" ${sd.name === (addrMeta.defaultSido || "") ? "selected" : ""}>${escapeHtml(sd.name)}</option>`).join("");
 
-      const renderField = (key, label, inputHtml) => {
-        const meta = f(key);
-        const notNeeded = meta.needed === false;
-        const badge = notNeeded
-          ? `<span class="field-badge-none">필요없음</span>`
-          : (meta.required ? `<span class="field-badge-req">필수</span>` : `<span class="field-badge-none">선택</span>`);
-        return `
-          <div class="field-box ${notNeeded ? "is-not-needed" : ""}">
-            <div class="field-label-row">
-              <label class="field-label">${label}</label>
-              ${badge}
-            </div>
-            ${inputHtml(notNeeded, meta.required)}
-            ${meta.note ? `<span class="field-sub-note">${escapeHtml(meta.note)}</span>` : ""}
+      document.getElementById("recruitFormRows").innerHTML = [
+        formRowHtml("division", "부문", () => `<select id="fDivision" class="field-select">
+            <option value="adult" ${formDivision === "adult" ? "selected" : ""}>${escapeHtml(DIV_LABEL.adult)}</option>
+            <option value="student" ${formDivision === "student" ? "selected" : ""}>${escapeHtml(DIV_LABEL.student)}</option>
+          </select>`, { required: true }),
+        formRowHtml("team", "소속팀", () => `<input type="text" id="fTeam" class="field-input" value="${escapeHtml(defaultTeamName)}" placeholder="팀 이름 (개인이면 개인)" required />`, { required: true }),
+        formRowHtml("name", "이름", (dis, req) => `<input type="text" id="fName" class="field-input" placeholder="성명" ${dis ? "disabled" : ""} ${req ? "required" : ""} />`),
+        formRowHtml("gender", "성별", (dis, req) => `<select id="fGender" class="field-select" ${dis ? "disabled" : ""} ${req ? "required" : ""}><option value="남">남</option><option value="여">여</option></select>`),
+        formRowHtml("birthDate", "생년월일", (dis, req) => `<input type="date" id="fBirthDate" class="field-input" ${dis ? "disabled" : ""} ${req ? "required" : ""} />`),
+        formRowHtml("group", "그룹", () => `<div class="fl-group-wrap">
+            <input type="text" id="fGroup" class="field-input" readonly tabindex="-1" placeholder="생년월일 입력 시 자동" />
+            <button type="button" class="btn-help" id="btnGroupHelp" title="그룹 자동 계산 보기" aria-expanded="${groupHelpOpen}">?</button>
           </div>
-        `;
-      };
+          <div class="fl-explain" id="groupExplain" style="display:${groupHelpOpen ? "block" : "none"};"></div>`, { required: false, noBadge: true }),
+        formRowHtml("event1", "출전종목 1", (dis, req) => `<select id="fEvent1" class="field-select" ${dis ? "disabled" : ""} ${req ? "required" : ""}><option value="">선택하세요</option>${eventOpts}</select>`),
+        formRowHtml("event2", "출전종목 2", (dis) => `<select id="fEvent2" class="field-select" ${dis ? "disabled" : ""}><option value="">선택 안 함</option>${eventOpts}</select>`),
+        formRowHtml("address", "주소", (dis, req) => ADDRESS_REGION
+          ? `<div class="fl-inline"><select id="fSido" class="field-select" ${dis ? "disabled" : ""}>${sidoOpts}</select><select id="fSigungu" class="field-select" ${dis ? "disabled" : ""} ${req ? "required" : ""}></select></div>`
+          : `<input type="text" id="fAddress" class="field-input" placeholder="${dis ? "필요없음" : "거주지 주소"}" ${dis ? "disabled" : ""} ${req ? "required" : ""} />`),
+        formRowHtml("phone", "전화번호", (dis, req) => `<input type="tel" id="fPhone" class="field-input" inputmode="numeric" maxlength="11" placeholder="숫자만 (01012345678)" ${dis ? "disabled" : ""} ${req ? "required" : ""} />`),
+        // 단체전은 여러 개 신청 가능: 체크박스, 고른 값은 숨은 칸(fRelay)에 "계영 200m·혼계영 200m" 로 모은다
+        REG.relay ? formRowHtml("relay", "단체전 희망", (dis) => `<div class="fl-checks">${relayOptions().map(r => `<label class="fl-check"><input type="checkbox" name="fRelayOpt" value="${escapeHtml(r)}" ${dis ? "disabled" : ""} /> ${escapeHtml(r)}</label>`).join("")}</div><input type="hidden" id="fRelay" value="" />`) : ""
+      ].join("");
 
-      document.getElementById("recruitFormGrid").innerHTML = `
-        <div class="field-box">
-          <div class="field-label-row"><label class="field-label">부문</label><span class="field-badge-req">필수</span></div>
-          <select id="fDivision" class="field-select">
-            <option value="adult" ${formDivision === "adult" ? "selected" : ""}>성인부</option>
-            <option value="student" ${formDivision === "student" ? "selected" : ""}>학생부</option>
-          </select>
-        </div>
-        <div class="field-box">
-          <div class="field-label-row"><label class="field-label">소속팀</label><span class="field-badge-req">필수</span></div>
-          <input type="text" id="fTeam" class="field-input" value="${escapeHtml(defaultTeamName)}" placeholder="팀 이름 (예: 파닥)" required />
-        </div>
-        ${renderField("name", "이름", (dis, req) => `<input type="text" id="fName" class="field-input" placeholder="성명 입력" ${dis ? "disabled value='필요없음'" : ""} ${req && !dis ? "required" : ""} />`)}
-        ${renderField("gender", "성별", (dis, req) => `<select id="fGender" class="field-select" ${dis ? "disabled" : ""} ${req && !dis ? "required" : ""}><option value="남">남</option><option value="여">여</option></select>`)}
-        ${renderField("birthDate", "생년월일", (dis, req) => `<input type="date" id="fBirthDate" class="field-input" ${dis ? "disabled" : ""} ${req && !dis ? "required" : ""} /><span class="field-sub-note" id="birthGroupHint">생년월일 입력 시 연령 구간 자동 표시</span>`)}
-        ${renderField("event1", "출전종목 1", (dis, req) => `<select id="fEvent1" class="field-select" ${dis ? "disabled" : ""} ${req && !dis ? "required" : ""}><option value="">선택하세요</option>${eventOpts}</select>`)}
-        ${renderField("event2", "출전종목 2", (dis) => `<select id="fEvent2" class="field-select" ${dis ? "disabled" : ""}><option value="">선택 안 함</option>${eventOpts}</select>`)}
-        ${renderField("phone", "전화번호", (dis, req) => `<input type="tel" id="fPhone" class="field-input" placeholder="${dis ? "필요없음" : "010-0000-0000"}" ${dis ? "disabled" : ""} ${req && !dis ? "required" : ""} />`)}
-        ${renderField("address", "주소", (dis, req) => `<input type="text" id="fAddress" class="field-input" placeholder="${dis ? "필요없음" : "거주지 주소 입력"}" ${dis ? "disabled value='필요없음'" : ""} ${req && !dis ? "required" : ""} />`)}
-      `;
+      if (ADDRESS_REGION) fillSigungu();
+      restoreForm(keep);
 
       document.getElementById("fDivision")?.addEventListener("change", (e) => {
+        const kept = captureForm();
         formDivision = e.target.value;
-        buildFormHtml();
+        buildFormHtml(kept);
       });
-      document.getElementById("fBirthDate")?.addEventListener("change", (e) => {
-        const grp = inferAgeGroupFromBirth(e.target.value, formDivision);
-        const hint = document.getElementById("birthGroupHint");
-        if (hint) hint.textContent = grp ? `자동 판정 구간: ${grp}` : "생년월일 입력 시 연령 구간 자동 표시";
+      document.getElementById("fSido")?.addEventListener("change", () => { fillSigungu(); updateFormRemarks(); });
+      document.getElementById("btnGroupHelp")?.addEventListener("click", () => {
+        groupHelpOpen = !groupHelpOpen;
+        document.getElementById("groupExplain").style.display = groupHelpOpen ? "block" : "none";
+        document.getElementById("btnGroupHelp").setAttribute("aria-expanded", String(groupHelpOpen));
       });
+      document.getElementById("fBirthDate")?.addEventListener("change", onBirthChange);
+      updateFormRemarks();
+    }
+
+    // 나이가 다른 부에 해당하면 부문을 자동으로 바꾼다 (예: 15세 → 학생부)
+    function onBirthChange() {
+      const birth = document.getElementById("fBirthDate")?.value || "";
+      const g = inferAgeGroupFromBirth(birth, formDivision);
+      const other = formDivision === "adult" ? "student" : "adult";
+      if (g && /→/.test(g) && (comp.groups?.[other] || []).includes(inferAgeGroupFromBirth(birth, other))) {
+        const kept = captureForm();
+        formDivision = other;
+        buildFormHtml(kept);
+        showToast(`나이에 맞춰 부문을 ${DIV_LABEL[other]}로 바꿨습니다.`);
+      }
+    }
+
+    // 비고 인원 범위: "all" 전체 / "team" 우리팀 (비고를 누를 때마다 바뀜)
+    let remarkScope = "all";
+    const ICON_INFO = '<svg class="ui-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+    const ICON_ALL = '<svg class="ui-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+    const ICON_TEAM = '<svg class="ui-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+
+    /** 전화번호: 숫자만 → 010-1234-5678 (11자리) / 011-123-4567 (10자리) */
+    function formatPhone(raw) {
+      const d = String(raw || "").replace(/\D/g, "");
+      if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+      if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+      return d;
+    }
+
+    function updateFormRemarks() {
+      const v = (id) => (document.getElementById(id)?.value || "").trim();
+      const note = (key) => escapeHtml(fieldMeta(key).note || "");
+      const num = (n) => `<span class="rm-num">${n}</span>명`;
+      const team = v("fTeam") || defaultTeamName;
+      const isTeam = remarkScope === "team";
+      const scopeChip = `<span class="rm-scope ${isTeam ? "is-team" : ""}">${isTeam ? ICON_TEAM : ICON_ALL}${isTeam ? "우리팀" : "전체"}</span>`;
+      // counted: 인원 비고 (누르면 우리팀/전체 전환) / 그 밖: 안내 비고
+      const set = (key, html, counted = false) => {
+        const el = document.getElementById(`rm-${key}`);
+        if (!el) return;
+        if (counted) {
+          el.setAttribute("data-scope-toggle", "1");
+          el.title = `눌러서 ${isTeam ? "전체" : "우리팀"} 인원 보기`;
+          el.innerHTML = `${scopeChip}${html}`;
+        } else {
+          el.removeAttribute("data-scope-toggle");
+          el.removeAttribute("title");
+          el.innerHTML = html ? `<span class="rm-icon">${ICON_INFO}</span>${html}` : "";
+        }
+      };
+      const roster = registeredRoster().filter(r => !isTeam || r.team === team);
+      const inDiv = roster.filter(r => r.division === formDivision);
+      const divLbl = escapeHtml(DIV_LABEL[formDivision]);
+
+      // 부문: 전체면 연맹 접수현황 + 등록, 우리팀이면 우리팀 등록
+      const regDiv = `등록 ${divLbl} ${num(inDiv.length)}`;
+      set("division", ENTRY_STATUS && !isTeam
+        ? `연맹 접수 ${escapeHtml(DIV_LABEL.adult)} ${num(ENTRY_STATUS.totals.adult)} · ${escapeHtml(DIV_LABEL.student)} ${num(ENTRY_STATUS.totals.student)} <span style="color:#94a3b8;">(${escapeHtml(ENTRY_STATUS.asOf)})</span><br/>${regDiv}`
+        : regDiv, true);
+
+      // 소속팀: 이 팀 등록 (+ 전체면 연맹 접수 명단의 같은 팀)
+      const teamRegs = registeredRoster().filter(r => r.team === team).length;
+      const fedTeam = ENTRY_STATUS && !isTeam && team && team !== "개인" ? ENTRY_STATUS.teams.find(t => t[1].replace(/\s+/g, "") === team.replace(/\s+/g, "")) : null;
+      set("team", team ? `이 팀 등록 ${num(teamRegs)}${fedTeam ? ` · 연맹 접수 명단 ${num(fedTeam[2])}` : ""}` : "", true);
+
+      set("name", note("name"));
+      const g = v("fGender");
+      set("gender", `${divLbl} 등록: 남 ${num(inDiv.filter(r => r.gender === "남").length)} · 여 ${num(inDiv.filter(r => r.gender === "여").length)}`, true);
+      set("birthDate", note("birthDate") || "그룹 자동 계산과 참가신청서에 씁니다");
+
+      // 그룹: 자동 계산 + 그 그룹 등록 인원
+      const gi = groupInfo(v("fBirthDate"), formDivision);
+      const groupEl = document.getElementById("fGroup");
+      if (groupEl) groupEl.value = gi.group;
+      const explainEl = document.getElementById("groupExplain");
+      if (explainEl) explainEl.textContent = gi.explain;
+      if (gi.group && gi.valid) {
+        const sameGroup = inDiv.filter(r => r.group === gi.group);
+        set("group", `${escapeHtml(gi.group)} 등록 ${num(sameGroup.length)} (남 ${sameGroup.filter(r => r.gender === "남").length} · 여 ${sameGroup.filter(r => r.gender === "여").length})`, true);
+      } else if (gi.group) {
+        set("group", `<span class="rm-warn">${escapeHtml(gi.group)}</span>`);
+      } else {
+        set("group", "생년월일을 넣으면 자동 계산 · ? 를 누르면 계산식");
+      }
+
+      // 출전종목: 같은 그룹·성별에 이미 등록된 인원
+      ["event1", "event2"].forEach(key => {
+        const ev = v(key === "event1" ? "fEvent1" : "fEvent2");
+        if (ev && gi.group && gi.valid) {
+          const n = inDiv.filter(r => r.group === gi.group && r.gender === g && r.events.includes(ev)).length;
+          set(key, `${escapeHtml(gi.group)} ${escapeHtml(g)} ${escapeHtml(ev)}: 등록 ${num(n)}${note(key) ? `<br/>${note(key)}` : ""}`, true);
+        } else {
+          set(key, note(key));
+        }
+      });
+      const e1 = v("fEvent1"), e2 = v("fEvent2");
+      if (e1 && e1 === e2) set("event2", `<span class="rm-warn">출전종목 1과 같습니다</span>`);
+
+      // 주소
+      if (ADDRESS_REGION) {
+        const sido = v("fSido");
+        const isGn = findSido(sido)?.short === "경남";
+        const pick = formatAddress(sido, v("fSigungu"));
+        set("address", `${note("address")}${comp.id === "gyeongnam-2026" && sido ? `<br/>${isGn ? '<span class="rm-ok">경남선발 대상</span>' : "일반 참가 (경남선발 대상 아님)"}` : ""}${pick ? ` · ${escapeHtml(pick)}` : ""}`);
+      } else {
+        set("address", note("address"));
+      }
+
+      // 전화번호: 숫자만 받고 표시는 하이픈
+      const phone = v("fPhone");
+      const phoneShown = formatPhone(phone);
+      const phoneBad = phone && !/^\d{10,11}$/.test(phone);
+      set("phone", `${note("phone")}${phone ? `<br/>${phoneBad ? `<span class="rm-warn">10~11자리 숫자로 입력하세요</span>` : `표시: <strong>${escapeHtml(phoneShown)}</strong>`}` : ""}`);
+
+      if (REG.relay) {
+        // 종목별 희망 인원 (같은 부·성별)
+        const per = relayOptions().map(r => `${escapeHtml(r.replace(/\s*\d+m$/, ""))} ${num(inDiv.filter(x => x.gender === g && String(x.relay || "").split(RELAY_SEP).includes(r)).length)}`).join(" · ");
+        set("relay", `${divLbl} ${escapeHtml(g)} 단체전 희망 등록: ${per}${note("relay") ? `<br/>${note("relay")}` : ""}`, true);
+      }
     }
 
     function extractRosterRowsFromRaces() {
@@ -549,7 +1057,7 @@
       for (const s of submitted) {
         if (selectedTeamFilter !== "ALL" && s.team !== selectedTeamFilter) continue;
         submittedKeys.add(`${s.division}|${s.team}|${s.name}`);
-        const grp = inferAgeGroupFromBirth(s.birthDate, s.division === "학생부" ? "student" : "adult");
+        const grp = inferAgeGroupFromBirth(s.birthDate, divKeyOf(s.division));
         merged.push({
           id: s.id,
           source: "form",
@@ -561,7 +1069,8 @@
           event1: s.event1 || "",
           event2: s.event2 || "",
           phone: s.phone || "",
-          address: s.address || ""
+          address: s.address || "",
+          relay: s.relay || ""
         });
       }
 
@@ -584,12 +1093,14 @@
         });
       }
 
+      const scopeEl = document.getElementById("exportScopeLabel");
+      if (scopeEl) scopeEl.textContent = selectedTeamFilter === "ALL" ? "전체 팀" : `'${selectedTeamFilter}' 팀`;
       document.getElementById("statusCountSummary").textContent =
         `${selectedTeamFilter === "ALL" ? "전체 팀" : selectedTeamFilter} · 총 ${merged.length}명`;
 
       const tbody = document.getElementById("recruitStatusTbody");
       if (!merged.length) {
-        tbody.innerHTML = `<tr><td colspan="12" style="padding:36px;color:#94a3b8;">등록된 모집현황 자료가 없습니다.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="13" style="padding:36px;color:#94a3b8;">등록된 모집현황 자료가 없습니다. '모집서 작성'에서 추가하세요.</td></tr>`;
         return;
       }
 
@@ -604,8 +1115,9 @@
           <td>${escapeHtml(row.birthOrGroup)}</td>
           <td>${escapeHtml(row.event1)}</td>
           <td>${escapeHtml(row.event2)}</td>
-          <td>${escapeHtml(row.phone)}</td>
+          <td>${escapeHtml(formatPhone(row.phone))}</td>
           <td>${escapeHtml(row.address)}</td>
+          <td>${escapeHtml(row.relay || "")}</td>
           <td>${row.id ? `<button type="button" class="btn-del-row" data-del-id="${escapeHtml(row.id)}">삭제</button>` : ""}</td>
         </tr>
       `).join("");
@@ -617,39 +1129,267 @@
       document.getElementById("btnTabStatus").classList.toggle("active", currentTab === "status");
       document.getElementById("secRecruitForm").style.display = currentTab === "form" ? "block" : "none";
       document.getElementById("secRecruitStatus").style.display = currentTab === "status" ? "block" : "none";
+      document.getElementById("secEntryStatus").style.display = currentTab === "status" && ENTRY_STATUS_BY_COMP[comp.id] ? "block" : "none";
       if (currentTab === "form") buildFormHtml();
-      else renderStatusTable();
+      else {
+        renderEntryStatusCard();
+        renderStatusTable();
+      }
     }
+
+    // ---- 대회 전체 접수현황 (연맹 발표 명단) ----
+    let entryTeamQuery = "";
+    function renderEntryStatusCard() {
+      const data = ENTRY_STATUS_BY_COMP[comp.id];
+      const el = document.getElementById("secEntryStatus");
+      if (!data || !el) return;
+      const sum = data.teams.reduce((n, t) => n + t[2], 0);
+      const pct = data.capacity ? Math.min(100, Math.round((data.totals.all / data.capacity) * 100)) : 0;
+      if (!el.dataset.ready) {
+        el.innerHTML = `
+          <h2>대회 전체 접수현황</h2>
+          <div class="entry-status-meta">${escapeHtml(data.asOf)} 기준 · ${escapeHtml(data.source)} · 대진표가 나오면 갱신합니다</div>
+          <div class="entry-stat-row">
+            <div class="entry-stat"><div class="lbl">전체</div><div class="num">${data.totals.all}명</div></div>
+            <div class="entry-stat"><div class="lbl">${escapeHtml(DIV_LABEL.adult)}</div><div class="num">${data.totals.adult}명</div></div>
+            <div class="entry-stat"><div class="lbl">${escapeHtml(DIV_LABEL.student)}</div><div class="num">${data.totals.student}명</div></div>
+            <div class="entry-stat"><div class="lbl">참가팀(개인 포함)</div><div class="num">${data.teams.length}</div></div>
+          </div>
+          ${data.capacity ? `<div style="font-size:12px;color:#475569;font-weight:700;margin-bottom:4px;">정원 ${data.capacity.toLocaleString()}명 중 ${pct}% 접수</div><div class="entry-progress"><span style="width:${pct}%"></span></div>` : ""}
+          <input type="search" class="entry-team-search" id="entryTeamSearch" placeholder="팀·개인 이름 검색" />
+          <div class="entry-team-grid" id="entryTeamGrid"></div>
+          <div class="entry-note">${escapeHtml(data.note || "")}${sum !== data.totals.all ? ` (팀별 인원 합 ${sum}명)` : ""}</div>`;
+        el.dataset.ready = "1";
+        el.querySelector("#entryTeamSearch").addEventListener("input", (e) => {
+          entryTeamQuery = e.target.value.trim();
+          renderEntryTeamGrid();
+        });
+      }
+      renderEntryTeamGrid();
+    }
+    function renderEntryTeamGrid() {
+      const data = ENTRY_STATUS_BY_COMP[comp.id];
+      const grid = document.getElementById("entryTeamGrid");
+      if (!data || !grid) return;
+      const q = entryTeamQuery.replace(/\s+/g, "").toLowerCase();
+      const rows = data.teams.filter(t => !q || String(t[1]).replace(/\s+/g, "").toLowerCase().includes(q));
+      grid.innerHTML = rows.length
+        ? rows.map(([no, name, cnt, note]) => `<div><span><span class="no">${no}</span>${escapeHtml(name)}${note ? ` <span style="color:#dc2626;font-size:11px;">${escapeHtml(note)}</span>` : ""}</span><span class="cnt">${cnt}명</span></div>`).join("")
+        : `<div style="color:#94a3b8;">'${escapeHtml(entryTeamQuery)}' 검색 결과 없음</div>`;
+    }
+
+    // ---- 참가신청서 엑셀 만들기 ----
+    const EXPORT_TEAM_KEY = `swimmers_entry_form_team_v1_${comp.id}`;
+    function setupExportPanel() {
+      const panel = document.getElementById("entryExportPanel");
+      const tpl = comp.entryFormTemplate;
+      if (!panel || !tpl) return;
+      panel.style.display = "block";
+      document.getElementById("exTemplateLink").href = tpl.url;
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(EXPORT_TEAM_KEY) || "{}") || {}; } catch (e) {}
+      const ids = { name: "exTeamName", address: "exTeamAddress", rep: "exTeamRep", phone: "exTeamPhone" };
+      Object.entries(ids).forEach(([k, id]) => {
+        const input = document.getElementById(id);
+        input.value = saved[k] || (k === "name" ? defaultTeamName : "");
+        input.addEventListener("change", () => {
+          const next = {};
+          Object.entries(ids).forEach(([kk, iid]) => { next[kk] = document.getElementById(iid).value.trim(); });
+          try { localStorage.setItem(EXPORT_TEAM_KEY, JSON.stringify(next)); } catch (e) {}
+        });
+      });
+      document.getElementById("btnExportEntryForm").addEventListener("click", exportEntryForm);
+    }
+
+    function loadExportTeamInfo() {
+      try { return JSON.parse(localStorage.getItem(EXPORT_TEAM_KEY) || "{}") || {}; } catch (e) { return {}; }
+    }
+
+    // 모집서 → 신청서 한 줄. 칸별 표기는 대회 양식 규칙(entryFormTemplate)에 맞춘다.
+    function toFormRow(s) {
+      const rules = comp.entryFormTemplate || {};
+      const divKey = divKeyOf(s.division);
+      const group = inferAgeGroupFromBirth(s.birthDate, divKey);
+      return {
+        name: s.name,
+        gender: s.gender,
+        group: (comp.groups?.[divKey] || []).includes(group) ? group : "",
+        birthCode: formBirthCode(s.birthDate, s.gender, rules.birthFormat),
+        event1: formEventLabel(s.event1, rules.eventFormat),
+        event2: formEventLabel(s.event2, rules.eventFormat),
+        address: s.sido ? formatAddress(s.sido, s.sigungu, rules.addressFormat || "full") : (s.address || ""),
+        note: ""
+      };
+    }
+
+    function exportCsv(entries, teamName) {
+      const head = ["부문", "소속팀", "이름", "성별", "생년월일", "그룹", "출전종목1", "출전종목2", "주소", "전화번호", "단체전"];
+      const q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
+      const lines = entries.map(s => [s.division, s.team, s.name, s.gender, s.birthDate, inferAgeGroupFromBirth(s.birthDate, divKeyOf(s.division)), s.event1, s.event2, s.address, s.phone, s.relay].map(q).join(","));
+      const blob = new Blob(["\ufeff" + [head.map(q).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
+      downloadBlob(blob, `${comp.shortTitle} 모집서(${teamName || "전체"}_${entries.length}).csv`);
+      showToast(`모집서 ${entries.length}명을 CSV로 받았습니다.`);
+    }
+
+    /** 모집서 명단을 신청서 양식(없으면 CSV)으로 내려받는다 */
+    async function exportEntries(entries, team, btn) {
+      const tpl = comp.entryFormTemplate;
+      if (!entries.length) {
+        showToast("작성된 모집서가 없습니다. 먼저 모집서를 작성하세요.");
+        return;
+      }
+      if (!tpl) {
+        exportCsv(entries, team.name);
+        return;
+      }
+      const sorted = entries.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const students = sorted.filter(s => divKeyOf(s.division) === "student").map(toFormRow);
+      const adults = sorted.filter(s => divKeyOf(s.division) === "adult").map(toFormRow);
+      const label = btn ? btn.innerHTML : "";
+      if (btn) { btn.disabled = true; btn.textContent = "만드는 중…"; }
+      try {
+        const files = await buildEntryFormFiles({ templateUrl: tpl.url, team, students, adults });
+        const divPart = students.length && adults.length ? `${DIV_LABEL.student}·${DIV_LABEL.adult}` : (students.length ? DIV_LABEL.student : DIV_LABEL.adult);
+        files.forEach((blob, i) => {
+          const suffix = files.length > 1 ? `_${i + 1}` : "";
+          downloadBlob(blob, `${tpl.fileName}(${divPart}_${team.name || "팀"}_${students.length + adults.length})${suffix}.xlsx`);
+        });
+        const missing = [...students, ...adults].filter(r => !r.group || !r.birthCode).length;
+        showToast(missing ? `신청서를 만들었습니다. ${missing}명은 그룹·생년월일을 확인하세요.` : `참가신청서를 만들었습니다 (${students.length + adults.length}명).`);
+      } catch (err) {
+        showToast(`신청서를 만들지 못했습니다: ${err.message || err}`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = label; }
+      }
+    }
+
+    // 모집현황 패널: 선택한 팀(칩) 명단
+    async function exportEntryForm() {
+      const team = {
+        name: document.getElementById("exTeamName").value.trim(),
+        address: document.getElementById("exTeamAddress").value.trim(),
+        rep: document.getElementById("exTeamRep").value.trim(),
+        phone: document.getElementById("exTeamPhone").value.trim()
+      };
+      const entries = loadSubmittedEntries().filter(s => selectedTeamFilter === "ALL" || s.team === selectedTeamFilter);
+      await exportEntries(entries, team, document.getElementById("btnExportEntryForm"));
+    }
+
+    // 모집서 작성 화면: 지금 소속팀의 모집서 (저장 전이면 입력 중인 내용)
+    async function exportFromFormPage() {
+      const teamName = (document.getElementById("fTeam")?.value || "").trim();
+      let entries = loadSubmittedEntries().filter(s => s.team === teamName);
+      if (!entries.length) {
+        const draft = readFormEntry();
+        if (draft.ok) entries = [draft.entry];
+      }
+      const saved = loadExportTeamInfo();
+      const one = entries.length === 1 ? entries[0] : null;
+      const team = saved.name === teamName
+        ? saved
+        : { name: teamName, address: one ? one.address : "", rep: one ? one.name : "", phone: one ? one.phone : "" };
+      await exportEntries(entries, team, document.getElementById("btnFormExport"));
+    }
+
+    // 원문받기 (신청서 양식 원문)
+    (function setupFormDocBar() {
+      const doc = comp.referenceDocs && comp.referenceDocs.entryForm;
+      const a = document.getElementById("btnFormOriginal");
+      if (doc && a) {
+        a.href = doc.url;
+        a.download = `${comp.fullTitle} ${doc.url.split("/").pop()}`;
+        a.title = `${doc.label} 원문 받기`;
+        a.style.display = "inline-flex";
+      }
+      document.getElementById("btnFormExport")?.addEventListener("click", exportFromFormPage);
+      // 표 본문은 다시 그려도 같은 요소라 이벤트는 여기서 한 번만 붙인다
+      const rowsEl = document.getElementById("recruitFormRows");
+      rowsEl?.addEventListener("change", (e) => {
+        if (e.target.name === "fRelayOpt") collectRelayChecks();
+        updateFormRemarks();
+      });
+      rowsEl?.addEventListener("input", (e) => {
+        if (e.target.id === "fPhone") {
+          const digits = e.target.value.replace(/\D/g, "").slice(0, 11);
+          if (digits !== e.target.value) e.target.value = digits;
+        }
+        if (e.target.id === "fTeam" || e.target.id === "fPhone") updateFormRemarks();
+      });
+      rowsEl?.addEventListener("click", (e) => {
+        if (!e.target.closest("[data-scope-toggle]")) return;
+        remarkScope = remarkScope === "all" ? "team" : "all";
+        updateFormRemarks();
+      });
+      if (!comp.entryFormTemplate) {
+        const b = document.getElementById("btnFormExport");
+        if (b) b.title = "작성한 모집서를 CSV로 받습니다";
+      }
+    })();
+    setupExportPanel();
 
     document.getElementById("btnTabForm")?.addEventListener("click", () => switchTab("form"));
     document.getElementById("btnTabStatus")?.addEventListener("click", () => switchTab("status"));
 
-    document.getElementById("recruitFormEl")?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const cfg = comp.registrationFields || {};
+    /** 입력 중인 모집서를 읽고 검사한다 */
+    function readFormEntry() {
+      const v = (id) => (document.getElementById(id)?.value || "").trim();
+      const need = (key) => fieldMeta(key).needed !== false;
+      const sido = ADDRESS_REGION ? v("fSido") : "";
+      const sigungu = ADDRESS_REGION ? v("fSigungu") : "";
       const entry = {
         id: `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        division: formDivision === "student" ? "학생부" : "성인부",
-        team: (document.getElementById("fTeam")?.value || "").trim(),
-        name: (document.getElementById("fName")?.value || "").trim(),
-        gender: document.getElementById("fGender")?.value || "",
-        birthDate: cfg.birthDate?.needed === false ? "" : (document.getElementById("fBirthDate")?.value || ""),
-        event1: document.getElementById("fEvent1")?.value || "",
-        event2: document.getElementById("fEvent2")?.value || "",
-        phone: cfg.phone?.needed === false ? "" : (document.getElementById("fPhone")?.value || "").trim(),
-        address: cfg.address?.needed === false ? "" : (document.getElementById("fAddress")?.value || "").trim(),
+        division: DIV_LABEL[formDivision],
+        team: v("fTeam"),
+        name: v("fName"),
+        gender: v("fGender"),
+        birthDate: need("birthDate") ? v("fBirthDate") : "",
+        event1: v("fEvent1"),
+        event2: v("fEvent2"),
+        phone: need("phone") ? formatPhone(v("fPhone")) : "",
+        sido,
+        sigungu,
+        address: !need("address") ? "" : (ADDRESS_REGION ? formatAddress(sido, sigungu) : v("fAddress")),
+        relay: REG.relay ? v("fRelay") : "",
         createdAt: Date.now()
       };
-      if (!entry.name || !entry.team || !entry.event1) {
-        showToast("필수 항목(소속팀, 이름, 출전종목1)을 입력해 주세요.");
+      const missing = [];
+      if (!entry.team) missing.push("소속팀");
+      [["name", "이름"], ["gender", "성별"], ["birthDate", "생년월일"], ["event1", "출전종목 1"], ["phone", "전화번호"]].forEach(([k, lbl]) => {
+        if (fieldMeta(k).required && need(k) && !entry[k]) missing.push(lbl);
+      });
+      if (fieldMeta("address").required && need("address")) {
+        const sd = findSido(sido);
+        if (ADDRESS_REGION ? (!sd || (sd.sigungu.length && !sigungu)) : !entry.address) missing.push("주소");
+      }
+      if (missing.length) return { ok: false, msg: `필수 항목을 입력해 주세요: ${missing.join(", ")}` };
+      if (entry.event2 && entry.event2 === entry.event1) return { ok: false, msg: "출전종목 1과 2가 같습니다." };
+      const phoneDigits = v("fPhone");
+      if (phoneDigits && !/^\d{10,11}$/.test(phoneDigits)) return { ok: false, msg: "전화번호는 10~11자리 숫자로 입력하세요." };
+      if (entry.birthDate) {
+        const gi = groupInfo(entry.birthDate, formDivision);
+        if (comp.groupRules && !gi.valid) return { ok: false, msg: `그룹을 정할 수 없습니다: ${gi.group}` };
+      }
+      return { ok: true, entry };
+    }
+
+    document.getElementById("recruitFormEl")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const res = readFormEntry();
+      if (!res.ok) {
+        showToast(res.msg);
         return;
       }
+      const entry = res.entry;
       const list = loadSubmittedEntries();
       list.unshift(entry);
       saveSubmittedEntries(list);
       selectedTeamFilter = entry.team;
       showToast(`'${entry.name}' 님의 모집서가 저장되었습니다.`);
       switchTab("status");
+    });
+
+    document.getElementById("recruitFormEl")?.addEventListener("reset", () => {
+      setTimeout(() => buildFormHtml(), 0);
     });
 
     document.getElementById("statusTeamChips")?.addEventListener("click", (e) => {

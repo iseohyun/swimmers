@@ -2,6 +2,8 @@
 excel/
 photos/
 *.xlsx
+# 예외: 연맹이 배포한 빈 참가신청서 양식 (개인정보 없음, 모집현황의 '참가신청서 엑셀 만들기'가 이 파일을 채운다)
+!reference/gyeongnam-2026/참가신청서.xlsx
 
 # Node & OS
 node_modules/

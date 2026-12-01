@@ -2,7 +2,181 @@
 // Swimmers - Multi-Competition Prospectus Content (모집요강 콘텐츠)
 // ==========================================================================
 
+const GN_FORMS = "reference/gyeongnam-2026";
+
 export const PROSPECTUS_BY_COMP = {
+  "gyeongnam-2026": {
+    metaBar: "2026. 12. 20(일) · 창원실내수영장 · 접수 12/6(일) 17:00 마감",
+    // 단톡방 등에 붙여 넣는 출전 안내문 (대회요강 위 '안내문 복사' 버튼)
+    noticeText: `[2026 경남수영연맹회장배 출전 안내]
+
+■ 일시·장소: 2026. 12. 20(일) / 창원실내수영장
+■ 종별(한국 나이 = 2026 - 출생연도 + 1)
+ - 12세이하부: 1G 7~8세 / 2G 9~10세 / 3G 11~12세
+ - 15세이하부: 4G 13~15세
+ - 일반부: 5G 16~29세 / 6G 30대 / 7G 40대 / 8G 50세 이상
+■ 종목: 자유형·배영·접영·평영 50m, 핀자유형 100m(일반부만), 계영·혼계영 200m(단체)
+■ 개인전은 1인 2종목까지 (단체전 제외)
+■ 참가비: 1인 30,000원 (입금 계좌는 접수 완료 후 개별 안내)
+■ 접수: 11/30(월) 09:00 ~ 12/6(일) 17:00 선착순 (전체 1,000명, 팀당 40명)
+■ 신청: Swimmers > 1. 모집 > 모집서 작성 (이름·성별·생년월일·주민등록상 시군·종목)
+■ 준비물: 신분증 (일반부: 주민등록증·운전면허증·여권 등 / 학생부: 학생증·청소년증 등, 사본 가능), 상해보험 가입 권장
+■ 주민등록 주소가 경남이면 2027 전국생활체육대축전 경남선발전 대상
+■ 대진표는 연맹 발표 후 Swimmers에 올립니다.`,
+    html: `<h2 class="rules-main-title">2026 경남수영연맹 회장배 전국 마스터즈 수영대회 요강</h2>
+<div class="rules-revision-banner" style="background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid #2563eb; padding:12px 16px; border-radius:8px; margin-bottom:20px;">
+  <div style="display:flex; align-items:center; gap:6px; font-weight:800; color:#1d4ed8; font-size:14px; margin-bottom:4px;">
+    <span>2027년 전국생활체육대축전 수영경기 경남선발전 겸임</span>
+    <span style="font-size:11px; background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:4px;">공식 요강 11.25</span>
+  </div>
+  <p style="font-size:12.5px; color:#1e293b; margin:0; line-height:1.55;">
+    <strong>대회일:</strong> 2026. 12. 20(일) &nbsp;|&nbsp; <strong>접수:</strong> 11. 30(월) 09:00 ~ 12. 6(일) 17:00 선착순 &nbsp;|&nbsp; <strong>대진표:</strong> 연맹 발표 후 등록 예정
+  </p>
+</div>
+
+<h3 class="rules-section-title">0. 우리 팀 출전 안내</h3>
+<div class="rules-card-box" style="line-height:1.7;">
+  <strong>① 모집서 작성</strong> — <a href="#" data-goto-view="recruit-form" style="color:#0284c7;font-weight:800;">1. 모집 &gt; 모집서 작성</a>에서 이름·성별·생년월일·주민등록상 시군·출전종목(최대 2개)을 입력합니다.<br/>
+  <strong>② 접수현황 확인</strong> — <a href="#" data-goto-view="recruit-status" style="color:#0284c7;font-weight:800;">모집현황</a>에서 우리 명단과 대회 전체 접수현황(연맹 발표 명단)을 봅니다.<br/>
+  <strong>③ 참가신청서 제출</strong> — 모집현황의 <strong>참가신청서 엑셀 만들기</strong>로 연맹 양식을 채워 <strong>gn_aquatics@naver.com</strong>으로 보냅니다.<br/>
+  &nbsp;&nbsp;&nbsp;메일·파일 제목: <code>2026 경남수영연맹회장배 참가신청(부별/팀명/인원)</code> &nbsp;예) <code>2026 경남수영연맹회장배 참가신청(일반부/개인/1)</code><br/>
+  <strong>④ 참가비 입금</strong> — 1인 30,000원, 접수가 완료된 팀에 계좌를 개별 안내합니다.<br/>
+  <strong>⑤ 대회 당일</strong> — 신분증(사본 가능) 지참, 상해보험 가입 권장, 단체전 명단은 당일 오전 제출.
+</div>
+
+<h3 class="rules-section-title">1. 대회 개요</h3>
+<div class="rules-info-vertical">
+  <div class="rules-info-item"><strong>• 대회명:</strong> 2026 경남수영연맹 회장배 전국 마스터즈 수영대회 겸 2027년 전국생활체육대축전 수영경기 경남선발전</div>
+  <div class="rules-info-item"><strong>• 기간:</strong> 2026년 12월 20일(일)</div>
+  <div class="rules-info-item"><strong>• 장소:</strong> 창원실내수영장</div>
+  <div class="rules-info-item"><strong>• 주최 / 주관 / 후원:</strong> 경상남도수영연맹 / 경상남도수영연맹 / 경상남도체육회</div>
+  <div class="rules-info-item"><strong>• 종별:</strong> 12세이하부, 15세이하부, 일반부(고등부 포함)</div>
+  <div class="rules-info-item"><strong>• 경기방법:</strong> 클럽 및 개인전, 예선 없이 타임레이스, 전자계시장비 사용</div>
+</div>
+
+<h3 class="rules-section-title">2. 종별 및 그룹 (한국 나이: 2026 − 출생연도 + 1)</h3>
+<table class="rules-table">
+  <thead><tr><th>종별</th><th>그룹</th><th>나이</th><th>출생연도</th><th>학년(참고)</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="3" style="text-align:center;font-weight:700;">12세이하부</td><td style="text-align:center;">1G</td><td style="text-align:center;">7~8세</td><td style="text-align:center;">2019~2020</td><td>7세 ~ 1학년</td></tr>
+    <tr><td style="text-align:center;">2G</td><td style="text-align:center;">9~10세</td><td style="text-align:center;">2017~2018</td><td>초2 ~ 3학년</td></tr>
+    <tr><td style="text-align:center;">3G</td><td style="text-align:center;">11~12세</td><td style="text-align:center;">2015~2016</td><td>초4 ~ 5학년</td></tr>
+    <tr><td style="text-align:center;font-weight:700;">15세이하부</td><td style="text-align:center;">4G</td><td style="text-align:center;">13~15세</td><td style="text-align:center;">2012~2014</td><td>초6 ~ 중2</td></tr>
+    <tr><td rowspan="4" style="text-align:center;font-weight:700;">일반부</td><td style="text-align:center;">5G (1부)</td><td style="text-align:center;">16~29세</td><td style="text-align:center;">1998~2011</td><td>중3부터, 고등·대학부 포함</td></tr>
+    <tr><td style="text-align:center;">6G (2부)</td><td style="text-align:center;">30~39세</td><td style="text-align:center;">1988~1997</td><td></td></tr>
+    <tr><td style="text-align:center;">7G (3부)</td><td style="text-align:center;">40~49세</td><td style="text-align:center;">1978~1987</td><td></td></tr>
+    <tr><td style="text-align:center;">8G (4부)</td><td style="text-align:center;">50세 이상</td><td style="text-align:center;">~1977</td><td></td></tr>
+  </tbody>
+</table>
+
+<h3 class="rules-section-title">3. 경기종목</h3>
+<table class="rules-table">
+  <thead><tr><th>종목</th><th>12세이하부 (1~3G)</th><th>15세이하부 (4G)</th><th>일반부 (5~8G)</th></tr></thead>
+  <tbody>
+    <tr><td style="font-weight:700;">핀자유형 100m</td><td style="text-align:center;">-</td><td style="text-align:center;">-</td><td style="text-align:center;">○</td></tr>
+    <tr><td style="font-weight:700;">자유형 · 배영 · 접영 · 평영 50m</td><td style="text-align:center;">○</td><td style="text-align:center;">○</td><td style="text-align:center;">○</td></tr>
+    <tr><td style="font-weight:700;">계영 · 혼계영 200m (단체)</td><td style="text-align:center;">○</td><td style="text-align:center;">○</td><td style="text-align:center;">○</td></tr>
+  </tbody>
+</table>
+<ul class="rules-list" style="margin-top:8px;">
+  <li>모든 종목 남·여 구분. 개인전은 <strong>1인 2종목</strong>까지 (단체전 제외)</li>
+  <li><strong>경기순서:</strong> 핀자유형100(일반부) → 자유형50 → 배영50 → 계영200 → 접영50 → 평영50 → 혼계영200</li>
+  <li>조 편성·레인 배정은 연맹이 정하며, 진행 상황에 따라 일부 종목을 통합할 수 있음</li>
+</ul>
+
+<h3 class="rules-section-title">4. 단체전 구성</h3>
+<ul class="rules-list">
+  <li><strong>일반부:</strong> 1부(5G)·2부(6G)·3부(7G)·4부(8G) 각 1명씩 4명</li>
+  <li><strong>12세이하부:</strong> 그룹별 1명씩 + 추가 1명(연령 구분 없음) <span style="color:#94a3b8;">※ 원문 일부 글자가 깨져 있어 연맹 확인 필요</span></li>
+  <li><strong>15세이하부:</strong> 학년 상관없이 4명 (초6~중2)</li>
+  <li>단체전 선수 명단은 <strong>경기 당일 오전</strong> 제출 (참가신청서의 단체전 시트)</li>
+</ul>
+
+<h3 class="rules-section-title">5. 참가자격</h3>
+<ul class="rules-list">
+  <li><strong>일반부:</strong> 최근 5년간 대한수영연맹 및 시·도 수영연맹에 전문체육 목적으로 등록한 사실이 없는 사람</li>
+  <li><strong>학생부:</strong> 올해 대한수영연맹에 전문체육 목적으로 등록한 선수는 참가 불가</li>
+  <li>완영이 가능하고 건강에 이상이 없는 사람</li>
+  <li><strong>인원:</strong> 대회 전체 선착순 1,000명, 클럽·팀당 40명까지</li>
+  <li>일반 참가자는 전국 수영동호인. <strong>선발전 대상</strong>은 대회일 기준 주민등록 주소가 경상남도인 사람</li>
+  <li>참가자격 위배가 확인되면 실격, 해당 클럽은 해당 종목 차기대회 출전 금지</li>
+</ul>
+
+<h3 class="rules-section-title">6. 신청방법 · 참가비 · 환불</h3>
+<ul class="rules-list">
+  <li><strong>접수:</strong> 2026. 11. 30(월) 09:00 ~ 12. 6(일) 17:00 선착순</li>
+  <li><strong>제출:</strong> 연맹 양식의 대회 참가 신청서 1부 — 성명, 성별, 생년월일, 주민등록상 주소지(시·군)를 정확히 기입</li>
+  <li><strong>E-mail:</strong> gn_aquatics@naver.com &nbsp;/&nbsp; 메일·파일 제목 <code>2026 경남수영연맹회장배 참가신청(부별/팀명/인원)</code> 엄수</li>
+  <li><strong>참가비:</strong> 일반부·학생부 모두 1인 30,000원, 단체전 참가비 없음. 무통장입금 계좌는 접수 완료 팀에 개별 안내</li>
+  <li><strong>환불:</strong> 신청 마감 전 취소 건만 (개인은 본인 계좌, 팀은 대표자 계좌로 일괄, 신분증 사본 필요). 마감 후에는 상해·질병으로 대회 기간이 포함된 진단서를 낸 경우에만 환불</li>
+</ul>
+
+<h3 class="rules-section-title">7. 경기 운영 · 이의신청</h3>
+<ul class="rules-list">
+  <li>대한수영연맹 및 AQUA(2023~2025) 경기규칙 적용, 심판은 경남수영연맹 공인심판</li>
+  <li>전자계시장비 사용 (전광판 기록 미표출 시 백업·계시·착순·심판장 확인 후 결정)</li>
+  <li>이의신청: 해당 종목 경기 종료 후 30분 이내 지도자(감독·코치)가 서면으로 심판장에게 제출, 상소위원회 판결이 최종 (1차 10만원, 2차 20만원)</li>
+  <li>경기 중 상해 시 경기장에서 1차 응급치료 후 필요하면 인근 병원 후송</li>
+</ul>
+
+<h3 class="rules-section-title">8. 채점 및 시상</h3>
+<table class="rules-table">
+  <thead><tr><th>구분</th><th>1위</th><th>2위</th><th>3위</th><th>4위</th><th>5위</th><th>6위</th></tr></thead>
+  <tbody>
+    <tr><td style="text-align:center;font-weight:700;">개인전</td><td style="text-align:center;">7</td><td style="text-align:center;">5</td><td style="text-align:center;">4</td><td style="text-align:center;">3</td><td style="text-align:center;">2</td><td style="text-align:center;">1</td></tr>
+    <tr><td style="text-align:center;font-weight:700;">단체전</td><td style="text-align:center;">14</td><td style="text-align:center;">10</td><td style="text-align:center;">8</td><td style="text-align:center;">6</td><td style="text-align:center;">4</td><td style="text-align:center;">2</td></tr>
+  </tbody>
+</table>
+<ul class="rules-list" style="margin-top:8px;">
+  <li>단체경기에 출전하지 않은 팀은 종합채점 제외, 학생부 종합은 12세이하·15세이하 합산, 동점이면 1위가 많은 팀 우선</li>
+</ul>
+<table class="rules-table">
+  <thead><tr><th>구분</th><th>종합 우승</th><th>준우승</th><th>3위</th><th>최우수선수(남·여)</th></tr></thead>
+  <tbody>
+    <tr><td style="text-align:center;font-weight:700;">일반부</td><td>상장·트로피 / 100만원</td><td>상장·트로피 / 70만원</td><td>상장·트로피 / 50만원</td><td>상장·트로피 / 10만원</td></tr>
+    <tr><td style="text-align:center;font-weight:700;">학생부</td><td>상장·트로피 / 50만원</td><td>상장·트로피 / 30만원</td><td>상장·트로피 / 20만원</td><td>상장·트로피 / 10만원</td></tr>
+  </tbody>
+</table>
+<ul class="rules-list" style="margin-top:8px;">
+  <li>개인전·단체전 1~3위 상장과 메달, 참가 선수 전원 기념품. 종합 시상은 모든 경기 종료 후 30분 이내</li>
+</ul>
+
+<h3 class="rules-section-title">9. 주의사항 · 준비물</h3>
+<ul class="rules-list">
+  <li><strong>신분증 필수 (사본 인정):</strong> 일반부 — 주민등록증, 운전면허증, 여권, 전자신분증, 내 생애 주기 캡처 중 1 / 학생부 — 학생증, 재학증명서, 청소년증, 전자신분증, 여권, 학교생활기록부 사본, 내 생애 주기 캡처 중 1 (내 생애 주기: 스포츠지원포털)</li>
+  <li>상해보험 등 가입으로 대회 중 상해 사고 대비를 미리 마련</li>
+  <li>건강 이상자·음주자 출전 불가 (선수 소집 시 건강상태 확인서 제출, 무작위 음주 측정)</li>
+  <li>나이·선수경력·대리출전 등으로 물의를 빚은 팀은 해당 경기 실격</li>
+  <li>경기 진행표 오류 정정은 대표자 회의에서. 상장·메달은 배부처에서 배부</li>
+</ul>
+
+<h3 class="rules-section-title">10. 2027 전국생활체육대축전 경남 선발 기준</h3>
+<ul class="rules-list">
+  <li><strong>일반부:</strong> 2026년 경상남도 도민체육대회 및 대한수영연맹 주관·개최 마스터즈 대회 기록 인정</li>
+  <li><strong>학생부:</strong> 2026년 경상남도수영연맹 및 대한수영연맹 주관·개최 마스터즈 대회 기록 인정</li>
+  <li>공식 기록으로 확인 가능한 자료만 인정 — 기록증, 경기 결과표 등 증빙자료 제출 필요</li>
+  <li>제출된 기록·증빙으로 참가 자격과 기록을 확인해 선발</li>
+</ul>
+
+<h3 class="rules-section-title">11. 심판 실습 신청 (3급 신규 심판강습회)</h3>
+<ul class="rules-list">
+  <li>2026년 수영(경영) 심판 실습신청서 — 이 대회를 <strong>실습신청대회</strong>로 적어 경상남도수영연맹 회장 앞으로 제출</li>
+  <li><strong>기재 항목:</strong> 성명, 생년월일, 성별, 신청 급수, 이메일, 휴대폰, 소속(직장), 현 주소, 실습신청대회·날짜, 이론 이수 연맹·일자</li>
+  <li><strong>증명사진 반드시 첨부</strong>, 서명(또는 인), 개인정보 수집·이용 동의 체크 (강습회 종료 3개월 후 폐기)</li>
+  <li>제출 방법·기한은 양식에 적혀 있지 않음 — 연맹 안내 확인</li>
+</ul>
+
+<h3 class="rules-section-title">12. 서식 내려받기 · 문의</h3>
+<div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+  <a class="btn btn-secondary" style="font-size:12.5px;text-decoration:none;" href="${GN_FORMS}/참가요강.hwp" download>참가요강 (hwp)</a>
+  <a class="btn btn-secondary" style="font-size:12.5px;text-decoration:none;" href="${GN_FORMS}/참가신청서.xlsx" download>참가신청서 양식 (xlsx)</a>
+  <a class="btn btn-secondary" style="font-size:12.5px;text-decoration:none;" href="${GN_FORMS}/심판실습신청서.hwp" download>심판 실습신청서 (hwp)</a>
+</div>
+<ul class="rules-list">
+  <li><strong>대회 문의:</strong> 경상남도수영연맹 전무이사 010-3139-6081</li>
+  <li><strong>신청서 접수·확인:</strong> 경기이사 010-3117-8164 / 총무이사 010-3133-3200 / gn_aquatics@naver.com</li>
+</ul>`
+  },
   "busan-2026": {
     metaBar: "2026. 11. 29(일) 08:30 ~ · 부산사직실내수영장",
     html: `<h2 class="rules-main-title">
