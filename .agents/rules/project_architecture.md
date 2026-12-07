@@ -10,8 +10,15 @@
 - HTML/JS 내 정적 리소스 쿼리스트링(`?v=20261128v1`)은 `version.js`의 `CACHE_TAG`와 동기화한다.
 
 ## 3. 멀티 대회 데이터 & DB 아키텍처
-- 모든 대회 메타데이터는 `competitions.js`를 단일 진실 공급원(Single Source of Truth)으로 관리한다.
+- 모든 대회 메타데이터는 `competitions.js`를 단일 진실 공급원(Single Source of Truth)으로 관리한다. 처음 접속하면 여는 기본 대회도 여기(`DEFAULT_COMPETITION_ID`)에서만 정한다.
 - Firebase 프로젝트(`gmdc-swim-records`)는 기존 DB를 그대로 사용하되, 대회 ID별 문서 키로 분리한다:
   - `geoje-2026`: 기존 문서(`live_status_student_2026`, `live_status_adult_2026`) 그대로 유지
   - `busan-2026`: 신규 문서(`live_status_busan_2026_student`, `live_status_busan_2026_adult`) 사용
+  - `gyeongnam-2026`: `live_status_gyeongnam_2026_student`, `live_status_gyeongnam_2026_adult` 사용
+- 대진표 자료는 대회 설정이 정한 곳에서 받는다 (`races-data.js`가 고른다):
+  - `bracketDb`가 있는 대회(경남 2026): Firestore `competition_brackets/<대회ID>_<부>` 문서. 선수 실명이 들어 있으므로 저장소에는 두지 않는다. 만들기 `tools/build-gyeongnam-bracket.py`, 올리기 `tools/upload-bracket.mjs`.
+    - `bracketDb.revs`(부별 판 이름)가 기기에 저장된 판과 같으면 DB를 읽지 않는다. 새 판을 올렸을 때만 `revs`를 올린 판 이름으로 바꾼다.
+  - `racesData`가 있는 대회(부산·거제 2026): 저장소의 정적 자료 파일(`races-data-busan.js`, `races-data-geoje.js`).
+    - `racesData.ver`는 그 파일 내용이 바뀔 때만 올린다 (앱만 고쳐 배포할 때 큰 자료 파일을 다시 받지 않도록 `CACHE_TAG`와 따로 둔다).
+    - 사이드바의 미리 받기와 `races-data.js`는 `getRacesDataUrl()`이 주는 같은 주소를 써야 한다 (주소가 다르면 같은 파일을 두 번 받는다).
 - 자료가 존재하지 않는 탭/항목은 빈 화면이나 오류 대신 일관된 **`자료 없음`** 안내 카드를 표시한다.

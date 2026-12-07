@@ -4,9 +4,9 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261208v1";
+import { getRacesData } from "./races-data.js?v=20261208v2";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261130v10";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v1";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v2";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -20,7 +20,7 @@ import {
   callSwimmerByName,
   sendCallAlert,
   sendAutoRaceCallNotifications
-} from "./user-team-store.js?v=20261208v1";
+} from "./user-team-store.js?v=20261208v2";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -53,7 +53,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261208v1";
+} from "./live-service.js?v=20261208v2";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -183,12 +183,12 @@ let currentRaces = getRacesData(ACTIVE_COMP_ID, "adult");
 let liveStatus = null;
 let calculatedSchedule = null;
 let unsubscribeStatus = null;
+// 학생부 다음에 이어서 치르는 성인부: 학생부 진행 상태를 함께 보고 성인부 예상 시작을 학생부 예상 종료 뒤로 맞춘다
+let precedingStatus = null;
+let unsubscribePreceding = null;
 let unsubscribeRoster = null;
 
-let isAutoRefresh = true;
-let countdownRemaining = 10;
 let toastTimeoutId = null;
-let isActionInFlight = false;
 let searchQuery = '';
 
 // ─── DOM References ────────────────────────────────────────────────────────
@@ -198,8 +198,6 @@ const elCtrlCurrentNo = document.getElementById('ctrlCurrentNo');
 const elCtrlCurrentEvent = document.getElementById('ctrlCurrentEvent');
 const elBtnScrollCurrentRace = document.getElementById('btnScrollCurrentRace');
 const elBtnDownloadScheduleImage = document.getElementById('btnDownloadScheduleImage');
-const elBtnAutoRefreshToggle = document.getElementById('btnAutoRefreshToggle');
-const elCountdownBadge = document.getElementById('countdownBadge');
 const elBtnManualRefresh = document.getElementById('btnManualRefresh');
 
 const elCtrlSearchBox = document.getElementById('ctrlSearchBox');
@@ -212,12 +210,8 @@ const elRacesContainer = document.getElementById('racesListContainer');
 // Student Modal DOM
 const elStudentModal = document.getElementById('studentInfoModal');
 const elBtnCloseStudentModal = document.getElementById('btnCloseStudentModal');
-const elModalStudentPhoto = document.getElementById('modalStudentPhoto');
 const elModalStudentName = document.getElementById('modalStudentName');
 const elModalStudentMeta = document.getElementById('modalStudentMeta');
-const elBtnCopyStudentPhone = document.getElementById('btnCopyStudentPhone');
-const elModalStudentPhone = document.getElementById('modalStudentPhone');
-const elModalCopyHint = document.getElementById('modalCopyHint');
 
 // Toast DOM
 const elLiveToastBar = document.getElementById('liveToastBar');
@@ -385,7 +379,7 @@ function init() {
   startCountdownTimer();
 
   // 느린 인터넷 환경에서도 대진표가 0ms 만에 먼저 표시되도록 인증 모듈은 백그라운드에서 비동기 초기화
-  import("./auth.js?v=20261129v22")
+  import("./auth.js?v=20261208v2")
     .then(mod => {
       liveAuthMod = mod;
       const ret = mod.initAuth({ onAuthChange: applyLiveControlLock });
@@ -419,6 +413,11 @@ try {
     });
   }
 } catch (e) {}
+
+// 실시간 진행 상태 구독이 오류로 끊기면 알린다 (그 뒤로는 화면이 저절로 바뀌지 않는다)
+window.addEventListener('swimmers:live-sync-error', () => {
+  showToast('실시간 연결이 끊겼습니다. 화면을 새로고침해 주세요.');
+});
 
 // 실제 경기 진행 기록(Firestore 실시간 상태)을 바꾸는 버튼들
 const LIVE_CONTROL_ACTIONS = new Set([
@@ -530,6 +529,16 @@ function setupDivisionView(div) {
   // 네트워크 응답을 기다리지 않고 브라우저가 기억하는 이전 시작 상태(localStorage) + 대진표를 0ms 만에 즉시 렌더링
   liveStatus = getInitialLiveStatus(currentDivision);
   updateUI();
+
+  // 앞 부(학생부) 진행 상태 구독 — 대진표 DB 를 쓰는 대회의 성인부만 (학생부 → 성인부 차례 진행)
+  if (unsubscribePreceding) { unsubscribePreceding(); unsubscribePreceding = null; }
+  precedingStatus = null;
+  if (ACTIVE_COMP.bracketDb && div === 'adult') {
+    unsubscribePreceding = subscribeLiveStatus('student', (status) => {
+      precedingStatus = status;
+      updateUI();
+    });
+  }
 
   // 실시간 진행 상태 구독
   if (unsubscribeStatus) unsubscribeStatus();
@@ -684,7 +693,7 @@ function computeCallAndCheerLists() {
   const simOverrideIdx = Number(localStorage.getItem(`swimmers_sim_override_${ACTIVE_COMP_ID}_${currentDivision}`) || 0);
   const rawCurIdx = simOverrideIdx > 0
     ? simOverrideIdx
-    : Number(calculatedSchedule?.currentRaceIndex || liveStatus?.current_race_index || 0);
+    : Number(liveStatus?.current_race_index || 0);
   const baseIdx = rawCurIdx > 0 ? rawCurIdx : 1;
   const callTargets = [];
   const cheerTargets = [];
@@ -766,7 +775,13 @@ function updateCallListButtonVisibility() {
 function updateUI() {
   if (!liveStatus) return;
 
-  calculatedSchedule = calculateScheduleEstimates(currentRaces, liveStatus, new Date());
+  const now = new Date();
+  const estimateOpts = {};
+  if (precedingStatus && currentDivision === 'adult') {
+    const stuRaces = getRacesData(ACTIVE_COMP_ID, 'student');
+    if (stuRaces.length) estimateOpts.notBefore = calculateScheduleEstimates(stuRaces, precedingStatus, now).estimated_end_at;
+  }
+  calculatedSchedule = calculateScheduleEstimates(currentRaces, liveStatus, now, estimateOpts);
   renderControllerHeader(calculatedSchedule);
   updateCallListButtonVisibility();
   renderRacesList(calculatedSchedule.races, calculatedSchedule.breaks || []);
@@ -1266,26 +1281,6 @@ function openStudentModal(studentName) {
 
 function closeStudentModal() {
   if (elStudentModal) elStudentModal.style.display = 'none';
-}
-
-async function copyStudentPhone() {
-  const phone = elBtnCopyStudentPhone?.dataset.phone;
-  if (!phone) return;
-
-  try {
-    await navigator.clipboard.writeText(phone);
-  } catch (err) {
-    const ta = document.createElement('textarea');
-    ta.value = phone;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
-  }
-
-  if (elBtnCopyStudentPhone) elBtnCopyStudentPhone.classList.add('copied');
-  if (elModalCopyHint) elModalCopyHint.textContent = '복사됨';
-  showToast(`전화번호(${phone})가 클립보드에 복사되었습니다.`);
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -1795,11 +1790,11 @@ async function downloadScheduleImage() {
       const blobUrl = URL.createObjectURL(blob);
       triggerDownload(blobUrl);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-      showToast(`<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> ${modeLabel} 이미지(${targetRaceCount}경기) 다운로드가 완료되었습니다.`);
+      showToast(`${modeLabel} 이미지(${targetRaceCount}경기) 다운로드가 완료되었습니다.`);
     }, 'image/png');
   } else {
     triggerDownload(canvas.toDataURL('image/png'));
-    showToast(`<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> ${modeLabel} 이미지(${targetRaceCount}경기) 다운로드가 완료되었습니다.`);
+    showToast(`${modeLabel} 이미지(${targetRaceCount}경기) 다운로드가 완료되었습니다.`);
   }
 }
 
@@ -1841,27 +1836,6 @@ function bindEvents() {
     }
   });
 
-  // [자동갱신여부] 아이콘 토글
-  if (elBtnAutoRefreshToggle) {
-    elBtnAutoRefreshToggle.addEventListener('click', () => {
-      isAutoRefresh = !isAutoRefresh;
-      elBtnAutoRefreshToggle.classList.toggle('active', isAutoRefresh);
-      if (elBtnAutoRefreshToggle) {
-        elBtnAutoRefreshToggle.classList.toggle('active', isAutoRefresh);
-        elBtnAutoRefreshToggle.classList.toggle('off', !isAutoRefresh);
-      }
-      if (elCountdownBadge) {
-        elCountdownBadge.classList.toggle('off', !isAutoRefresh);
-        if (isAutoRefresh) {
-          countdownRemaining = 10;
-          elCountdownBadge.textContent = '10s';
-        } else {
-          elCountdownBadge.textContent = 'OFF';
-        }
-      }
-    });
-  }
-
   // [호출 선수 단추] -> 호출 대상(7~15경기 전) & 응원 목록(7경기 이내) 모달 열기
   const elBtnOpenCallList = document.getElementById('btnOpenCallList');
   const elCallListModal = document.getElementById('callListModalOverlay');
@@ -1879,7 +1853,7 @@ function bindEvents() {
     const simOverrideIdx = Number(localStorage.getItem(`swimmers_sim_override_${ACTIVE_COMP_ID}_${currentDivision}`) || 0);
     const rawCurIdx = simOverrideIdx > 0
       ? simOverrideIdx
-      : Number(calculatedSchedule?.currentRaceIndex || liveStatus?.current_race_index || 0);
+      : Number(liveStatus?.current_race_index || 0);
     const baseIdx = rawCurIdx > 0 ? rawCurIdx : 1;
     const baseRace = (currentRaces || [])[baseIdx - 1];
     if (elCallListBaseInfo) {
@@ -2124,8 +2098,6 @@ function bindEvents() {
   // [즉시 새로고침 아이콘]
   if (elBtnManualRefresh) {
     elBtnManualRefresh.addEventListener('click', async () => {
-      countdownRemaining = 10;
-      if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
       liveStatus = await fetchLiveStatus(currentDivision);
       updateUI();
       showToast('최신 진행 상태를 새로고침했습니다.');
@@ -2229,8 +2201,6 @@ function bindEvents() {
 
         try {
           const prevIdx = Number(liveStatus?.current_race_index || 0);
-          countdownRemaining = 10;
-          if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
           liveStatus = await startRaceAt(currentDivision, raceIdx, liveStatus);
           updateUI();
           window.scrollBy({ top: scrollStep, behavior: 'smooth' });
@@ -2272,8 +2242,6 @@ function bindEvents() {
         }
 
         try {
-          countdownRemaining = 10;
-          if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
           liveStatus = await scheduleBreakAfter(currentDivision, raceIdx, liveStatus);
           updateUI();
           showToast(`[${raceObj.primary_match_no}번] 경기 이후 휴게가 추가되었습니다. '▶ 휴게 시작'을 누르면 시간을 체크합니다.`);
@@ -2292,8 +2260,6 @@ function bindEvents() {
         if (!raceObj) return;
 
         try {
-          countdownRemaining = 10;
-          if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
           liveStatus = await cancelRaceAt(currentDivision, raceIdx, liveStatus);
           updateUI();
           showToast(`[${raceObj.primary_match_no}번] 경기 시작이 취소되었습니다.`);
@@ -2310,8 +2276,6 @@ function bindEvents() {
         const breakId = startSchedBreakBtn.getAttribute('data-break-id');
 
         try {
-          countdownRemaining = 10;
-          if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
           liveStatus = await startBreak(currentDivision, liveStatus, breakId);
           updateUI();
           scrollToCurrentRace();
@@ -2329,8 +2293,6 @@ function bindEvents() {
         const breakId = endBreakBtn.getAttribute('data-break-id');
 
         try {
-          countdownRemaining = 10;
-          if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
           liveStatus = await endBreak(currentDivision, breakId, liveStatus);
           updateUI();
           const nextRace = currentRaces[(liveStatus.current_race_index || 1) - 1];
@@ -2352,8 +2314,6 @@ function bindEvents() {
         const breakId = cancelBreakBtn.getAttribute('data-break-id');
 
         try {
-          countdownRemaining = 10;
-          if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
           liveStatus = await cancelBreak(currentDivision, breakId, liveStatus);
           updateUI();
           showToast('휴게 카드가 삭제되었습니다.');
@@ -2368,8 +2328,6 @@ function bindEvents() {
       const finishAllBtn = e.target.closest('[data-action="finish-all-races"]');
       if (finishAllBtn && !finishAllBtn.disabled) {
         try {
-          countdownRemaining = 10;
-          if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
           liveStatus = await finishAllRaces(currentDivision, liveStatus);
           updateUI();
           showToast('모든 경기가 종료 처리되었습니다. 수고하셨습니다!');
@@ -2384,8 +2342,6 @@ function bindEvents() {
       const cancelFinishAllBtn = e.target.closest('[data-action="cancel-finish-all"]');
       if (cancelFinishAllBtn && !cancelFinishAllBtn.disabled) {
         try {
-          countdownRemaining = 10;
-          if (isAutoRefresh && elCountdownBadge) elCountdownBadge.textContent = '10s';
           liveStatus = await cancelFinishAllRaces(currentDivision, liveStatus);
           updateUI();
           showToast('↩ 경기 종료 처리가 취소되어 마지막 경기 진행 중 상태로 복귀했습니다.');
@@ -2405,9 +2361,6 @@ function bindEvents() {
     elStudentModal.addEventListener('click', (e) => {
       if (e.target === elStudentModal) closeStudentModal();
     });
-  }
-  if (elBtnCopyStudentPhone) {
-    elBtnCopyStudentPhone.addEventListener('click', copyStudentPhone);
   }
 
   // 스크롤 시 하단 플로팅 전체 종목 순서 바 표시 및 업데이트 (모바일 터치 스크롤 포함)
@@ -2674,7 +2627,7 @@ function updateFloatingStrokeOrderBar(showIfHidden = false) {
  */
 function startCountdownTimer() {
   setInterval(() => {
-    if (calculatedSchedule?.activeBreak && !isActionInFlight) {
+    if (calculatedSchedule?.activeBreak) {
       updateUI();
     }
   }, 1000);

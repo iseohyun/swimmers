@@ -4,7 +4,8 @@
 // 이 PC 의 Firebase CLI 로그인(프로젝트 소유자)으로 올린다. 소유자 권한 요청이라 보안 규칙과 상관없이 써지고,
 // 앱 쪽은 규칙(read: 누구나, write: 막음)에 따라 읽기만 한다.
 //
-// 사용: node tools/upload-bracket.mjs private/brackets/gyeongnam-2026_student.json [다른 파일 …] [--dry-run]
+// 사용: node tools/upload-bracket.mjs private/brackets/gyeongnam-2026_student.json [다른 파일 …] [--dry-run] [--force]
+//   같은 판(rev)이 이미 DB 에 있으면 거부, 확정(final) 문서는 --force 없이는 덮어쓰지 않음
 // 올린 뒤 competitions.js 의 bracketDb.revs 가 올린 판(rev)과 같은지 확인한다 (다르면 기기들이 받지 않음).
 // ==========================================================================
 import { readFileSync } from "node:fs";
@@ -17,9 +18,11 @@ const COLLECTION = "competition_brackets";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
+// --force: 이미 확정(final)된 대진표를 덮어쓸 때만 쓴다
+const force = args.includes("--force");
 const files = args.filter(a => !a.startsWith("--"));
 if (files.length === 0) {
-  console.error("사용: node tools/upload-bracket.mjs <대진표.json> [...] [--dry-run]");
+  console.error("사용: node tools/upload-bracket.mjs <대진표.json> [...] [--dry-run] [--force]");
   process.exit(1);
 }
 
@@ -71,6 +74,22 @@ for (const file of files) {
     continue;
   }
   const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${COLLECTION}/${encodeURIComponent(docId)}`;
+  // 이미 올라간 문서 확인: 앱은 판(rev)이 같으면 기기 저장본만 쓰므로 같은 판으로 내용을 바꾸면 받은 기기에 반영되지 않는다.
+  // 확정(final) 대진표는 바뀌지 않는다는 약속이라 --force 없이는 덮어쓰지 않는다.
+  const cur = await fetch(`${url}?mask.fieldPaths=rev&mask.fieldPaths=status`, { headers: { Authorization: `Bearer ${token}` } });
+  if (cur.ok) {
+    const f = (await cur.json()).fields || {};
+    const curRev = f.rev && f.rev.stringValue;
+    const curStatus = f.status && f.status.stringValue;
+    if (curRev === payload.rev) {
+      throw new Error(`${docId}: DB 에 이미 같은 판(${curRev})이 있습니다. 내용을 바꿨으면 --rev 를 새 판으로 올리고 competitions.js 의 bracketDb.revs 도 바꾸세요.`);
+    }
+    if (curStatus === "final" && !force) {
+      throw new Error(`${docId}: DB 대진표가 확정(final, ${curRev})입니다. 정말 바꾸려면 --force 를 붙이세요.`);
+    }
+  } else if (cur.status !== 404) {
+    throw new Error(`${docId}: 기존 문서 확인 실패 HTTP ${cur.status} ${await cur.text()}`);
+  }
   const res = await fetch(url, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },

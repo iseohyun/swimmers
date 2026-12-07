@@ -7,7 +7,8 @@
 - 같은 경기명(조 합침)의 대진표 레인에서 이름으로 찾고, 같은 이름이 둘이면 소속으로 가린다.
 - 기록 있음 → sec, DQ → sec 빈칸 + note "DQ(기록)", 기록 없음 → note "DNS".
 - 영상(전광판 OCR) 기록과 비교해 일치/차이/새로 채움을 보고한다.
-- --apply 면 competition_live_status/ocr_results_<대회>_<부> 의 해당 레인을 덮어쓴다(나머지는 유지, 백업 후).
+- --apply 면 competition_live_status/ocr_results_<대회>_<부> 의 해당 레인을 덮어쓴다(나머지는 유지).
+  덮어쓰기 전에 기존 문서를 항상 백업한다: --backup 폴더, 주지 않으면 --out 파일이 있는 폴더.
 """
 from __future__ import annotations
 
@@ -57,7 +58,7 @@ def main() -> None:
     ap.add_argument("--video", help="scoreboard.py 의 results.json (영상 기록과 비교)")
     ap.add_argument("--comp", default="busan-2026")
     ap.add_argument("--out", required=True, help="대응 결과 json")
-    ap.add_argument("--backup", help="--apply 때 기존 문서 백업 폴더")
+    ap.add_argument("--backup", help="--apply 때 기존 문서 백업 폴더 (기본: --out 파일이 있는 폴더)")
     ap.add_argument("--apply", action="store_true")
     args = ap.parse_args()
 
@@ -138,10 +139,12 @@ def main() -> None:
     if args.apply:
         path = f"competition_live_status/ocr_results_{args.comp}_{args.division}"
         old = get_doc(path) or {}
-        if args.backup:
-            Path(args.backup).mkdir(parents=True, exist_ok=True)
-            (Path(args.backup) / f"backup_{time.strftime('%Y%m%d_%H%M%S')}_official_{args.division}.json").write_text(
-                json.dumps(old, ensure_ascii=False, indent=1), encoding="utf-8")
+        # 덮어쓰기 전에 기존 문서를 항상 남긴다 (되돌릴 수 있게). 백업을 못 쓰면 여기서 멈추고 DB 는 건드리지 않는다.
+        backup_dir = Path(args.backup) if args.backup else Path(args.out).resolve().parent
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        backup_file = backup_dir / f"backup_{time.strftime('%Y%m%d_%H%M%S')}_official_{args.comp}_{args.division}.json"
+        backup_file.write_text(json.dumps(old, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"기존 문서 백업 → {backup_file}")
         entries = dict(old.get("entries") or {})
         now = int(time.time() * 1000)
         for m in matched:

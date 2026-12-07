@@ -172,9 +172,13 @@ def build(stu_rows, adu_rows):
         if ceremony_after is None and t0 + acc >= cer_at:
             ceremony_after = i
     end_sec = t0 + acc + (CEREMONY["sec"] if ceremony_after is not None else 0)
-    # 일반부 시작 = 학생부 마지막 경기가 끝나는 시각(개회식 휴식 포함), 분 단위로 올림
-    first_adult = next(i for i, r in enumerate(seq) if r["div"] == "adult")
-    adult_start = t0 + seq[first_adult]["o"] + (CEREMONY["sec"] if ceremony_after is not None and ceremony_after < first_adult else 0)
+    # 일반부 시작 = 학생부 마지막 경기가 끝나는 시각(개회식 휴식 포함), 분 단위로 올림.
+    # 일반부 경기가 하나도 없는 명단이면(단체전 자리도 없을 때) 전체가 끝나는 시각으로 둔다.
+    first_adult = next((i for i, r in enumerate(seq) if r["div"] == "adult"), None)
+    if first_adult is None:
+        adult_start = end_sec
+    else:
+        adult_start = t0 + seq[first_adult]["o"] + (CEREMONY["sec"] if ceremony_after is not None and ceremony_after < first_adult else 0)
     adult_start = (adult_start + 59) // 60 * 60
     return seq, report, ceremony_after, end_sec, (same_team, unavoidable), buckets, adult_start
 

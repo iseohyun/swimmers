@@ -8,7 +8,7 @@ export const ACTIVE_COMPETITION_STORAGE_KEY = "swimmers_active_competition_id";
 
 export const COMPETITIONS = [
   {
-    // 연맹 대진표 발표 전: 참가신청 명단으로 만든 예상 대진표(races-data-gyeongnam.js)를 보여 준다.
+    // 연맹 대진표 발표 전: 참가신청 명단으로 만든 예상 대진표(대진표 DB, bracketDb)를 보여 준다.
     // 공식 대진표가 나오면 그 자료로 바꾸고 schedulePreview 를 지운다.
     id: "gyeongnam-2026",
     combinedProgress: true,   // 학생부·성인부 진행요약을 대회요강 > 진행요약(통합분석) 하나로 — 전체/성인부/학생부 선택
@@ -49,14 +49,6 @@ export const COMPETITIONS = [
     bracketDb: {
       collection: "competition_brackets",
       revs: { student: "preview-1208", adult: "preview-1208" }
-    },
-    hasEntryAnalysis: {
-      student: false,
-      adult: false
-    },
-    hasProgressSummary: {
-      student: false,
-      adult: false
     },
     hasResultAnalysis: {
       student: false,
@@ -184,14 +176,6 @@ export const COMPETITIONS = [
       student: true,
       adult: true
     },
-    hasEntryAnalysis: {
-      student: true,
-      adult: true
-    },
-    hasProgressSummary: {
-      student: true,
-      adult: true
-    },
     hasResultAnalysis: {
       student: true,
       adult: true
@@ -199,6 +183,14 @@ export const COMPETITIONS = [
     hasRecordsDb: {
       student: true,
       adult: true
+    },
+    // 저장소에 있는 대진표 정적 자료 파일. ver 는 이 파일 내용이 바뀔 때만 올린다 (앱 버전 CACHE_TAG 와 따로 —
+    // 앱만 고쳐 배포할 때 큰 자료 파일을 다시 받지 않게). races-data.js 와 사이드바의 미리 받기가 같은 주소를 쓴다.
+    racesData: {
+      file: "./races-data-busan.js",
+      ver: "20261207v1",
+      studentExport: "BUSAN_STUDENT_RACES_DATA",
+      adultExport: "BUSAN_ADULT_RACES_DATA"
     },
     liveDocIds: {
       student: "live_status_busan_2026_student",
@@ -285,14 +277,6 @@ export const COMPETITIONS = [
       student: true,
       adult: true
     },
-    hasEntryAnalysis: {
-      student: true,
-      adult: true
-    },
-    hasProgressSummary: {
-      student: true,
-      adult: true
-    },
     hasResultAnalysis: {
       student: true,
       adult: true
@@ -300,6 +284,13 @@ export const COMPETITIONS = [
     hasRecordsDb: {
       student: true,
       adult: true
+    },
+    // 저장소에 있는 대진표 정적 자료 파일 (ver 는 파일 내용이 바뀔 때만 올린다 — busan 설정의 설명 참고)
+    racesData: {
+      file: "./races-data-geoje.js",
+      ver: "20261207v1",
+      studentExport: "STUDENT_RACES_DATA",
+      adultExport: "ADULT_RACES_DATA"
     },
     liveDocIds: {
       student: "live_status_student_2026",
@@ -373,6 +364,15 @@ export function getCompetitionById(compId) {
   return COMPETITIONS.find(c => c.id === compId)
     || COMPETITIONS.find(c => c.id === DEFAULT_COMPETITION_ID)
     || COMPETITIONS[0];
+}
+
+/**
+ * 대회의 대진표 정적 자료 파일 주소 (정적 자료가 없는 대회는 null).
+ * races-data.js(모듈 가져오기)와 사이드바(미리 받기)가 이 주소를 함께 써야 같은 파일을 한 번만 받는다.
+ */
+export function getRacesDataUrl(comp) {
+  const rd = comp && comp.racesData;
+  return rd && rd.file && rd.ver ? `${rd.file}?v=${rd.ver}` : null;
 }
 
 export function getActiveCompetitionIdFromUrlOrStorage() {

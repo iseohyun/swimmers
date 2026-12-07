@@ -72,10 +72,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // 7. 대회 당일 실시간 진행 상태 및 호출 알람 (Swimmers)
+    // 7. 호출 알람 · 접속 표시 · 계정 프로필 · 기록 입력 (Swimmers)
+    //  - 문서를 하나씩 읽기·만들기·고치기만 허용한다. 목록 읽기(문서 이름을 몰라도 컬렉션 전체를 훑기)와
+    //    문서 삭제는 막는다 — 앱과 tools/ 는 둘 다 쓰지 않는다.
+    //  - 이 프로젝트에는 로그인 정보가 오지 않아(request.auth 가 늘 없음) 누가 쓰는지는 가리지 못한다.
+    //    이름을 아는 문서를 고쳐 쓰는 것은 여전히 가능하다 — 막으려면 쓰기 권한 구조를 바꿔야 한다.
     match /competition_live_status/{docId} {
-      allow read: if true;
-      allow write: if true;
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if true;
+      allow delete: if false;
     }
   }
 }

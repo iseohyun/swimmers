@@ -1,6 +1,9 @@
 // ==========================================================================
-// Swimmers - Local Browser-Only Team & Phonebook Store
-// 서버(Firebase)로 절대 전송하지 않으며, 오직 본인 브라우저 localStorage에만 저장
+// Swimmers - 사용자·우리 팀 저장소 (이 기기 저장 + 일부는 서버로 보냄)
+//  - 이 기기(localStorage)에만 두는 것: 우리 팀 설정, 전화번호부, 알람 받기·소리 설정
+//  - Firestore(competition_live_status)로 보내는 것: 등록한 내 이름의 접속 표시(swimmers_online_<대회>),
+//    호출 알람(대상 이름별 문서), 로그인한 사용자의 계정 프로필(이메일·이름·팀, swimmers_user_profiles)
+//  - 푸시 서버 함수로 보내는 것: 푸시 토큰과 이름, 호출 알람 내용
 // ==========================================================================
 
 const TEAM_CONFIG_PREFIX = "swimmers_local_team_cfg_v1_";
@@ -405,7 +408,8 @@ export function getMySwimmerName(compId) {
 }
 
 export function saveMySwimmerName(compId, name) {
-  const clean = String(name || "").trim();
+  // 이름에는 쓰이지 않는 태그 문자를 걸러낸다 — 공개 프로필 문서에서 온 값이 화면에 HTML 로 들어가지 않게
+  const clean = String(name || "").replace(/[<>]/g, "").trim().slice(0, 40);
   try {
     if (clean) {
       localStorage.setItem(MY_NAME_PREFIX + compId, clean);
@@ -460,7 +464,7 @@ export function setCallAlertReceiveEnabled(enabled) {
 const ONLINE_TTL_MS = 300000; // 5분 (3분 주기 하트비트 + 모바일 절전 보정)
 
 /**
- * 현재 온라인(최근 4분 이내)인 선수 이름 Set 조회
+ * 현재 온라인(최근 5분 이내, ONLINE_TTL_MS)인 선수 이름 Set 조회
  */
 export async function fetchOnlineSwimmerNames(compId) {
   const result = new Set();
@@ -512,7 +516,7 @@ export function subscribeOnlineSwimmerNames(compId, onChange) {
 }
 
 /**
- * 대상 이름의 사용자가 최근 4분 이내 온라인인지 확인
+ * 대상 이름의 사용자가 최근 5분 이내(ONLINE_TTL_MS) 온라인인지 확인
  */
 export async function isSwimmerOnline(compId, targetName) {
   const clean = String(targetName || "").trim();
@@ -574,7 +578,10 @@ async function getFsDeps() {
       setDoc: fs.setDoc,
       onSnapshot: fs.onSnapshot,
       arrayUnion: fs.arrayUnion
-    }));
+    })).catch((err) => {
+      fsDepsPromise = null;   // 실패를 기억하지 않는다 — 다음 호출에서 다시 불러온다
+      throw err;
+    });
   }
   return fsDepsPromise;
 }
@@ -640,16 +647,6 @@ export async function fetchUserAccountProfile(user) {
     }
   } catch (e) {}
   return null;
-}
-
-export async function saveUserEmailNameMapping(user, swimmerName, compId, teamRawInput = null) {
-  if (!user || (!user.uid && !user.email)) return false;
-  return saveUserAccountProfile(user, { swimmerName, teamRawInput, compId });
-}
-
-export async function fetchUserMappedSwimmerName(user) {
-  const prof = await fetchUserAccountProfile(user);
-  return prof && prof.swimmerName ? String(prof.swimmerName).trim() : "";
 }
 
 const PUSH_TOKEN_STATUS_KEY = "swimmers_push_token_status_v1";

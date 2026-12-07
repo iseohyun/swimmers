@@ -12,6 +12,8 @@ const PROJECT_ID = "gmdc-swim-records";                      // firebase-config.
 const API_KEY = "AIzaSyBA0ykFrEfU9YS33Zp_HNf3OnBX39WCEkA";    // 공개 웹 API 키 (firebase-config.js 와 동일)
 const CACHE_PREFIX = "swimmers_bracket_v1_";
 const FETCH_TIMEOUT_MS = 8000;
+// DB 판이 앱 설정의 판과 다를 때(앱·DB 배포 순서가 어긋난 동안) 다시 확인하기까지 기다리는 시간
+const REV_MISMATCH_RECHECK_MS = 6 * 60 * 60 * 1000;
 
 export function bracketDocId(compId, division) {
   return `${compId}_${division}`;
@@ -90,7 +92,7 @@ export function expandBracketPayload(payload, division) {
     group: r.gr,
     is_relay: Boolean(r.r),
     base_duration_sec: r.b,
-    planned_offset_sec: typeof r.o === "number" ? r.o : null,   // 대회 시작부터 이 경기까지 (다른 부 경기 포함, 휴식 제외)
+    planned_offset_sec: typeof r.o === "number" ? r.o : null,   // 이 부의 첫 경기부터 이 경기까지 누적 초 (휴식 제외)
     global_order: r.q || null,                                   // 대회 전체 경기 순서
     has_our_swimmer: false,
     race_index: i + 1
@@ -116,8 +118,18 @@ export async function loadBracket({ compId, division, collection = "competition_
   if (cached && (!expectedRev || cached.rev === expectedRev)) {
     return { ...expandBracketPayload(cached, division), from: "cache" };
   }
+  // 이 판을 찾으러 최근에 이미 DB 를 읽었는데 DB 에 다른 판이 있었으면, 한동안은 다시 읽지 않는다
+  if (cached && expectedRev && cached._checked_for === expectedRev
+      && Date.now() - (Number(cached._checked_at) || 0) < REV_MISMATCH_RECHECK_MS) {
+    return { ...expandBracketPayload(cached, division), from: "cache" };
+  }
   try {
     const payload = await fetchFromDb(collection, docId);
+    if (expectedRev && payload.rev !== expectedRev) {
+      console.warn(`[Bracket] DB 판(${payload.rev})이 앱 설정 판(${expectedRev})과 다릅니다 (${docId})`);
+      payload._checked_for = expectedRev;
+      payload._checked_at = Date.now();
+    }
     writeCache(docId, payload);
     return { ...expandBracketPayload(payload, division), from: "db" };
   } catch (err) {

@@ -1,9 +1,9 @@
 // ==========================================================================
 // Swimmers - 기록지 이미지 OCR 인식 & 대진표 자동 매칭 모듈
-// Tesseract.js v5 (kor+eng) 온디맨드 로드 · 캔버스 전처리 · 대진표 앵커 매칭
+// Tesseract.js 5.1.1 (kor+eng) 온디맨드 로드 · 캔버스 전처리 · 대진표 앵커 매칭
 // ==========================================================================
 
-const TESSERACT_CDN_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+const TESSERACT_CDN_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
 const SHEETJS_CDN_URL = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
 
 let tesseractScriptPromise = null;
@@ -826,10 +826,17 @@ export function openRecordsOcrModal({
 
     try {
       const res = await onApply(rowsToSave);
+      if (res?.ok === false && !res.savedLocally) {
+        // 어디에도 저장되지 않았다 — 창을 닫지 않고 입력을 그대로 둔 채 다시 시도할 수 있게 한다
+        btnApply.disabled = false;
+        updateApplyButtonState();
+        footerStatus.textContent = `저장 실패: ${res.error || "네트워크 오류"} · 입력은 그대로 있으니 다시 시도해 주세요.`;
+        return;
+      }
       footerStatus.textContent = res?.ok === false
-        ? `로컬 저장 완료 (Firestore 동기화 대기: ${res.error || "오프라인"})`
+        ? `이 기기에 저장했습니다 (Firestore 동기화 대기: ${res.error || "오프라인"})`
         : `✅ ${rowsToSave.length}건이 Firestore DB에 저장되었습니다!`;
-      setTimeout(() => closeModal(), 700);
+      setTimeout(() => closeModal(), res?.ok === false ? 1800 : 700);
     } catch (err) {
       btnApply.disabled = false;
       updateApplyButtonState();
@@ -1204,10 +1211,17 @@ export function openRecordsExcelImportModal({
 
     try {
       const res = await onApply(rowsToSave);
+      if (res?.ok === false && !res.savedLocally) {
+        // 어디에도 저장되지 않았다 — 창을 닫지 않고 입력을 그대로 둔 채 다시 시도할 수 있게 한다
+        btnApply.disabled = false;
+        updateApplyButtonState();
+        footerStatus.textContent = `저장 실패: ${res.error || "네트워크 오류"} · 입력은 그대로 있으니 다시 시도해 주세요.`;
+        return;
+      }
       footerStatus.textContent = res?.ok === false
-        ? `로컬 저장 완료 (Firestore 동기화 대기: ${res.error || "오프라인"})`
+        ? `이 기기에 저장했습니다 (Firestore 동기화 대기: ${res.error || "오프라인"})`
         : `✅ ${rowsToSave.length}건이 Firestore DB에 저장되었습니다!`;
-      setTimeout(() => closeModal(), 700);
+      setTimeout(() => closeModal(), res?.ok === false ? 1800 : 700);
     } catch (err) {
       btnApply.disabled = false;
       updateApplyButtonState();

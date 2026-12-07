@@ -88,11 +88,18 @@ def main() -> None:
         if f.exists():
             done += 1
             continue
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y",
-                        "-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", args.video,
-                        "-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", args.audio,
-                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
-                        "-movflags", "+faststart", str(f)], check=True)
+        # 임시 이름으로 만들고 끝난 뒤에 제 이름으로 바꾼다 — 중간에 끊기면 잘린 파일이 '이미 만든 것'으로 남지 않게
+        part = f.with_name(f.stem + ".part.mp4")
+        try:
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y",
+                            "-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", args.video,
+                            "-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", args.audio,
+                            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+                            "-movflags", "+faststart", str(part)], check=True)
+            part.replace(f)
+        finally:
+            if part.exists():
+                part.unlink()
         done += 1
         print(f"{no} {int(a)//3600:02d}:{int(a)%3600//60:02d}:{int(a)%60:02d} +{b - a:.0f}s → {f.name}", flush=True)
     print(f"경기 영상 {done}개 → {out}")

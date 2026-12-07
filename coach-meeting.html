@@ -6,10 +6,10 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <title>감독자회의 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
   <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg">
   <link rel="stylesheet" href="style.css?v=20261129v22" />
-  <link rel="stylesheet" href="sidebar.css?v=20261129v22" />
+  <link rel="stylesheet" href="sidebar.css?v=20261208v2" />
   <style>
     html, body {
       margin: 0;
@@ -84,7 +84,7 @@
   </main>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v1";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v2";
     import { COACH_MEETING_BY_COMP } from "./coach-meeting-content.js?v=20261129v22";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
@@ -96,7 +96,7 @@
     const bodyEl = document.getElementById("coachMeetingBody");
 
     if (data && data.html) {
-      if (metaEl) metaEl.textContent = data.metaBar || `<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg> ${comp.dateRange} · ${comp.venue}`;
+      if (metaEl) metaEl.textContent = data.metaBar || `${comp.dateRange} · ${comp.venue}`;
       if (bodyEl) bodyEl.innerHTML = data.html;
     } else {
       if (metaEl) metaEl.textContent = `${comp.dateRange} · ${comp.venue}`;

@@ -1,18 +1,19 @@
 // ==========================================================================
 // Swimmers - Multi-Competition Collapsible Sidebar & SPA Router
-// 메뉴: 1.모집요강 / 2.감독자회의 / 3.학생부 / 4.성인부 / 5.공유
+// 메뉴: 1.모집 / 2.대회요강 / 3.학생부 / 4.성인부 / 5.설정
 // 현재 대회 이름 클릭 -> 등록된 대회 목록 모달 팝업
-// 최초 방문 시: 최신 대회(부산체육회장배) 성인부 대진표 이동
+// 최초 방문 시: 기본 대회(competitions.js 의 DEFAULT_COMPETITION_ID)의 첫 화면으로 이동
 // ==========================================================================
 
 import {
   COMPETITIONS,
   DEFAULT_COMPETITION_ID,
   getCompetitionById,
+  getRacesDataUrl,
   setActiveCompetitionId
-} from "./competitions.js?v=20261208v1";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261208v1";
-import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261208v1";
+} from "./competitions.js?v=20261208v2";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261208v2";
+import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261208v2";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
@@ -577,17 +578,21 @@ function attachCallAlertListener(compId) {
   if (virtualOn && !isVirtualLinkActive()) return;
 
   unsubscribeCallAlertsRef = subscribeCallAlerts(compId, myName, (alertData) => {
-    console.log(`[CallAlert] RECV (${virtualOn ? "virtual" : "live"})`, alertData);
+    console.debug(`[CallAlert] RECV (${virtualOn ? "virtual" : "live"})`, alertData);
     if (!isCallAlertReceiveEnabled()) return;
     enqueueIncomingCallAlert(alertData);
   }, { isVirtual: virtualOn });
 }
 
-const COMP_DB_URLS = {
-  "busan-2026": `./races-data-busan.js?v=${CACHE_TAG}`,
-  "geoje-2026": `./races-data-geoje.js?v=${CACHE_TAG}`
-};
 const LOADED_DB_STORAGE_KEY = "swimmers_loaded_db_tags_v1";
+
+// 대회 자료를 이미 받았는지 기억하는 열쇠: 정적 자료 파일이 있는 대회는 그 파일의 판(racesData.ver),
+// 없는 대회는 앱 버전. 앱만 고쳐 배포했을 때 큰 자료 파일을 다시 받지 않는다.
+function compDbCacheKey(compId) {
+  const comp = getCompetitionById(compId);
+  const ver = comp && comp.id === compId && comp.racesData ? comp.racesData.ver : CACHE_TAG;
+  return `${compId}@${ver}`;
+}
 
 function getLoadedCompDbSet() {
   try {
@@ -601,12 +606,12 @@ function getLoadedCompDbSet() {
 }
 
 function isCompDbAlreadyCached(compId) {
-  return getLoadedCompDbSet().has(`${compId}@${CACHE_TAG}`);
+  return getLoadedCompDbSet().has(compDbCacheKey(compId));
 }
 
 function markCompDbCached(compId) {
   const set = getLoadedCompDbSet();
-  set.add(`${compId}@${CACHE_TAG}`);
+  set.add(compDbCacheKey(compId));
   try {
     localStorage.setItem(LOADED_DB_STORAGE_KEY, JSON.stringify(Array.from(set).slice(-12)));
   } catch (e) {}
@@ -659,7 +664,8 @@ function finishDbLoadingToast(compShortTitle) {
 
 async function prefetchCompetitionDbWithProgress(nextCompId) {
   const comp = getCompetitionById(nextCompId);
-  const dbUrl = COMP_DB_URLS[nextCompId];
+  // 화면(races-data.js)이 가져올 주소와 똑같은 주소를 미리 받아야 두 번 받지 않는다
+  const dbUrl = comp && comp.id === nextCompId ? getRacesDataUrl(comp) : null;
   showDbLoadingToast(comp.shortTitle, 10);
 
   if (!dbUrl) {
@@ -748,7 +754,7 @@ export function navigateTo(compId, viewKey) {
           tab: route.tab || "records",
           hash: targetHash,
           isAdmin: authModRef ? Boolean(authModRef.isAdmin()) : false
-        }, "*");
+        }, window.location.origin);
       } catch (err) {
         spaFrame.src = route.url;
       }
@@ -900,7 +906,7 @@ function notifySpaFrameAdminStatus() {
   if (!spaFrame || !spaFrame.contentWindow) return;
   const isUserAdmin = authModRef ? Boolean(authModRef.isAdmin()) : false;
   try {
-    spaFrame.contentWindow.postMessage({ type: "GMDC_AUTH_STATE", isAdmin: isUserAdmin }, "*");
+    spaFrame.contentWindow.postMessage({ type: "GMDC_AUTH_STATE", isAdmin: isUserAdmin }, window.location.origin);
   } catch (e) {}
 }
 
@@ -1056,7 +1062,7 @@ export function initSidebar() {
     const cmd = btn.getAttribute("data-records-header-cmd");
     const spaFrame = document.getElementById("spaFrame");
     if (spaFrame && spaFrame.contentWindow && cmd) {
-      try { spaFrame.contentWindow.postMessage({ type: "GMDC_RECORDS_DB_HEADER_CMD", cmd }, "*"); } catch (err) {}
+      try { spaFrame.contentWindow.postMessage({ type: "GMDC_RECORDS_DB_HEADER_CMD", cmd }, window.location.origin); } catch (err) {}
     }
   });
 
@@ -1066,7 +1072,7 @@ export function initSidebar() {
   });
 
   window.addEventListener("message", (e) => {
-    if (!e.data) return;
+    if (!e.data || e.origin !== window.location.origin) return;   // 같은 출처(안쪽 화면)에서 온 메시지만 받는다
     if (e.data.type === "GMDC_COMP_RESULT_TAB_CHANGED" && e.data.hash) {
       const parsed = parseHash(e.data.hash);
       activeCompId = parsed.compId;
@@ -1084,7 +1090,7 @@ export function initSidebar() {
     }
   });
 
-  // 최초 방문 시 최신 대회(부산체육회장배) 성인부 대진표로 이동 + 실시간 호출 알람 구독
+  // 최초 방문 시 기본 대회의 첫 화면으로 이동 + 실시간 호출 알람 구독
   markCompDbCached(activeCompId);
   navigateTo(activeCompId, activeViewKey);
   attachCallAlertListener(activeCompId);

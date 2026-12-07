@@ -7,10 +7,10 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
   <link rel="icon" type="image/svg+xml" href="logo-swimmer.svg?v=20261129v22">
   <link rel="stylesheet" href="style.css?v=20261129v22">
-  <link rel="stylesheet" href="sidebar.css?v=20261129v22">
+  <link rel="stylesheet" href="sidebar.css?v=20261208v2">
   <style>
     html, body {
       margin: 0;
@@ -561,9 +561,9 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v1";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v2";
     import { getDisplayPrefs, setDisplayPref, DISPLAY_PREF_DEFAULTS } from "./display-prefs.js?v=20261130v10";
-    import { getRacesData } from "./races-data.js?v=20261208v1";
+    import { getRacesData } from "./races-data.js?v=20261208v2";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -574,8 +574,6 @@
       getLoginProviderLabel,
       saveUserAccountProfile,
       fetchUserAccountProfile,
-      saveUserEmailNameMapping,
-      fetchUserMappedSwimmerName,
       sendCallAlert,
       playAlertBeep,
       getAlertSoundConfig,
@@ -593,7 +591,7 @@
       isContactPickerSupported,
       pickContactsFromDevice,
       resolveMatchedTeamSwimmers
-    } from "./user-team-store.js?v=20261208v1";
+    } from "./user-team-store.js?v=20261208v2";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
@@ -733,7 +731,7 @@
         // 5. 내 이름 / 호출 수신 준비 상태 & 백그라운드 푸시 등록 상태
         const myName = getMySwimmerName(comp.id);
         const nameBadge = myName
-          ? getBadgeHtml("ok", `등록됨 (${myName})`)
+          ? getBadgeHtml("ok", `등록됨 (${escapeHtml(myName)})`)
           : getBadgeHtml("warn", "내 이름 미설정");
 
         const pushStatus = getSwimmersPushTokenStatus(comp.id);
@@ -1186,7 +1184,7 @@
     refreshNotifToggleButton();
 
     if (activeTab === "team") {
-      import("./auth.js?v=20261129v22").then(authMod => {
+      import("./auth.js?v=20261208v2").then(authMod => {
         const applyLoggedInAccountUI = (u) => {
           const isLoggedIn = Boolean(u && (u.uid || u.email));
           const provider = isLoggedIn ? getLoginProviderLabel(u) : "";

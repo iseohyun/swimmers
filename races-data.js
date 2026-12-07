@@ -2,19 +2,16 @@
 // Swimmers - Multi-Competition Lazy Races Data Router
 // 현재 선택된 대회의 대진표만 불러와 메모리·네트워크 절약
 //  - 대회 설정에 bracketDb 가 있으면 Firestore 대진표(bracket-store.js)에서, 같은 판이 기기에 있으면 기기에서
-//  - 그 밖의 대회(busan·geoje)는 저장소의 정적 자료 파일에서
+//  - 대회 설정에 racesData 가 있으면(busan·geoje) 저장소의 정적 자료 파일에서
+//  - 어느 대회가 어디서 받는지, 자료 파일의 주소·판은 competitions.js 가 정한다
 // ==========================================================================
 
-import { getActiveCompetitionIdFromUrlOrStorage, getCompetitionById } from "./competitions.js?v=20261208v1";
-import { loadBracket } from "./bracket-store.js?v=20261208v1";
-
-const CACHE_VER = "20261207v1";
+import { DEFAULT_COMPETITION_ID, getActiveCompetitionIdFromUrlOrStorage, getCompetitionById, getRacesDataUrl } from "./competitions.js?v=20261208v2";
+import { loadBracket } from "./bracket-store.js?v=20261208v2";
 
 export const RACES_BY_COMPETITION = {};
 // 대진표 DB 에서 받은 부별 정보 (판·확정 여부·시작 시각·예정 휴식)
 export const BRACKET_META_BY_COMPETITION = {};
-
-const STATIC_DATA_COMPS = new Set(["geoje-2026", "busan-2026"]);
 
 async function loadFromBracketDb(comp) {
   const cfg = comp.bracketDb || {};
@@ -30,28 +27,24 @@ async function loadFromBracketDb(comp) {
   return { student: student.races, adult: adult.races };
 }
 
-export async function ensureCompetitionRacesLoaded(compId = "busan-2026") {
-  const id = compId || "busan-2026";
+export async function ensureCompetitionRacesLoaded(compId = DEFAULT_COMPETITION_ID) {
+  const id = compId || DEFAULT_COMPETITION_ID;
   if (RACES_BY_COMPETITION[id]) {
     return RACES_BY_COMPETITION[id];
   }
-  const comp = getCompetitionById(id);
-  if (comp && comp.id === id && comp.bracketDb) {
+  const found = getCompetitionById(id);                 // 모르는 id 면 기본 대회를 돌려주므로 id 가 같은지 확인한다
+  const comp = found && found.id === id ? found : null;
+  const staticUrl = comp ? getRacesDataUrl(comp) : null;
+  if (comp && comp.bracketDb) {
     RACES_BY_COMPETITION[id] = await loadFromBracketDb(comp);
-  } else if (!STATIC_DATA_COMPS.has(id)) {
-    RACES_BY_COMPETITION[id] = { student: [], adult: [] };
-  } else if (id === "geoje-2026") {
-    const mod = await import(`./races-data-geoje.js?v=${CACHE_VER}`);
-    RACES_BY_COMPETITION["geoje-2026"] = {
-      student: mod.STUDENT_RACES_DATA || [],
-      adult: mod.ADULT_RACES_DATA || []
+  } else if (staticUrl) {
+    const mod = await import(staticUrl);
+    RACES_BY_COMPETITION[id] = {
+      student: mod[comp.racesData.studentExport] || [],
+      adult: mod[comp.racesData.adultExport] || []
     };
   } else {
-    const mod = await import(`./races-data-busan.js?v=${CACHE_VER}`);
-    RACES_BY_COMPETITION["busan-2026"] = {
-      student: mod.BUSAN_STUDENT_RACES_DATA || [],
-      adult: mod.BUSAN_ADULT_RACES_DATA || []
-    };
+    RACES_BY_COMPETITION[id] = { student: [], adult: [] };
   }
   return RACES_BY_COMPETITION[id];
 }

@@ -1,12 +1,15 @@
 // ==========================================================================
-// Geoje Swimmers - 2026 거제시장배 전국마스터즈 수영대회 대회결과 통합 컨트롤러
-// 구조: 대회결과 > [학생부 / 성인부] > [접수 분석 / 진행 요약 / 결과 분석]
+// Swimmers - 대회결과 화면(competition-result.html) 컨트롤러 · 모든 대회 공용
+// 구조: [학생부 / 성인부 / 전체(진행요약을 합친 대회)] > [접수분석 / 진행요약 / 결과분석 / 기록지DB]
+//  - 접수분석(TAB 1)은 모든 대회가 같은 화면을 쓴다
+//  - 진행요약·결과분석·기록지DB 는 거제 2026 전용 화면(TAB 2~4)과 그 밖의 대회용 공용 화면
+//    ('거제 외 대회 …' 구획: 기록 DB ocr_results_*, 실시간 진행 문서 live_status_*)이 따로 있고 renderAll() 이 고른다
 // ==========================================================================
 
-import { getRacesData, getBracketMeta } from "./races-data.js?v=20261208v1";
+import { getRacesData, getBracketMeta } from "./races-data.js?v=20261208v2";
 import { getDisplayPrefs, shortenFullTitle, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261130v10";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v1";
-import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261129v26";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v2";
+import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261208v2";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -78,7 +81,7 @@ function syncRouteWithParentAndUrl() {
         div: currentDivision,
         tab: currentSubTab,
         hash: targetHash
-      }, "*");
+      }, window.location.origin);
     } catch (e) {}
   }
 }
@@ -777,18 +780,6 @@ function renderSwimmersDetailTable() {
     return;
   }
 
-  const strokeBadgeClass = (stroke) => {
-    switch (stroke) {
-      case "핀자유형": return "ev-pill-fin-free";
-      case "핀접영":   return "ev-pill-fin-fly";
-      case "자유형":   return "ev-pill-free";
-      case "배영":     return "ev-pill-back";
-      case "평영":     return "ev-pill-breast";
-      case "접영":     return "ev-pill-fly";
-      default:         return "";
-    }
-  };
-
   const renderEventCell = (ev) => {
     if (!ev) return `<span style="color:#cbd5e1;">-</span>`;
     return `
@@ -834,7 +825,7 @@ function renderSwimmersDetailTable() {
 }
 
 // ==========================================================================
-// <svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> TAB 2: 진행 요약 (학생부: 2번, 4번, 5-2번, 5-3번 시각화·표 / 성인부: 추후 업데이트 예정)
+//  TAB 2: 진행 요약 — 거제 2026 전용 (학생부·성인부). 그 밖의 대회는 아래 '거제 외 대회 진행요약' 구획
 // ==========================================================================
 
 function renderAdultProgressSummaryView(container) {
@@ -1864,12 +1855,6 @@ function getRecordSortHeaderLabel(baseLabel, mode) {
   return `${baseLabel} ↕`;
 }
 
-function getRecordSortButtonLabel(mode) {
-  if (mode === "record_asc") return "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> 기록 오름차순 ▲ (적용중)";
-  if (mode === "record_desc") return "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> 기록 내림차순 ▼ (적용중)";
-  return "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> 기록 오름차순 정렬";
-}
-
 function getSortableRecordSecForSheetRow(row) {
   if (!row) return null;
   const rStr = String(row.rank ?? "").trim();
@@ -2028,17 +2013,6 @@ function parseRecordToSeconds(recordStr) {
   const secs = parseInt(m[2], 10);
   const hundredths = parseInt(m[3], 10);
   return mins * 60 + secs + hundredths / 100;
-}
-
-function getStrokeBadgeCls(strokeStr) {
-  const s = String(strokeStr || "");
-  if (s.includes("핀자유형")) return "ev-pill-fin-free";
-  if (s.includes("핀접영")) return "ev-pill-fin-fly";
-  if (s.includes("자유형")) return "ev-pill-free";
-  if (s.includes("배영")) return "ev-pill-back";
-  if (s.includes("평영")) return "ev-pill-breast";
-  if (s.includes("접영")) return "ev-pill-fly";
-  return "";
 }
 
 function buildOurTeamFullEntriesWithResults() {
@@ -2461,18 +2435,18 @@ function renderStrokeFirstPlaceLineChartsHtml(divisionKey = "student") {
   const isAdult = divisionKey === "adult";
   const strokeConfigs = isAdult
     ? [
-        { key: "핀접영",   title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 핀접영 50m — 그룹별 1위 기록",   accent: "#7c3aed", yMin: 20, yMax: 45, yTicks: [20, 25, 30, 35, 40, 45] },
-        { key: "배영",     title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 배영 50m — 그룹별 1위 기록",     accent: "#16a34a", yMin: 25, yMax: 75, yTicks: [25, 35, 45, 55, 65, 75] },
-        { key: "접영",     title: " 접영 50m — 그룹별 1위 기록",     accent: "#e11d48", yMin: 25, yMax: 50, yTicks: [25, 30, 35, 40, 45, 50] },
-        { key: "핀자유형", title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='23 6 13.5 15.5 8.5 10.5 1 18'/><polyline points='17 6 23 6 23 12'/></svg> 핀자유형 50m — 그룹별 1위 기록", accent: "#0284c7", yMin: 20, yMax: 40, yTicks: [20, 25, 30, 35, 40] },
-        { key: "평영",     title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 평영 50m — 그룹별 1위 기록",     accent: "#d97706", yMin: 30, yMax: 55, yTicks: [30, 35, 40, 45, 50, 55] },
-        { key: "자유형",   title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 자유형 50m — 그룹별 1위 기록",   accent: "#2563eb", yMin: 20, yMax: 45, yTicks: [20, 25, 30, 35, 40, 45] }
+        { key: "핀접영",   title: "핀접영 50m — 그룹별 1위 기록",   accent: "#7c3aed", yMin: 20, yMax: 45, yTicks: [20, 25, 30, 35, 40, 45] },
+        { key: "배영",     title: "배영 50m — 그룹별 1위 기록",     accent: "#16a34a", yMin: 25, yMax: 75, yTicks: [25, 35, 45, 55, 65, 75] },
+        { key: "접영",     title: "접영 50m — 그룹별 1위 기록",     accent: "#e11d48", yMin: 25, yMax: 50, yTicks: [25, 30, 35, 40, 45, 50] },
+        { key: "핀자유형", title: "핀자유형 50m — 그룹별 1위 기록", accent: "#0284c7", yMin: 20, yMax: 40, yTicks: [20, 25, 30, 35, 40] },
+        { key: "평영",     title: "평영 50m — 그룹별 1위 기록",     accent: "#d97706", yMin: 30, yMax: 55, yTicks: [30, 35, 40, 45, 50, 55] },
+        { key: "자유형",   title: "자유형 50m — 그룹별 1위 기록",   accent: "#2563eb", yMin: 20, yMax: 45, yTicks: [20, 25, 30, 35, 40, 45] }
       ]
     : [
-        { key: "접영",   title: " 접영 50m — 그룹별 1위 기록 (좌상)",   accent: "#e11d48", yMin: 25, yMax: 60, yTicks: [25, 30, 35, 40, 45, 50, 55, 60] },
-        { key: "배영",   title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 배영 50m — 그룹별 1위 기록 (우상)",   accent: "#16a34a", yMin: 25, yMax: 60, yTicks: [25, 30, 35, 40, 45, 50, 55, 60] },
-        { key: "평영",   title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 평영 50m — 그룹별 1위 기록 (좌하)",   accent: "#d97706", yMin: 30, yMax: 65, yTicks: [30, 35, 40, 45, 50, 55, 60, 65] },
-        { key: "자유형", title: "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/><path d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/></svg> 자유형 50m — 그룹별 1위 기록 (우하)", accent: "#2563eb", yMin: 25, yMax: 55, yTicks: [25, 30, 35, 40, 45, 50, 55] }
+        { key: "접영",   title: "접영 50m — 그룹별 1위 기록 (좌상)",   accent: "#e11d48", yMin: 25, yMax: 60, yTicks: [25, 30, 35, 40, 45, 50, 55, 60] },
+        { key: "배영",   title: "배영 50m — 그룹별 1위 기록 (우상)",   accent: "#16a34a", yMin: 25, yMax: 60, yTicks: [25, 30, 35, 40, 45, 50, 55, 60] },
+        { key: "평영",   title: "평영 50m — 그룹별 1위 기록 (좌하)",   accent: "#d97706", yMin: 30, yMax: 65, yTicks: [30, 35, 40, 45, 50, 55, 60, 65] },
+        { key: "자유형", title: "자유형 50m — 그룹별 1위 기록 (우하)", accent: "#2563eb", yMin: 25, yMax: 55, yTicks: [25, 30, 35, 40, 45, 50, 55] }
       ];
 
   const groups = isAdult ? ADULT_GROUPS : STUDENT_GROUPS;
@@ -2631,12 +2605,6 @@ function renderOurTeamResultRows() {
     </tr>
   `;
 
-  const ourSortBtn = document.getElementById("btnOurTeamSortRecordAsc");
-  if (ourSortBtn) {
-    ourSortBtn.classList.toggle("is-active-sort", ourTeamRecordSortMode !== "default");
-    ourSortBtn.textContent = getRecordSortButtonLabel(ourTeamRecordSortMode);
-  }
-
   const allOurEntries = isAdult ? buildAdultOurTeamFullEntriesWithResults() : buildOurTeamFullEntriesWithResults();
   let filtered = allOurEntries;
 
@@ -2768,11 +2736,6 @@ function renderAllVerifiedSheetRows() {
     </tr>
   `;
 
-  const rawSortBtn = document.getElementById("btnRawSheetSortRecordAsc");
-  if (rawSortBtn) {
-    rawSortBtn.classList.toggle("is-active-sort", rawSheetRecordSortMode !== "default");
-    rawSortBtn.textContent = getRecordSortButtonLabel(rawSheetRecordSortMode);
-  }
   const rawSortSel = document.getElementById("rawSheetSortSelect");
   if (rawSortSel && rawSortSel.value !== rawSheetRecordSortMode) {
     rawSortSel.value = rawSheetRecordSortMode;
@@ -3307,7 +3270,7 @@ function saveAdultResultsToLocal() {
 async function getAdultFirestoreDeps() {
   if (!adultFirestoreDepsPromise) {
     adultFirestoreDepsPromise = Promise.all([
-      import("./firebase-config.js?v=20261024_19"),
+      import("./firebase-config.js?v=20261129v22"),
       import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")
     ]).then(([cfgMod, fsMod]) => {
       const db = fsMod.getFirestore(cfgMod.firebaseApp);
@@ -4046,8 +4009,8 @@ function renderBarRaceFrameToCanvas(ctx, cfg) {
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   const mainTitle = isAdult
-    ? "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M6 9H4.5a2.5 2.5 0 0 1 0-5H6'/><path d='M18 9h1.5a2.5 2.5 0 0 0 0-5H18'/><path d='M4 22h16'/><path d='M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22'/><path d='M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22'/><path d='M18 2H6v7a6 6 0 0 0 12 0V2Z'/></svg> 2026 제19회 거제시장배 전국마스터즈 — 성인부(10.25) 클럽 점수 추이"
-    : "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M6 9H4.5a2.5 2.5 0 0 1 0-5H6'/><path d='M18 9h1.5a2.5 2.5 0 0 0 0-5H18'/><path d='M4 22h16'/><path d='M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22'/><path d='M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22'/><path d='M18 2H6v7a6 6 0 0 0 12 0V2Z'/></svg> 2026 제19회 거제시장배 전국마스터즈 — 학생부(10.24) 클럽 점수 추이";
+    ? "2026 제19회 거제시장배 전국마스터즈 — 성인부(10.25) 클럽 점수 추이"
+    : "2026 제19회 거제시장배 전국마스터즈 — 학생부(10.24) 클럽 점수 추이";
   ctx.fillText(mainTitle, 56, 64);
 
   // 우측 경기 진행 상태 배지
@@ -4241,7 +4204,9 @@ async function exportStandingsAnimationMp4(divisionKey = "student") {
   const setBtnState = (label, disabled) => {
     const b = getBtn();
     if (b) {
-      b.textContent = label;
+      // 아이콘(<svg>)이 든 문구는 코드에 적힌 고정 문구뿐이므로 HTML 로 넣는다 (글자로 넣으면 코드가 그대로 보인다)
+      if (/^<svg[\s>]/.test(label)) b.innerHTML = label;
+      else b.textContent = label;
       b.disabled = Boolean(disabled);
     }
   };
@@ -4675,11 +4640,6 @@ function renderAdultScheduleTableRows() {
     </tr>
   `;
 
-  const adultSortBtn = document.getElementById("btnAdultResSortRecordAsc");
-  if (adultSortBtn) {
-    adultSortBtn.classList.toggle("is-active-sort", adultResRecordSortMode !== "default");
-    adultSortBtn.textContent = getRecordSortButtonLabel(adultResRecordSortMode);
-  }
   const adultSortSel = document.getElementById("adultResSortSelect");
   if (adultSortSel && adultSortSel.value !== adultResRecordSortMode) {
     adultSortSel.value = adultResRecordSortMode;
@@ -5123,7 +5083,7 @@ function syncCompAdminClass() {
 let isAdultEditMode = false;
 
 function initCompResultAuthWatcher() {
-  import("./auth.js?v=20260909_03").then(mod => {
+  import("./auth.js?v=20261208v2").then(mod => {
     const applyAuth = () => {
       const nextAdmin = Boolean(mod.isAdmin());
       const changed = nextAdmin !== isCurrentUserAdmin;
@@ -5195,7 +5155,7 @@ function postRecordsDbHeaderStateToParent() {
       totalColCount,
       hasActiveFilter,
       hasSearchQuery
-    }, "*");
+    }, window.location.origin);
   } catch (e) {}
 }
 
@@ -5866,7 +5826,12 @@ function buildGenericRecordRows(div) {
   for (const race of races) {
     for (const lane of (race.lanes || [])) {
       const e = entries[`${race.primary_match_no}_${lane.lane}`] || {};
-      const sec = parseFloat(e.sec);
+      // 기록은 숫자 초(도구가 올린 것)와 "01:05.33" 같은 글자(앱에서 넣은 것) 두 형식이 있다 — 둘 다 초로 읽는다
+      const rawSec = parseAdultRecordInputToSeconds(e.sec);
+      const note = String(e.note || "").trim();
+      // 실격·불참·번외처럼 순위에서 빼는 비고가 있으면 시간이 적혀 있어도 기록(순위·1위·입상)으로 치지 않는다
+      const excluded = rawSec != null && isAdultNoteExcludedFromRanking(note);
+      const sec = excluded ? null : rawSec;
       rows.push({
         matchNo: String(race.primary_match_no),
         title: String(race.title || "").replace(/\s+/g, " ").trim(),
@@ -5874,7 +5839,8 @@ function buildGenericRecordRows(div) {
         name: String(lane.name || "").replace(/\s+/g, " ").trim(),
         team: String(lane.team || "").trim(),
         sec: Number.isFinite(sec) && sec > 0 ? sec : null,
-        note: String(e.note || "").trim(),
+        excludedSec: excluded ? rawSec : null,   // 순위에서 뺀 기록 (표에는 비고와 함께 보여 준다)
+        note,
         isOurTeam: OUR_TEAMS.has(String(lane.team || "").trim())
       });
     }
@@ -5907,6 +5873,17 @@ function displayRecordNote(note) {
   return escapeHtml(n);
 }
 
+// 순위에서 뺀 기록: 실격은 취소선, 그 밖(번외·기권 등)은 흐리게 시간을 보여 주고 비고를 붙인다
+function excludedRecordHtml(r) {
+  // 비고에 실격 기록이 이미 들어 있으면("DQ(44.36)") 그것만 보여 준다 — 같은 시간을 두 번 찍지 않게
+  if (/^DQ\s*\(/i.test(r.note)) return displayRecordNote(r.note);
+  const t = formatGenericRecord(r.excludedSec);
+  const timeHtml = /dq|실격/i.test(r.note)
+    ? `<del title="실격" style="color:#dc2626;">${t}</del>`
+    : `<span style="color:#94a3b8;">${t}</span>`;
+  return `${timeHtml} ${displayRecordNote(r.note)}`;
+}
+
 function formatGenericRecord(sec) {
   if (sec == null) return "";
   const m = Math.floor(sec / 60);
@@ -5917,8 +5894,6 @@ function formatGenericRecord(sec) {
 function renderGenericRecordsDbView() {
   const container = document.getElementById("viewContainerRecords");
   if (!container) return;
-  const commonHeader = document.getElementById("compAnalysisHeader");
-  if (commonHeader) commonHeader.style.display = "block";
   const div = currentDivision;
   startGenericRecordsListener(div);
   loadRaceVideoLinks();
@@ -5998,7 +5973,7 @@ function renderGenericRecordsRows() {
         <td style="text-align:center;">${r.lane}</td>
         <td style="font-weight:800;">${escapeHtml(r.name)}</td>
         <td title="${escapeHtml(r.team)}">${escapeHtml(displayTeamName(r.team))}</td>
-        <td style="text-align:center; font-variant-numeric:tabular-nums; font-weight:700;">${r.sec != null ? formatGenericRecord(r.sec) : displayRecordNote(r.note)}</td>
+        <td style="text-align:center; font-variant-numeric:tabular-nums; font-weight:700;">${r.sec != null ? formatGenericRecord(r.sec) : (r.excludedSec != null ? excludedRecordHtml(r) : displayRecordNote(r.note))}</td>
         <td style="text-align:center;">${rank}</td>
         <td style="text-align:center;">${video}</td>
       </tr>`;
@@ -6082,19 +6057,26 @@ function buildLiveProgressChartSvg(series) {
 function liveRowsOf(div) {
   const live = liveProgressDocs[div];
   const races = div === "adult" ? ADULT_RACES_DATA : STUDENT_RACES_DATA;
-  return (live && Array.isArray(live.history) ? live.history : [])
-    .filter(h => h && h.started_at && h.race_index >= 1 && h.race_index <= races.length)
+  const hist = (live && Array.isArray(live.history) ? live.history : [])
+    .filter(h => h && h.started_at && h.race_index >= 1 && h.race_index <= races.length);
+  // history 에는 끝난 경기만 들어간다 — 지금 진행 중인 경기는 현재 경기 정보로 따로 넣는다 (없으면 '현재 경기'가 한 경기 늦게 보인다)
+  const curIdx = live && live.status === "running" ? Number(live.current_race_index) || 0 : 0;
+  if (curIdx >= 1 && curIdx <= races.length && live.current_race_started_at && !hist.some(h => h.race_index === curIdx)) {
+    hist.push({ race_index: curIdx, started_at: live.current_race_started_at, is_running: true });
+  }
+  return hist
     .sort((a, b) => a.race_index - b.race_index)
     .map(h => ({ h, race: races[h.race_index - 1], start: new Date(h.started_at), div }));
 }
 
-// 실제 기록이 없을 때: 대진표의 전체 순서상 시각(planned_offset_sec)으로 예상 출발 시각
-function plannedStartsOf(div) {
+// 실제 기록이 없을 때: 대진표의 부 시작 기준 누적 초(planned_offset_sec)로 예상 출발 시각
+// onDay 를 주면 그 날짜에 맞춘다 (다른 부의 실제 기록과 같은 시간축에 그리기 위해)
+function plannedStartsOf(div, onDay = null) {
   const races = div === "adult" ? ADULT_RACES_DATA : STUDENT_RACES_DATA;
   if (!races.length || !races.every(r => typeof r.planned_offset_sec === "number")) return [];
   const meta = getBracketMeta(ACTIVE_COMP_ID, div) || {};
   const [hh, mm] = String(meta.start || ACTIVE_COMP.startTime || "08:30").split(":").map(Number);
-  const base = new Date(`${ACTIVE_COMP.sortDate || "2026-01-01"}T00:00:00`);
+  const base = onDay ? new Date(onDay.getTime()) : new Date(`${ACTIVE_COMP.sortDate || "2026-01-01"}T00:00:00`);
   base.setHours(hh || 8, mm || 0, 0, 0);
   const breaks = Array.isArray(meta.breaks) ? meta.breaks.filter(b => typeof b.o === "number") : [];
   return races.map(r => {
@@ -6105,22 +6087,37 @@ function plannedStartsOf(div) {
 
 /** 진행 그래프: 전체·성인부·학생부가 함께 보는 한 장 (범위를 바꿔도 같은 그래프) */
 function buildSharedProgressChartHtml() {
-  const rowsByDiv = { student: liveRowsOf("student"), adult: liveRowsOf("adult") };
-  const hasLive = rowsByDiv.student.length + rowsByDiv.adult.length > 0;
-  const startsByDiv = hasLive
-    ? { student: rowsByDiv.student.map(r => r.start), adult: rowsByDiv.adult.map(r => r.start) }
-    : { student: plannedStartsOf("student"), adult: plannedStartsOf("adult") };
-  const all = [...startsByDiv.student, ...startsByDiv.adult].sort((a, b) => a - b);
-  if (!all.length) {
+  const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const liveByDiv = { student: liveRowsOf("student").map(r => r.start), adult: liveRowsOf("adult").map(r => r.start) };
+  // 두 부의 실제 기록이 서로 다른 날짜면(리허설 기록이 남은 경우) 가장 최근 날짜 것만 그린다 — 시간축이 며칠로 늘어나지 않게
+  const allLive = [...liveByDiv.student, ...liveByDiv.adult];
+  const latest = allLive.length ? new Date(Math.max(...allLive.map(d => d.getTime()))) : null;
+  let droppedOtherDay = false;
+  if (latest) {
+    for (const d of ["student", "adult"]) {
+      const sameDay = liveByDiv[d].filter(t => dayKey(t) === dayKey(latest));
+      if (sameDay.length !== liveByDiv[d].length) droppedOtherDay = true;
+      liveByDiv[d] = sameDay;
+    }
+  }
+  // 부마다 진행률만 그린다 (학생부 → 성인부 차례로 진행하므로 전체 선은 따로 그리지 않음).
+  // 실제 기록이 아직 없는 부는 대진표의 예상 시각으로 그린다 — 실제 기록이 있으면 그 날짜에 맞추고 점선으로 구분
+  const series = [];
+  let anyPlanned = false;
+  for (const [d, label, color] of [["student", "학생부", "#0284c7"], ["adult", "성인부", "#f97316"]]) {
+    const live = liveByDiv[d];
+    const starts = live.length ? live : plannedStartsOf(d, latest);
+    if (!starts.length) continue;
+    if (!live.length) anyPlanned = true;
+    series.push({ label: `${label}${live.length ? "" : " (예상)"}`, color, bold: live.length > 0 || !latest, starts });
+  }
+  if (!series.length) {
     return `<p style="margin:0; color:#64748b; font-size:13px;">아직 진행 기록이 없습니다. 대회 당일 대진표에서 경기를 시작하면 여기에 그려집니다.</p>`;
   }
-  const suffix = hasLive ? "" : " (예상)";
-  // 부마다 진행률만 그린다 (학생부 → 성인부 차례로 진행하므로 전체 선은 따로 그리지 않음)
-  const series = [];
-  if (startsByDiv.student.length) series.push({ label: `학생부${suffix}`, color: "#0284c7", bold: true, starts: startsByDiv.student });
-  if (startsByDiv.adult.length) series.push({ label: `성인부${suffix}`, color: "#f97316", bold: true, starts: startsByDiv.adult });
+  const plannedNote = !anyPlanned ? ""
+    : (latest ? " 점선은 아직 시작하지 않은 부의 예상 시각입니다." : " 아직 실제 기록이 없어 대진표의 예상 시각으로 그렸습니다.");
   return `${buildLiveProgressChartSvg(series)}
-    <p style="margin:6px 0 0; font-size:12px; color:#64748b;">선은 시각별로 그 부의 경기가 몇 % 출발했는지 보여 줍니다. 파랑은 학생부, 주황은 성인부입니다.${hasLive ? "" : " 아직 실제 기록이 없어 대진표의 예상 시각으로 그렸습니다."}</p>`;
+    <p style="margin:6px 0 0; font-size:12px; color:#64748b;">선은 시각별로 그 부의 경기가 몇 % 출발했는지 보여 줍니다. 파랑은 학생부, 주황은 성인부입니다.${plannedNote}${droppedOtherDay ? " 다른 날짜의 기록은 그리지 않았습니다." : ""}</p>`;
 }
 
 function progressScopeChipsHtml() {
@@ -6428,8 +6425,6 @@ function renderAll() {
     } else if (ACTIVE_COMP.hasRecordsDb && ACTIVE_COMP.hasRecordsDb[currentDivision]) {
       renderRecordsDbView();
     } else {
-      const commonHeader = document.getElementById("compAnalysisHeader");
-      if (commonHeader) commonHeader.style.display = "block";
       renderGenericNoDataCard(
         document.getElementById("viewContainerRecords"),
         "<svg class='ui-svg-icon' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><ellipse cx='12' cy='5' rx='9' ry='3'/><path d='M21 12c0 1.66-4 3-9 3s-9-1.34-9-3'/><path d='M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5'/></svg>",
@@ -6461,7 +6456,7 @@ function bindEvents() {
   } catch (e) {}
 
   window.addEventListener("message", (e) => {
-    if (!e.data) return;
+    if (!e.data || e.origin !== window.location.origin) return;   // 같은 출처(상위 화면)에서 온 메시지만 받는다
     if (e.data.type === "GMDC_COMP_RESULT_NAV") {
       const nextDiv = e.data.div === "student" ? "student" : "adult";
       const nextTab = ["entry", "progress", "result", "records"].includes(e.data.tab) ? e.data.tab : "records";
@@ -6474,6 +6469,7 @@ function bindEvents() {
         selectedTeamFilter = "all";
         selectedGroupFilter = "all";
         selectedStrokeFilter = "all";
+        genericRecordsQuery = "";   // 다른 부로 가면 기록지 검색어도 비운다 (앞 부의 검색어로 빈 표가 보이지 않게)
       }
       currentDivision = nextDiv;
       currentSubTab = nextTab;
@@ -6641,19 +6637,19 @@ function bindEvents() {
       return;
     }
 
-    if (e.target.closest("[data-our-record-sort-th]") || e.target.closest("#btnOurTeamSortRecordAsc")) {
+    if (e.target.closest("[data-our-record-sort-th]")) {
       ourTeamRecordSortMode = cycleRecordSortMode(ourTeamRecordSortMode);
       renderOurTeamResultRows();
       return;
     }
 
-    if (e.target.closest("[data-raw-record-sort-th]") || e.target.closest("#btnRawSheetSortRecordAsc")) {
+    if (e.target.closest("[data-raw-record-sort-th]")) {
       rawSheetRecordSortMode = cycleRecordSortMode(rawSheetRecordSortMode);
       renderAllVerifiedSheetRows();
       return;
     }
 
-    if (e.target.closest("[data-adult-record-sort-th]") || e.target.closest("#btnAdultResSortRecordAsc")) {
+    if (e.target.closest("[data-adult-record-sort-th]")) {
       adultResRecordSortMode = cycleRecordSortMode(adultResRecordSortMode);
       renderAdultScheduleTableRows();
       return;
@@ -6825,7 +6821,9 @@ function bindEvents() {
             }
             saveAdultResultsToLocal();
             patchAdultInputsAndResultsFromState();
-            return await flushAdultResultsToFirestore();
+            const flushed = await flushAdultResultsToFirestore();
+            // 전송에 실패해도 이 기기에는 저장돼 있고 다음 동기화 때 다시 보낸다
+            return flushed && flushed.ok === false ? { ...flushed, savedLocally: true } : flushed;
           }
           const entriesPayload = {};
           for (const r of rows) {

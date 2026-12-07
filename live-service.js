@@ -3,8 +3,8 @@
 // 대회 당일 실시간 경기 순서, 시간 추론, 로컬 우선(Offline-First) & 스마트 병합 서비스
 // ==========================================================================
 
-import { getRacesData, getBracketMeta } from "./races-data.js?v=20261208v1";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v1";
+import { getRacesData, getBracketMeta } from "./races-data.js?v=20261208v2";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v2";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -187,6 +187,21 @@ const isSyncingNow = {
   student: false
 };
 
+// 실시간 구독이 오류로 끊겼음을 화면에 알린다 (부마다 한 번). 끊긴 구독은 저절로 살아나지 않으므로
+// 화면은 'swimmers:live-sync-error' 이벤트를 듣고 새로고침을 안내한다.
+const announcedSyncErrors = new Set();
+function announceLiveSyncError(division, err) {
+  if (announcedSyncErrors.has(division)) return;
+  announcedSyncErrors.add(division);
+  try {
+    window.dispatchEvent(new CustomEvent('swimmers:live-sync-error', {
+      detail: { division, message: (err && err.message) || String(err || '') }
+    }));
+  } catch (e) {
+    console.warn("[LiveSync] 오류 알림 실패:", e);
+  }
+}
+
 function notifyStatusListeners(division, statusObj) {
   const set = statusListeners[division];
   if (!set) return;
@@ -266,13 +281,34 @@ function ensureAdultScheduledBreaks(statusObj) {
  */
 function ensureBracketScheduledBreaks(statusObj, division) {
   const meta = getBracketMeta(ACTIVE_COMP_ID, division);
-  if (!statusObj || !meta || !Array.isArray(meta.breaks) || meta.breaks.length === 0) return statusObj;
-  const existing = Array.isArray(statusObj.breaks) ? [...statusObj.breaks] : [];
+  if (!statusObj || !meta) return statusObj;
+  const metaBreaks = Array.isArray(meta.breaks) ? meta.breaks : [];
+  const metaIds = new Set(metaBreaks.map(b => b.id || `sched_brk_${b.after}`));
+  // 아직 시작하지 않은 대진표 예정 휴식은 지금 판(rev)에 맞춘다: 판에서 빠진 휴식은 지우고, 위치·시각은 새 판 값으로
+  const existing = (Array.isArray(statusObj.breaks) ? statusObj.breaks : []).filter(x =>
+    // (from_bracket 표시 전에 저장된 12.7 판의 개회식 휴식은 id 로 알아본다)
+    !(x && (x.from_bracket || x.id === 'sched_brk_ceremony') && x.state === 'scheduled' && !metaIds.has(x.id))
+  );
   const removedIds = Array.isArray(statusObj.removed_scheduled_break_ids) ? statusObj.removed_scheduled_break_ids : [];
-  for (const b of meta.breaks) {
+  for (const b of metaBreaks) {
     const id = b.id || `sched_brk_${b.after}`;
     if (removedIds.includes(id)) continue;
-    if (existing.some(x => x && x.id === id)) continue;
+    const idx = existing.findIndex(x => x && x.id === id);
+    if (idx >= 0) {
+      if (existing[idx].state === 'scheduled') {
+        // 시작 전 예정 휴식은 운영자가 길이·이름을 바꿀 수 없으므로 길이·이름도 새 판 값으로 맞춘다
+        existing[idx] = {
+          ...existing[idx],
+          after_race_index: Number(b.after),
+          duration_sec: Number(b.sec) || 1200,
+          scheduled_duration_sec: Number(b.sec) || 1200,
+          label: b.label || existing[idx].label || '예정 휴식',
+          planned_offset_sec: typeof b.o === 'number' ? b.o : null,
+          from_bracket: true
+        };
+      }
+      continue;
+    }
     existing.push({
       id,
       after_race_index: Number(b.after),
@@ -282,7 +318,8 @@ function ensureBracketScheduledBreaks(statusObj, division) {
       scheduled_duration_sec: Number(b.sec) || 1200,
       state: 'scheduled',
       label: b.label || '예정 휴식',
-      planned_offset_sec: typeof b.o === 'number' ? b.o : null   // 휴식 시작의 전체 순서상 시각 (다른 부 경기 사이에 끼는 휴식)
+      planned_offset_sec: typeof b.o === 'number' ? b.o : null,  // 휴식 시작의 그 부 기준 시각
+      from_bracket: true                                          // 대진표 DB 에서 온 예정 휴식 (판이 바뀌면 다시 맞춤)
     });
   }
   existing.sort((a, b) => (Number(a.after_race_index) || 0) - (Number(b.after_race_index) || 0));
@@ -306,7 +343,7 @@ function getOfficialStartDate(division, referenceTime = new Date()) {
 
 /**
  * 이 경기에서 다음 경기 시작까지 걸리는 기준 시간(초).
- * 대진표에 전체 순서상 시각(planned_offset_sec)이 있으면 그 차이를 쓴다 → 사이에 끼는 다른 부 경기 시간까지 포함.
+ * 대진표에 그 부 시작 기준 누적 초(planned_offset_sec)가 있으면 그 차이를 쓴다.
  */
 function plannedStepSec(races, i) {
   const r = races[i];
@@ -633,14 +670,17 @@ export function scheduleBackgroundSync(division = 'adult', delayMs = 0) {
   }, delayMs);
 }
 
+// 동기화 추적 기록: 평소 흐름은 개발자 도구의 '자세히(Verbose)' 단계에서만 보이고, 오류는 경고로 남긴다.
+// 화면이 iframe 안에 있으므로 바깥 창의 콘솔에 찍는다.
 function logLiveSync(...args) {
+  const level = typeof args[0] === 'string' && args[0].includes(' ERROR ') ? 'warn' : 'debug';
   try {
-    if (window.top && window.top.console && window.top.console.log) {
-      window.top.console.log(...args);
+    if (window.top && window.top.console && window.top.console[level]) {
+      window.top.console[level](...args);
       return;
     }
   } catch (e) {}
-  console.log(...args);
+  console[level](...args);
 }
 
 async function runBackgroundSync(division = 'adult') {
@@ -803,10 +843,12 @@ export function subscribeLiveStatus(division, callback) {
       }, (err) => {
         logLiveSync(`[LiveSync] SUBSCRIBE ERROR (${division}):`, err.message || err);
         notifyStatusListeners(division, getInitialLiveStatus(division));
+        announceLiveSyncError(division, err);
       });
     })
     .catch((err) => {
       logLiveSync(`[LiveSync] FIRESTORE INIT ERROR (${division}):`, err.message || err);
+      announceLiveSyncError(division, err);
     });
 
   return () => {
@@ -1417,7 +1459,11 @@ export async function cancelFinishAllRaces(division, fallbackStatus = null) {
 // 🧠 실시간 시간 추론 엔진 (Pace-Adaptive Real-time Estimation)
 // ──────────────────────────────────────────────────────────────────────────
 
-export function calculateScheduleEstimates(races, status, referenceTime = new Date()) {
+/**
+ * opts.notBefore: 이 부가 시작 전일 때 첫 경기를 이 시각보다 앞당기지 않는다
+ *   (예: 학생부 다음에 치르는 성인부 — 학생부 예상 종료 시각을 넘긴다)
+ */
+export function calculateScheduleEstimates(races, status, referenceTime = new Date(), opts = {}) {
   const currentIndex = status.current_race_index || 0;
   const isStarted = status.status === 'running' || status.status === 'paused' || status.status === 'finished';
   const history = status.history || [];
@@ -1480,7 +1526,7 @@ export function calculateScheduleEstimates(races, status, referenceTime = new Da
   }
 
   // 5. 미래 예상 누적 시각 초기화 (대회 시작 전에는 공식 시작 시각 기준)
-  //    전체 순서상 시각(planned_offset_sec)이 있으면 첫 경기 앞의 다른 부 경기 시간만큼 늦춰 시작
+  //    planned_offset_sec 는 그 부 시작(meta.start)부터의 누적 초 — 첫 경기 값(보통 0)만큼 더한다
   const officialStartDate = getOfficialStartDate(status.division || (races[0]?.division === '학생부' ? 'student' : 'adult'), referenceTime);
 
   let futureAccumDate;
@@ -1488,6 +1534,9 @@ export function calculateScheduleEstimates(races, status, referenceTime = new Da
     futureAccumDate = new Date(officialStartDate.getTime());
     const firstOffset = races[0] && typeof races[0].planned_offset_sec === 'number' ? races[0].planned_offset_sec : 0;
     futureAccumDate.setSeconds(futureAccumDate.getSeconds() + firstOffset);
+    if (opts.notBefore instanceof Date && !isNaN(opts.notBefore) && opts.notBefore > futureAccumDate) {
+      futureAccumDate = new Date(opts.notBefore.getTime());
+    }
   } else {
     futureAccumDate = new Date(referenceTime.getTime());
     if (currentRaceRemaining > 0) {
@@ -1607,9 +1656,19 @@ export function calculateScheduleEstimates(races, status, referenceTime = new Da
     }
   }
 
+  // 이 부의 예상 종료 시각: 끝났으면 실제 종료 시각, 진행 중이면 지금보다 이르지 않게,
+  // 아직 시작 전이면 계획 그대로 (대회 전날 오후에 열어도 다음 부 예상이 '지금'으로 밀리지 않게)
+  const notStartedYet = !isStarted || currentIndex === 0;
+  const estimatedEndAt = status.status === 'finished'
+    ? new Date(status.finished_at || referenceTime)
+    : notStartedYet
+      ? new Date(futureAccumDate.getTime())
+      : new Date(Math.max(futureAccumDate.getTime(), referenceTime.getTime()));
+
   return {
     races: result,
     currentIndex,
+    estimated_end_at: estimatedEndAt,
     paceFactor,
     currentRaceElapsed,
     avgIndivSec,

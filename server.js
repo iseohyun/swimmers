@@ -1,9 +1,20 @@
+// ==========================================================================
+// Swimmers - 로컬 개발 서버 (정적 파일 제공)
+//  - 기본은 이 컴퓨터에서만 접속 가능(127.0.0.1). 같은 와이파이의 휴대폰으로 볼 때만
+//    HOST=0.0.0.0 으로 실행한다 (예: PowerShell 에서  $env:HOST='0.0.0.0'; node server.js)
+//  - 저장소에 올리지 않는 개인정보 폴더(private·excel·photos·recordings)와 점(.)으로 시작하는
+//    경로(.git 등)는 제공하지 않는다
+// ==========================================================================
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC_DIR = path.resolve(__dirname);
+
+// 제공하지 않는 최상위 폴더 (.gitignore 의 개인정보·원본 폴더와 같다)
+const BLOCKED_TOP_DIRS = new Set(['private', 'excel', 'photos', 'recordings', 'node_modules']);
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -21,34 +32,48 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
+function sendText(res, status, text) {
+  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end(text);
+}
+
 const server = http.createServer((req, res) => {
-  const parsedUrl = new URL(req.url, `http://${req.headers.host}`);
-  let pathname = parsedUrl.pathname;
+  let pathname;
   try {
-    pathname = decodeURIComponent(parsedUrl.pathname);
+    pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
   } catch (e) {
-    pathname = parsedUrl.pathname;
+    sendText(res, 400, '400 Bad Request');
+    console.log(`[400] ${req.method} ${req.url}`);
+    return;
+  }
+  // 널 문자가 든 경로는 파일 함수가 예외를 던져 서버가 죽으므로 먼저 거른다
+  if (pathname.includes('\0')) {
+    sendText(res, 400, '400 Bad Request');
+    console.log(`[400] ${req.method} (null byte)`);
+    return;
   }
 
   if (pathname === '/') {
     pathname = '/index.html';
   }
 
-  const safePath = path.normalize(pathname).replace(/^(\.\.[\/\\])+/, '');
-  const filePath = path.join(PUBLIC_DIR, safePath);
+  const filePath = path.resolve(PUBLIC_DIR, '.' + path.posix.normalize('/' + pathname));
+  const rel = path.relative(PUBLIC_DIR, filePath);
+  const segments = rel.split(path.sep);
 
-  // Security check: ensure path is within PUBLIC_DIR
-  if (!filePath.startsWith(PUBLIC_DIR)) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('403 Forbidden');
+  // 폴더 밖, 점(.)으로 시작하는 경로, 개인정보 폴더는 제공하지 않는다
+  const outside = rel.startsWith('..') || path.isAbsolute(rel);
+  const hidden = segments.some(seg => seg.startsWith('.'));
+  const blocked = BLOCKED_TOP_DIRS.has(segments[0]);
+  if (outside || hidden || blocked) {
+    sendText(res, 403, '403 Forbidden');
     console.log(`[403] ${req.method} ${pathname}`);
     return;
   }
 
   fs.stat(filePath, (err, stats) => {
     if (err || !stats.isFile()) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('404 Not Found');
+      sendText(res, 404, '404 Not Found');
       console.log(`[404] ${req.method} ${pathname}`);
       return;
     }
@@ -58,20 +83,21 @@ const server = http.createServer((req, res) => {
 
     res.writeHead(200, {
       'Content-Type': contentType,
-      'Cache-Control': 'no-cache, no-store, must-revalidate',
-      'Access-Control-Allow-Origin': '*'
+      'Cache-Control': 'no-cache, no-store, must-revalidate'
     });
 
     const stream = fs.createReadStream(filePath);
+    stream.on('error', () => res.destroy());
     stream.pipe(res);
     console.log(`[200] ${req.method} ${pathname} (${stats.size} bytes)`);
   });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   console.log(`\n==============================================`);
-  console.log(`🏊 수영 기록 관리표 디버깅 서버 실행 중!`);
+  console.log(`🏊 Swimmers 로컬 개발 서버 실행 중!`);
   console.log(`👉 로컬 주소: http://localhost:${PORT}`);
+  console.log(`👉 접속 범위: ${HOST === '127.0.0.1' ? '이 컴퓨터만 (휴대폰에서 보려면 HOST=0.0.0.0)' : `${HOST} (같은 네트워크에서 접속 가능)`}`);
   console.log(`👉 디렉터리: ${PUBLIC_DIR}`);
   console.log(`==============================================\n`);
 });
