@@ -4,6 +4,12 @@
 // ==========================================================================
 
 const TEAM_CONFIG_PREFIX = "swimmers_local_team_cfg_v1_";
+
+/** '개인'(개인출전)은 팀이 아니다 — 개인 출전 선수끼리 한 팀으로 묶지 않는다 */
+export function isIndividualTeam(team) {
+  const t = String(team || "").trim();
+  return !t || t === "개인" || t === "개인출전";
+}
 const PHONEBOOK_KEY = "swimmers_local_phonebook_v1";
 
 /**
@@ -352,7 +358,7 @@ export function resolveMatchedTeamSwimmers(allRaces, entries) {
   const allTeamNames = new Set();
   for (const r of (allRaces || [])) {
     for (const l of (r.lanes || [])) {
-      if (l.team) allTeamNames.add(String(l.team).trim());
+      if (l.team && !isIndividualTeam(l.team)) allTeamNames.add(String(l.team).trim());
     }
   }
 
@@ -527,7 +533,7 @@ export function findTeamsBySwimmerName(allRaces, swimmerName) {
     for (const l of (r.lanes || [])) {
       const sw = String(l.name || "").trim();
       const team = String(l.team || "").trim();
-      if (sw === clean && team && team !== "개인" && team !== "개인출전") {
+      if (sw === clean && !isIndividualTeam(team)) {
         map.set(team, (map.get(team) || 0) + 1);
       }
     }
@@ -545,7 +551,7 @@ export function getAllTeamsFromRaces(allRaces) {
   for (const r of (allRaces || [])) {
     for (const l of (r.lanes || [])) {
       const t = String(l.team || "").trim();
-      if (!t || t === "개인" || t === "개인출전") continue;
+      if (isIndividualTeam(t)) continue;
       map.set(t, (map.get(t) || 0) + 1);
     }
   }

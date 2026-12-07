@@ -66,6 +66,12 @@ service cloud.firestore {
       allow write: if true;
     }
 
+    // 7-1. 대회 대진표 (Swimmers, 선수 실명). 앱은 읽기만, 올리기는 소유자 계정 도구(tools/upload-bracket.mjs)로만
+    match /competition_brackets/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // 7. 대회 당일 실시간 진행 상태 및 호출 알람 (Swimmers)
     match /competition_live_status/{docId} {
       allow read: if true;

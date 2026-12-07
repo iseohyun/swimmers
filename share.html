@@ -561,9 +561,9 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261201v5";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v1";
     import { getDisplayPrefs, setDisplayPref, DISPLAY_PREF_DEFAULTS } from "./display-prefs.js?v=20261130v10";
-    import { getRacesData } from "./races-data.js?v=20261201v5";
+    import { getRacesData } from "./races-data.js?v=20261208v1";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -593,7 +593,7 @@
       isContactPickerSupported,
       pickContactsFromDevice,
       resolveMatchedTeamSwimmers
-    } from "./user-team-store.js?v=20261129v22";
+    } from "./user-team-store.js?v=20261208v1";
 
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);

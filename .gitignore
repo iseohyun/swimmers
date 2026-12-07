@@ -16,3 +16,7 @@ pii-cleanup*
 
 # 대회 중계 음성 원본 (용량 큼, 로컬 보관)
 recordings/
+
+# 대진표 원본(선수 실명) — Firestore 에만 올리고 저장소에는 두지 않는다
+private/
+__pycache__/

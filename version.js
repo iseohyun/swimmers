@@ -4,4 +4,4 @@
 // ==========================================================================
 
 export const APP_SEMVER = "1.3.0";
-export const CACHE_TAG = "20261201v5";
+export const CACHE_TAG = "20261208v1";

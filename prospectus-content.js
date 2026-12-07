@@ -6,7 +6,7 @@ const GN_FORMS = "reference/gyeongnam-2026";
 
 export const PROSPECTUS_BY_COMP = {
   "gyeongnam-2026": {
-    metaBar: "2026. 12. 20(일) · 창원실내수영장 · 접수 12/6(일) 17:00 마감",
+    metaBar: "2026. 12. 20(일) · 창원실내수영장 · 접수 마감 · 참가비 12/8(화) 17:00까지",
     // 단톡방 등에 붙여 넣는 출전 안내문 (대회요강 위 '안내문 복사' 버튼)
     noticeText: `[2026 경남수영연맹회장배 출전 안내]
 
@@ -17,12 +17,14 @@ export const PROSPECTUS_BY_COMP = {
  - 일반부: 5G 16~29세 / 6G 30대 / 7G 40대 / 8G 50세 이상
 ■ 종목: 자유형·배영·접영·평영 50m, 핀자유형 100m(일반부만), 계영·혼계영 200m(단체)
 ■ 개인전은 1인 2종목까지 (단체전 제외)
-■ 참가비: 1인 30,000원 (입금 계좌는 접수 완료 후 개별 안내)
-■ 접수: 11/30(월) 09:00 ~ 12/6(일) 17:00 선착순 (전체 1,000명, 팀당 40명)
+■ 참가비: 1인 30,000원 — 12/8(화) 17:00까지 경남은행 207-0126-1116-06 (예금주 경상남도수영연맹)
+   개인은 본인 이름, 팀은 대표자 이름으로 일괄 입금 (개별 입금 금지)
+■ 접수: 마감 (12/6 17:00)
 ■ 신청: Swimmers > 1. 모집 > 모집서 작성 (이름·성별·생년월일·주민등록상 시군·종목)
 ■ 준비물: 신분증 (일반부: 주민등록증·운전면허증·여권 등 / 학생부: 학생증·청소년증 등, 사본 가능), 상해보험 가입 권장
 ■ 주민등록 주소가 경남이면 2027 전국생활체육대축전 경남선발전 대상
-■ 대진표는 연맹 발표 후 Swimmers에 올립니다.`,
+■ 환불: 대회 당일 출전 불가 진단서(부상·감염병)를 낸 경우만
+■ 대진표: 연맹 발표 전까지 Swimmers에 참가신청 명단 기준 예상 대진표를 올립니다.`,
     html: `<h2 class="rules-main-title">2026 경남수영연맹 회장배 전국 마스터즈 수영대회 요강</h2>
 <div class="rules-revision-banner" style="background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid #2563eb; padding:12px 16px; border-radius:8px; margin-bottom:20px;">
   <div style="display:flex; align-items:center; gap:6px; font-weight:800; color:#1d4ed8; font-size:14px; margin-bottom:4px;">
@@ -30,8 +32,28 @@ export const PROSPECTUS_BY_COMP = {
     <span style="font-size:11px; background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:4px;">공식 요강 11.25</span>
   </div>
   <p style="font-size:12.5px; color:#1e293b; margin:0; line-height:1.55;">
-    <strong>대회일:</strong> 2026. 12. 20(일) &nbsp;|&nbsp; <strong>접수:</strong> 11. 30(월) 09:00 ~ 12. 6(일) 17:00 선착순 &nbsp;|&nbsp; <strong>대진표:</strong> 연맹 발표 후 등록 예정
+    <strong>대회일:</strong> 2026. 12. 20(일) &nbsp;|&nbsp; <strong>접수:</strong> 마감 (12. 6 17:00) &nbsp;|&nbsp; <strong>대진표:</strong> 연맹 발표 전 — 참가신청 명단 기준 예상 대진표 (<a href="#" data-goto-view="student-live" style="color:#0284c7;font-weight:800;">학생부</a> · <a href="#" data-goto-view="adult-live" style="color:#0284c7;font-weight:800;">일반부</a>)
   </p>
+</div>
+
+<h3 class="rules-section-title">공지. 대회 참가 접수 마감 및 참가비 납부 안내 <span style="font-size:11px; background:#fee2e2; color:#b91c1c; padding:1px 6px; border-radius:4px; vertical-align:middle;">추가 공지</span></h3>
+<div class="rules-card-box" style="line-height:1.7; border-left:4px solid #dc2626;">
+  참가 신청 접수가 마감되어 참가비 납부 방법을 안내합니다. <span style="color:#64748b;">(경상남도수영연맹)</span>
+  <div style="margin-top:8px;"><strong>■ 참가비 납부</strong></div>
+  <ul class="rules-list" style="margin:4px 0 0;">
+    <li><strong>납부기한:</strong> <span style="color:#dc2626;font-weight:800;">2026. 12. 8(화) 17:00까지</span></li>
+    <li><strong>입금계좌:</strong> 경남은행 <code>207-0126-1116-06</code> (예금주: 경상남도수영연맹)</li>
+  </ul>
+  <div style="margin-top:8px;"><strong>■ 입금자명 및 납부 방법</strong></div>
+  <ul class="rules-list" style="margin:4px 0 0;">
+    <li><strong>개인 참가자:</strong> 참가 신청자 본인 이름으로 입금</li>
+    <li><strong>단체 참가자:</strong> 참가비를 모아 참가 신청 때 등록한 <strong>대표자 이름</strong>으로 한 번에 입금 (개별 입금 금지)</li>
+  </ul>
+  <div style="margin-top:8px;"><strong>■ 유의사항</strong></div>
+  <ul class="rules-list" style="margin:4px 0 0;">
+    <li>입금 내역은 차례로 확인하며 미입금자에게만 따로 연락 — 입금 확인 개별 문의는 자제</li>
+    <li>환불은 부상·감염병으로 대회 당일(12. 20) 출전이 불가능하다는 의학적 소견이 적힌 의료기관 진단서를 낸 경우에만 예외로 가능</li>
+  </ul>
 </div>
 
 <h3 class="rules-section-title">0. 우리 팀 출전 안내</h3>
@@ -40,7 +62,7 @@ export const PROSPECTUS_BY_COMP = {
   <strong>② 접수현황 확인</strong> — <a href="#" data-goto-view="recruit-status" style="color:#0284c7;font-weight:800;">모집현황</a>에서 우리 명단과 대회 전체 접수현황(연맹 발표 명단)을 봅니다.<br/>
   <strong>③ 참가신청서 제출</strong> — 모집현황의 <strong>참가신청서 엑셀 만들기</strong>로 연맹 양식을 채워 <strong>gn_aquatics@naver.com</strong>으로 보냅니다.<br/>
   &nbsp;&nbsp;&nbsp;메일·파일 제목: <code>2026 경남수영연맹회장배 참가신청(부별/팀명/인원)</code> &nbsp;예) <code>2026 경남수영연맹회장배 참가신청(일반부/개인/1)</code><br/>
-  <strong>④ 참가비 입금</strong> — 1인 30,000원, 접수가 완료된 팀에 계좌를 개별 안내합니다.<br/>
+  <strong>④ 참가비 입금</strong> — 1인 30,000원, <strong>12. 8(화) 17:00까지</strong> 경남은행 207-0126-1116-06(경상남도수영연맹). 개인은 본인 이름, 팀은 대표자 이름으로 일괄 입금.<br/>
   <strong>⑤ 대회 당일</strong> — 신분증(사본 가능) 지참, 상해보험 가입 권장, 단체전 명단은 당일 오전 제출.
 </div>
 
@@ -107,7 +129,7 @@ export const PROSPECTUS_BY_COMP = {
   <li><strong>접수:</strong> 2026. 11. 30(월) 09:00 ~ 12. 6(일) 17:00 선착순</li>
   <li><strong>제출:</strong> 연맹 양식의 대회 참가 신청서 1부 — 성명, 성별, 생년월일, 주민등록상 주소지(시·군)를 정확히 기입</li>
   <li><strong>E-mail:</strong> gn_aquatics@naver.com &nbsp;/&nbsp; 메일·파일 제목 <code>2026 경남수영연맹회장배 참가신청(부별/팀명/인원)</code> 엄수</li>
-  <li><strong>참가비:</strong> 일반부·학생부 모두 1인 30,000원, 단체전 참가비 없음. 무통장입금 계좌는 접수 완료 팀에 개별 안내</li>
+  <li><strong>참가비:</strong> 일반부·학생부 모두 1인 30,000원, 단체전 참가비 없음. <strong>12. 8(화) 17:00까지</strong> 경남은행 207-0126-1116-06 (경상남도수영연맹) — 위 추가 공지 참고</li>
   <li><strong>환불:</strong> 신청 마감 전 취소 건만 (개인은 본인 계좌, 팀은 대표자 계좌로 일괄, 신분증 사본 필요). 마감 후에는 상해·질병으로 대회 기간이 포함된 진단서를 낸 경우에만 환불</li>
 </ul>
 

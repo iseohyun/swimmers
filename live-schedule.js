@@ -4,12 +4,13 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261201v5";
+import { getRacesData } from "./races-data.js?v=20261208v1";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261130v10";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261201v5";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v1";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
+  isIndividualTeam,
   getMySwimmerName,
   saveMySwimmerName,
   getAllTeamsFromRaces,
@@ -19,18 +20,19 @@ import {
   callSwimmerByName,
   sendCallAlert,
   sendAutoRaceCallNotifications
-} from "./user-team-store.js?v=20261129v22";
+} from "./user-team-store.js?v=20261208v1";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
 let USER_TEAM_CFG = getUserTeamConfig(ACTIVE_COMP_ID, ACTIVE_COMP.ourTeams || []);
 let ACTIVE_OUR_ENTRIES = USER_TEAM_CFG.entries.length > 0 ? USER_TEAM_CFG.entries : (ACTIVE_COMP.ourTeams || []);
-let ACTIVE_OUR_TEAMS = new Set(ACTIVE_OUR_ENTRIES);
+// '개인'은 팀이 아니므로 팀 이름으로는 맞추지 않는다 (개인 출전 선수는 이름으로만 우리 팀에 든다)
+let ACTIVE_OUR_TEAMS = new Set(ACTIVE_OUR_ENTRIES.filter(e => !isIndividualTeam(e)));
 
 function reloadUserTeamConfig() {
   USER_TEAM_CFG = getUserTeamConfig(ACTIVE_COMP_ID, ACTIVE_COMP.ourTeams || []);
   ACTIVE_OUR_ENTRIES = USER_TEAM_CFG.entries.length > 0 ? USER_TEAM_CFG.entries : (ACTIVE_COMP.ourTeams || []);
-  ACTIVE_OUR_TEAMS = new Set(ACTIVE_OUR_ENTRIES);
+  ACTIVE_OUR_TEAMS = new Set(ACTIVE_OUR_ENTRIES.filter(e => !isIndividualTeam(e)));
 }
 
 function hasSavedLocalTeamConfig() {
@@ -43,7 +45,7 @@ function hasSavedLocalTeamConfig() {
 
 function isOurEntry(entry) {
   if (!entry) return false;
-  return ACTIVE_OUR_TEAMS.has(entry.team) || ACTIVE_OUR_TEAMS.has(entry.name);
+  return (!isIndividualTeam(entry.team) && ACTIVE_OUR_TEAMS.has(entry.team)) || ACTIVE_OUR_TEAMS.has(entry.name);
 }
 import { 
   subscribeLiveStatus, subscribeRosterDoc, fetchLiveStatus, getDefaultLiveStatus, getInitialLiveStatus,
@@ -51,7 +53,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261201v5";
+} from "./live-service.js?v=20261208v1";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -1029,7 +1031,7 @@ function renderRacesList(races, breaks = []) {
       }
 
       // 우리 팀 하이라이트 클래스 결정
-      const hasMongkku = entries.some(e => e.team === '거제몽꾸' || (ACTIVE_COMP_ID !== 'geoje-2026' && ACTIVE_OUR_TEAMS.has(e.team)));
+      const hasMongkku = entries.some(e => e.team === '거제몽꾸' || (ACTIVE_COMP_ID !== 'geoje-2026' && isOurEntry(e)));
       const hasYareu = entries.some(e => e.team === '거제야르');
       let cellClass = 'rc-lane-cell';
       if (hasMongkku) cellClass += ' team-mongkku';
@@ -1131,7 +1133,16 @@ function renderRacesList(races, breaks = []) {
     elRacesContainer.innerHTML = `<div class="loading-placeholder" style="line-height:1.7;"><strong style="font-size:15px;color:#334155;">자료 없음</strong><br/>${escapeHtml(ACTIVE_COMP.shortTitle)} 대진표가 아직 발표되지 않았습니다. 연맹이 발표하면 여기에 올립니다.</div>`;
     return;
   }
-  elRacesContainer.innerHTML = (html + finishAllCardHtml) || '<div class="loading-placeholder">검색 조건에 맞는 경기가 없습니다.</div>';
+  elRacesContainer.innerHTML = schedulePreviewBannerHtml() + ((html + finishAllCardHtml) || '<div class="loading-placeholder">검색 조건에 맞는 경기가 없습니다.</div>');
+}
+
+// 공식 발표 전 예상 대진표라는 안내 띠 (대회 설정 schedulePreview 가 있을 때만)
+function schedulePreviewBannerHtml() {
+  const p = ACTIVE_COMP.schedulePreview;
+  if (!p) return '';
+  return `<div class="schedule-preview-banner" role="note" style="margin:0 0 12px; padding:10px 14px; border:1px solid #fcd34d; border-left:4px solid #f59e0b; background:#fffbeb; border-radius:10px; font-size:12.5px; line-height:1.6; color:#78350f;">
+    <strong style="display:inline-block; margin-right:6px; padding:1px 7px; border-radius:4px; background:#f59e0b; color:#fff; font-size:11.5px;">${escapeHtml(p.label || '예상 대진표')}</strong>${escapeHtml(p.text || '')}
+  </div>`;
 }
 
 function formatStudentClickable(name) {
@@ -1156,7 +1167,7 @@ function doesRaceMatchQuery(race, laneDataByNo, rawQuery) {
   if (!q) return true;
   if (q === '우리팀 전체' || q === '우리팀') {
     return Object.values(laneDataByNo).flat().some(
-      item => ACTIVE_OUR_TEAMS.has(item.team)
+      item => isOurEntry(item)
     );
   }
   const cleanQ = q.replace(/^#/, '');
@@ -1187,7 +1198,7 @@ function renderSwimmerSuggestions(filterText = '') {
       : [
           { name: '거제야르', team: '거제야르', isTeam: true }
         ])
-    : (ACTIVE_COMP.ourTeams || []).map(t => ({ name: t, team: t, isTeam: true }));
+    : (ACTIVE_COMP.ourTeams || []).filter(t => !isIndividualTeam(t)).map(t => ({ name: t, team: t, isTeam: true }));
   const matchedTeams = teamPresets.filter(t => !q || t.name.toLowerCase().includes(q));
 
   let swimmers;
@@ -1200,7 +1211,7 @@ function renderSwimmerSuggestions(filterText = '') {
     for (const r of (currentRaces || [])) {
       if (r.is_relay) continue;
       for (const l of (r.lanes || [])) {
-        if (ACTIVE_OUR_TEAMS.has(l.team) && l.name && !swMap.has(l.name)) {
+        if (isOurEntry(l) && l.name && !swMap.has(l.name)) {
           swMap.set(l.name, { name: l.name, team: l.team });
         }
       }
@@ -1226,7 +1237,7 @@ function renderSwimmerSuggestions(filterText = '') {
 
   elSwimmerSuggestDropdown.innerHTML = `
     <div class="suggest-header">
-      <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> 우리 팀(${ACTIVE_COMP.ourTeams.join('·')}) 및 선수 추천 (${filteredSwimmers.length}명)</span>
+      <span><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg> ${(ACTIVE_COMP.ourTeams || []).length ? `우리 팀(${ACTIVE_COMP.ourTeams.join('·')}) 및 ` : '내 '}선수 추천 (${filteredSwimmers.length}명)</span>
       <div class="suggest-header-right">
         <span style="font-weight:600; font-size:10.5px;">클릭 시 해당 팀·선수 필터</span>
         <button type="button" class="btn-close-suggest" data-action="close-suggest" title="추천 창 닫기">✕ 닫기</button>
@@ -1512,7 +1523,7 @@ async function downloadScheduleImage() {
         { label: '휴식', bg: '#dcfce7', border: '#10b981', text: '#065f46' }
       ]
     : [
-        ...(ACTIVE_COMP.ourTeams || []).map(t => ({ label: t, bg: '#ffedd5', border: '#f97316', text: '#9a3412' })),
+        ...(ACTIVE_COMP.ourTeams || []).filter(t => !isIndividualTeam(t)).map(t => ({ label: t, bg: '#ffedd5', border: '#f97316', text: '#9a3412' })),
         { label: '휴식', bg: '#dcfce7', border: '#10b981', text: '#065f46' }
       ];
   let legX = padX + cardW - 8;
@@ -1687,7 +1698,7 @@ async function downloadScheduleImage() {
       const laneY = lanesAreaTop + rowIdx * (singleLaneH + laneGap);
       const laneH = singleLaneH;
       const entries = laneDataByNo[laneNo] || [];
-      const hasMongkku = entries.some(e => e.team === '거제몽꾸' || (ACTIVE_COMP_ID !== 'geoje-2026' && ACTIVE_OUR_TEAMS.has(e.team)));
+      const hasMongkku = entries.some(e => e.team === '거제몽꾸' || (ACTIVE_COMP_ID !== 'geoje-2026' && isOurEntry(e)));
       const hasYareu = entries.some(e => e.team === '거제야르');
 
       drawRoundedRect(ctx, lx, laneY, singleLaneW, laneH, 5);

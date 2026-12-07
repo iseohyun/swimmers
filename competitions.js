@@ -8,10 +8,13 @@ export const ACTIVE_COMPETITION_STORAGE_KEY = "swimmers_active_competition_id";
 
 export const COMPETITIONS = [
   {
-    // 대진표 발표 전: 요강·모집서·접수현황만 있음. 대진표가 나오면 races-data 에 자료를 넣고 hasLiveSchedule 등을 켠다.
+    // 연맹 대진표 발표 전: 참가신청 명단으로 만든 예상 대진표(races-data-gyeongnam.js)를 보여 준다.
+    // 공식 대진표가 나오면 그 자료로 바꾸고 schedulePreview 를 지운다.
     id: "gyeongnam-2026",
+    combinedProgress: true,   // 학생부·성인부 진행요약을 대회요강 > 진행요약(통합분석) 하나로 — 전체/성인부/학생부 선택
     defaultView: "recruit-form",               // 이 대회를 열 때 첫 화면 (대진표 전이라 모집서 작성)
-    newMenus: ["recruit-form", "prospectus"],  // 사이드바 NEW 배지 (한 번 열어 보면 사라짐)
+    newMenus: ["recruit-form", "prospectus", "student-live", "adult-live", "progress-summary"],  // 사이드바 NEW 배지 (한 번 열어 보면 사라짐)
+    newMenusRev: "1207",   // 12.7 참가비 공지·예상 대진표 — 바꾸면 배지가 다시 뜬다
     shortTitle: "경남연맹회장배 2026",
     subtitle: "전국 마스터즈 수영대회",
     fullTitle: "2026 경남수영연맹 회장배 전국 마스터즈 수영대회",
@@ -21,10 +24,8 @@ export const COMPETITIONS = [
     venue: "창원실내수영장",
     host: "경상남도수영연맹",
     organizer: "경상남도수영연맹",
-    ourTeams: ["개인"],
-    teamBadgeColors: {
-      "개인": "primary"
-    },
+    ourTeams: [],   // 개인 출전 대회 — '개인'은 팀이 아니므로 우리 팀 기본값 없음 (각자 이름을 등록)
+    teamBadgeColors: {},
     divisionDateLabels: {
       student: "",
       adult: ""
@@ -35,8 +36,19 @@ export const COMPETITIONS = [
     hasProspectus: true,
     hasCoachMeeting: false,
     hasLiveSchedule: {
-      student: false,
-      adult: false
+      student: true,
+      adult: true
+    },
+    // 예상 대진표 안내 (대진표 화면 위 띠). 공식 대진표가 나오면 null 로 바꾼다.
+    schedulePreview: {
+      label: "예상 대진표",
+      text: "연맹 대진표 발표 전, 12. 7 받은 참가신청 명단으로 만든 예상안입니다. 지난 대회처럼 학생부를 먼저 모두 치르고 이어서 일반부를 치른다고 보고, 부마다 요강 경기순서(핀자유형100 일반부 → 자유형50 → 배영50 → 계영200 → 접영50 → 평영50 → 혼계영200)대로 세웠고, 같은 그룹·성별·영법끼리 8레인씩 나눴습니다(-1, -2 …). 같은 팀은 가급적 다른 조로 뗐습니다. 단체전은 당일 명단 제출이라 자리만 두었고, 예상 시각은 학생부 08:30 시작·개회식 20분 휴식·부산체육회장배 실제 진행 속도를 기준으로 했고, 일반부는 학생부가 끝난 뒤(약 13:14) 시작하는 것으로 잡았습니다. 실제 조·레인·시각은 연맹 발표와 다를 수 있습니다."
+    },
+    // 대진표는 공개 저장소가 아니라 Firestore(competition_brackets/<대회>_<부>)에 실명으로 둔다.
+    // revs 는 부별 판 이름: 기기에 같은 판이 있으면 DB 를 읽지 않는다. 새 판(확정 대진표 등)을 올렸을 때만 바꾼다.
+    bracketDb: {
+      collection: "competition_brackets",
+      revs: { student: "preview-1208", adult: "preview-1208" }
     },
     hasEntryAnalysis: {
       student: false,
@@ -145,6 +157,7 @@ export const COMPETITIONS = [
   },
   {
     id: "busan-2026",
+    combinedProgress: true,   // 학생부·성인부 진행요약을 대회요강 > 진행요약(통합분석) 하나로 — 전체/성인부/학생부 선택
     shortTitle: "부산체육회장배 2026",
     subtitle: "제4회 전국 생활체육 수영대회",
     fullTitle: "제4회 부산광역시체육회장배 전국 생활체육 수영대회",
