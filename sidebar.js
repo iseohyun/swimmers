@@ -11,8 +11,8 @@ import {
   getCompetitionById,
   getRacesDataUrl,
   setActiveCompetitionId
-} from "./competitions.js?v=20261218v4";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261218v4";
+} from "./competitions.js?v=20261218v5";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261218v5";
 import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261208v2";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";

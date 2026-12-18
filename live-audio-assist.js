@@ -3,7 +3,9 @@
 //
 // 노트북 마이크로 수영장 소리를 듣는다.
 //   1) 출발 부저 감지: 마이크 소리의 주파수를 보고 '삐-' 소리(0.35~2.5초 이어지는 고른 음)를 찾는다.
-//      대회장마다 부저 음이 달라서, 부저가 울린 직후 [방금 소리가 부저]를 누르면 그 음을 배워 그 음만 본다.
+//      대회장마다 부저 음이 달라서, 부저가 울린 직후 [방금 소리가 부저]를 누르면 그 음(두 음까지)을 배워 그 음만 본다.
+//      배우기 전에는 목소리에도 걸리므로(부산 녹음에서 분당 2번) '부저 비슷한 소리'로 알리기만 하고 넘기지 않는다.
+//      패널의 '지금 소리' 줄에 가장 센 음과 배운 음별 세기가 보여, 왜 걸렸는지·안 걸렸는지 볼 수 있다.
 //   2) 안내 방송 확인: 크롬 음성 인식(Web Speech, ko-KR)이 받아 적은 글에서 부저 전 45초 안의 안내
 //      ("남자 일반부 5그룹 핀자유형 100미터 결승 1조", "101번 1조" …)를 찾아 대진표의 다음 경기들과 맞춰 본다.
 //   3) 순서 넘기기: 부저가 울리면 다음 경기를 시작한다. 안내가 다른 경기(건너뜀 등)를 분명히 가리키면 그 경기로,
@@ -13,7 +15,8 @@
 //      분명히 가리키면 바로잡는다. [whisper로 확인] 버튼으로 손으로도 보낼 수 있다.
 //
 // 의존: 없음 (Firestore 는 REST 로 쓴다). live-schedule.js 가 createAudioAssist() 로 만들고 콜백을 넘긴다.
-// 내보내기: createAudioAssist, parseAnnouncements, scoreAnnouncement, raceFeatures (시험용)
+// 내보내기: createAudioAssist, parseAnnouncements, scoreAnnouncement, raceFeatures, koreanToInt (시험용),
+//           BUZZER, frameFeatures, toneRatio, createBuzzerDetector (부저 감지 — 시험대도 같은 코드를 쓴다)
 // ==========================================================================
 
 const PROJECT_ID = "gmdc-swim-records";
@@ -26,9 +29,6 @@ const RING_SEC = 70;              // 녹음 보관 길이
 const CLIP_BEFORE_SEC = 45;       // 부저 전 몇 초를 확인하나 (부산 녹음 시험에서 45초가 가장 잘 맞음)
 const CLIP_AFTER_SEC = 1.5;
 const SPEECH_SETTLE_MS = 1800;    // 부저 뒤 음성 인식 마지막 문장이 들어올 때까지 기다림
-const MIN_TONE_SEC = 0.35;
-const MAX_TONE_SEC = 2.5;
-const REFRACTORY_MS = 8000;       // 부저 한 번에 한 번만 (끝음·울림 무시)
 const WHISPER_TIMEOUT_MS = 90000;
 const CONFIDENT_SCORE = 3;
 const CONFIDENT_GAP = 1.5;
@@ -271,6 +271,253 @@ async function fsGet(docId) {
 }
 
 // ---------------------------------------------------------------------------
+// 부저 감지 (순수 계산 — 브라우저와 시험대가 같은 코드를 쓴다)
+//
+// 부산 녹음 10.2시간(출발음 298번)에 돌려 본 결과 (2026-12-18, scratchpad buzzer 시험대):
+//   · 배운 음 없이 '가장 센 고른 음'만 보면 헛감지 1232번(분당 2번) — 해설·안내 목소리에 다 걸린다.
+//   · 부저의 두 음(890+1023Hz)을 함께 보면 헛감지 9번, 한 음만 보면 508번.
+//   · 한 음만 배웠을 때는 '그 음이 가장 센 음이고 ±6Hz 안에 고정'이어야 21번으로 준다.
+// → 부저 음을 배우기 전에는 넘기지 않고 '부저 비슷한 소리'로 알리기만 한다.
+//   [방금 소리가 부저](learn)는 부저 298번 직후에 눌러 보면 맞게 277 · 엉뚱 18 · 못 배움 3 (두 음 245).
+//   집에서 목소리 직후에 누르면 28번 중 27번은 목소리를 배운다 → 배운 음을 기록에 보여 주고 [지우기]로 되돌린다.
+// ---------------------------------------------------------------------------
+export const BUZZER = {
+  MIN_SEC: 0.35, MAX_SEC: 2.5,
+  REFRACTORY_MS: 8000,          // 부저 한 번에 한 번만 (끝음·울림 무시)
+  GAP_FRAMES: 2,                // 2프레임까지 끊겨도 이어 본다
+  GENERIC_RATIO: 30,            // 배운 음이 없을 때: 가장 센 음이 300~4000Hz 중앙값의 30배 (알리기만)
+  GENERIC_DRIFT_HZ: 40,
+  LEARNED_RATIO: 18,            // 배운 음: 각 음이 중앙값의 18배
+  LEARNED_WIN_HZ: 15,
+  SINGLE_HOLD_HZ: 6,            // 한 음만 배웠을 때: 가장 센 음이 그 음 ±6Hz
+  CAL_WINDOW_MS: 6000,          // [방금 소리가 부저]: 최근 6초
+  CAL_MIN_FRAMES: 3,
+  CAL_MIN_SEC: 0.45,            // 배울 소리는 0.45초 이상 (안내 목소리의 짧은 고른 조각을 거른다)
+  CAL_MAX_SEC: 3,
+  CAL_MIN_STEADY_SHARE: 0.6,    // 배울 소리: 프레임의 60% 이상이 가운데 주파수 ±3Hz 안 (부저는 고정음, 목소리는 흔들림)
+  CAL_STEADY_WEIGHT: 4,         // 후보 점수 = 프레임 수 × (평균 세기)^CAL_LOUDNESS_WEIGHT × (고른 비율)^CAL_STEADY_WEIGHT
+  CAL_LOUDNESS_WEIGHT: 0,       //   세기는 빼고 길이·고른 정도로 고른다 (가까운 안내 목소리가 더 세서 부저를 이기던 문제)
+  CAL_MAX_PEAKS: 5,             // 중앙값 스펙트럼의 18배 넘는 봉우리가 이보다 많으면 목소리·음악으로 본다
+  CAL_SECOND_SHARE: 0.25,       // 둘째 음은 첫 음 세기의 25% 이상 · 50Hz 이상 떨어져야
+  CAL_SECOND_PRESENCE: 0.4,     //   그리고 같은 묶음 프레임의 40% 이상에서 18배를 넘고
+  CAL_SECOND_STEADY: 0.4,       //   그 가운데 40% 이상이 ±3Hz 안 (부저와 겹친 목소리 배음 거르기)
+  CAL_SECOND_MIN_GAP_HZ: 50
+};
+const PEAK_LO_HZ = 400, PEAK_HI_HZ = 2500, MED_LO_HZ = 300, MED_HI_HZ = 4000;
+
+const dbToRatio = d => Math.pow(10, d / 20);
+
+/** AnalyserNode.getFloatFrequencyData 한 프레임(dB) → 중앙값·가장 센 음·보간 주파수·400~2500Hz 칸별 배수 */
+export function frameFeatures(db, binHz) {
+  const lo = Math.max(1, Math.floor(MED_LO_HZ / binHz)), hi = Math.min(db.length - 2, Math.ceil(MED_HI_HZ / binHz));
+  const sorted = Float32Array.from(db.subarray ? db.subarray(lo, hi + 1) : db.slice(lo, hi + 1)).sort();
+  const medDb = sorted[Math.floor(sorted.length / 2)];
+  const plo = Math.floor(PEAK_LO_HZ / binHz), phi = Math.min(db.length - 2, Math.ceil(PEAK_HI_HZ / binHz));
+  let bi = plo;
+  for (let i = plo + 1; i <= phi; i++) if (db[i] > db[bi]) bi = i;
+  const ok = Number.isFinite(medDb) && Number.isFinite(db[bi]);
+  const a = db[bi - 1], b = db[bi], c = db[bi + 1], den = a - 2 * b + c;
+  let p = Math.abs(den) > 1e-9 ? 0.5 * (a - c) / den : 0;
+  if (!Number.isFinite(p)) p = 0;
+  p = Math.max(-0.5, Math.min(0.5, p));
+  const rel = new Float32Array(phi - plo + 1);
+  if (ok) for (let i = plo; i <= phi; i++) rel[i - plo] = dbToRatio(db[i] - medDb);
+  return { medDb, peakHz: bi * binHz, fint: (bi + p) * binHz, ratio: ok ? dbToRatio(db[bi] - medDb) : 0, rel, plo };
+}
+
+/** 배운 음 fz 근처(±LEARNED_WIN_HZ)에서 가장 센 칸의 세기 (중앙값 배수) */
+export function toneRatio(db, binHz, medDb, fz) {
+  const lo = Math.max(0, Math.floor((fz - BUZZER.LEARNED_WIN_HZ) / binHz)), hi = Math.min(db.length - 1, Math.ceil((fz + BUZZER.LEARNED_WIN_HZ) / binHz));
+  let m = -Infinity;
+  for (let i = lo; i <= hi; i++) if (db[i] > m) m = db[i];
+  return Number.isFinite(m) && Number.isFinite(medDb) ? dbToRatio(m - medDb) : 0;
+}
+
+/**
+ * 부저 감지기. push(dB 프레임, 시각ms, 프레임 길이초) 를 부르면, 조건에 맞는 소리가 끝날 때 한 번 결과를 준다:
+ *   { at, dur, kind: "learned"|"generic", hz, spread, ratio }
+ *   kind "generic" = 배운 음이 없는 상태에서 들은 '부저 비슷한 소리' (넘기지 않고 알리기만 할 것)
+ * learn(시각ms) = [방금 소리가 부저], meter(시각ms) = 화면에 보일 지금 소리 수치.
+ */
+export function createBuzzerDetector(binHz, tones = null) {
+  const d = { tones: normTones(tones), hist: [], tone: null, lastAt: -Infinity };
+
+  function push(db, nowMs, frameSec) {
+    const f = frameFeatures(db, binHz);
+    const learned = d.tones;
+    let on, kind, r, toneRatios = null;
+    if (learned) {
+      kind = "learned";
+      toneRatios = learned.map(fz => toneRatio(db, binHz, f.medDb, fz));
+      if (learned.length >= 2) {
+        r = Math.min(...toneRatios);
+        on = r > BUZZER.LEARNED_RATIO;
+      } else {
+        r = toneRatios[0];
+        on = r > BUZZER.LEARNED_RATIO && Math.abs(f.fint - learned[0]) < BUZZER.SINGLE_HOLD_HZ;
+      }
+    } else {
+      kind = "generic";
+      r = f.ratio;
+      on = r > BUZZER.GENERIC_RATIO && (!d.tone || Math.abs(f.peakHz - d.tone.freq) < BUZZER.GENERIC_DRIFT_HZ);
+    }
+    d.hist.push({ t: nowMs, ratio: f.ratio, peakHz: f.peakHz, fint: f.fint, rel: f.rel, plo: f.plo, toneRatios });
+    while (d.hist.length && d.hist[0].t < nowMs - BUZZER.CAL_WINDOW_MS - 1000) d.hist.shift();
+
+    if (on) {
+      if (!d.tone) d.tone = { start: nowMs - frameSec * 1000, gap: 0, freq: f.peakHz, kind, n: 0, maxR: 0, fsum: 0, fmin: Infinity, fmax: -Infinity };
+      const t = d.tone;
+      t.gap = 0; t.n++; t.maxR = Math.max(t.maxR, r); t.fsum += f.fint;
+      t.fmin = Math.min(t.fmin, f.fint); t.fmax = Math.max(t.fmax, f.fint);
+      return null;
+    }
+    if (!d.tone) return null;
+    d.tone.gap++;
+    if (d.tone.gap <= BUZZER.GAP_FRAMES) return null;
+    const t = d.tone;
+    d.tone = null;
+    const dur = (nowMs - t.start) / 1000 - t.gap * frameSec;
+    if (dur < BUZZER.MIN_SEC || dur > BUZZER.MAX_SEC) return null;
+    if (t.start - d.lastAt <= BUZZER.REFRACTORY_MS) return null;
+    d.lastAt = t.start;
+    return { at: t.start, dur, kind: t.kind, hz: t.fsum / t.n, spread: t.fmax - t.fmin, ratio: t.maxR };
+  }
+
+  /**
+   * 최근 6초 → 배울 음 (두 개까지). 실패하면 { error, seen }
+   *   1) 칸(±1칸)마다 '중앙값 18배 넘는 센 음'이 이어진 묶음(3프레임~3초)을 모은다
+   *      (대회장은 늘 시끄러워 '고른 음 프레임'만으로 자르면 묶음이 몇 초씩 이어진다 → 칸마다 본다)
+   *   2) 0.45초 이상이고 프레임의 60% 이상이 가운데 주파수 ±3Hz 안인(부저처럼 고른) 묶음 가운데
+   *      '프레임 수 × 고른 비율⁴'이 가장 큰 것을 고른다. 세기는 보지 않는다 — 마이크 가까운 안내 목소리가 부저보다 세서
+   *      세기 합으로 고르면 부산 298번 중 92번을 목소리로 배웠다 (지금 18번)
+   *   3) 그 묶음 프레임들의 칸별 중앙값 스펙트럼에서 첫 음 = 묶음 근처(±3칸) 봉우리, 둘째 음 = 첫 음과 50Hz 이상 떨어지고
+   *      세기가 25% 이상이며 같은 프레임들에서도 이어진(40% 이상 · 그중 40% 이상 ±3Hz) 가장 센 봉우리
+   */
+  function learn(nowMs, debug = false) {
+    const frames = d.hist.filter(h => h.t > nowMs - BUZZER.CAL_WINDOW_MS);
+    const K = frames.length;
+    if (K < BUZZER.CAL_MIN_FRAMES) return { error: "마이크를 켠 지 얼마 안 되어 들은 소리가 없습니다." };
+    const n = frames[0].rel.length, plo0 = frames[0].plo;
+    const frameSec = (frames[K - 1].t - frames[0].t) / 1000 / Math.max(1, K - 1);
+    // 칸 j(±1칸) 묶음 k0~k1 의 흔들림: 프레임마다 보간 주파수 · 세기(dB)
+    //   steadyShare = 가운데(중앙값) 주파수 ±3Hz 안에 든 프레임 비율 — 앞뒤 울림·끝음에 덜 휘둘린다
+    const steadiness = (j, k0, k1) => {
+      const fs_ = [];
+      let s = 0, s2 = 0;
+      for (let k = k0; k <= k1; k++) {
+        const r = frames[k].rel;
+        let m = j;
+        if (r[j - 1] > r[m]) m = j - 1;
+        if (r[j + 1] > r[m]) m = j + 1;
+        if (!(r[m] > BUZZER.LEARNED_RATIO)) continue;
+        const a = Math.log(r[m - 1] + 1e-12), b = Math.log(r[m] + 1e-12), c = Math.log(r[m + 1] + 1e-12), den = a - 2 * b + c;
+        const p = Math.abs(den) > 1e-9 ? Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / den)) : 0;
+        const lv = 20 * Math.log10(r[m]);
+        fs_.push((plo0 + m + p) * binHz); s += lv; s2 += lv * lv;
+      }
+      if (!fs_.length) return { spreadHz: Infinity, steadyShare: 0, levelStdDb: Infinity, hz: 0, n: 0 };
+      const sorted = fs_.slice().sort((x, y) => x - y), mid = sorted[Math.floor(sorted.length / 2)];
+      const mean = s / fs_.length;
+      return { spreadHz: sorted[sorted.length - 1] - sorted[0], steadyShare: fs_.filter(f => Math.abs(f - mid) <= 3).length / fs_.length,
+        levelStdDb: Math.sqrt(Math.max(0, s2 / fs_.length - mean * mean)), hz: mid, n: fs_.length };
+    };
+    const cands = [];
+    let sawLong = false;
+    for (let j = 2; j < n - 2; j++) {
+      let start = -1, last = -1, gap = 0, sum = 0;
+      const close = () => {
+        const len = last - start + 1;
+        if (len * frameSec > BUZZER.CAL_MAX_SEC) sawLong = true;
+        else if (len >= BUZZER.CAL_MIN_FRAMES) cands.push({ k0: start, k1: last, len, sum, durSec: len * frameSec, ...steadiness(j, start, last) });
+        start = -1; gap = 0; sum = 0;
+      };
+      for (let k = 0; k < K; k++) {
+        const r = frames[k].rel, v = Math.max(r[j - 1], r[j], r[j + 1]);
+        if (v > BUZZER.LEARNED_RATIO) { if (start < 0) start = k; last = k; gap = 0; sum += v; }
+        else if (start >= 0 && ++gap > BUZZER.GAP_FRAMES) close();
+      }
+      if (start >= 0) close();
+    }
+    const scoreOf = c => c.len * Math.pow(c.sum / c.len, BUZZER.CAL_LOUDNESS_WEIGHT) * Math.pow(c.steadyShare, BUZZER.CAL_STEADY_WEIGHT);
+    const strongest = list => list.reduce((x, y) => (!x || scoreOf(y) > scoreOf(x) ? y : x), null);
+    const steady = cands.filter(c => c.steadyShare >= BUZZER.CAL_MIN_STEADY_SHARE && c.durSec >= BUZZER.CAL_MIN_SEC);
+    const best = strongest(steady);
+    const dbg = debug ? { cands: cands.map(c => ({ hz: Math.round(c.hz), sum: Math.round(c.sum), steady: Math.round(c.steadyShare * 100), dur: Math.round(c.durSec * 100) / 100, t0: frames[c.k0].t })) } : {};
+    if (!best) {
+      const s = strongest(cands);
+      const seen = s ? { hz: Math.round(s.hz), steadyPct: Math.round(s.steadyShare * 100), spreadHz: Math.round(s.spreadHz * 10) / 10, durSec: Math.round(s.durSec * 100) / 100 } : null;
+      return { ...dbg, seen, error: s ? `가장 센 소리(${seen.hz}Hz)의 음 높이가 흔들려(고른 프레임 ${seen.steadyPct}%) 목소리처럼 보여 배우지 않았습니다. 부저가 울린 직후에 눌러 주세요.`
+        : sawLong ? "최근 6초의 센 음이 3초보다 길게 이어져(음악·기계음 등) 부저로 보지 않았습니다. 부저가 울린 직후에 눌러 주세요."
+        : "최근 6초 안에 부저처럼 고른 음이 없습니다. 부저가 울린 직후에 눌러 주세요." };
+    }
+    // 고른 묶음 프레임들의 칸별 중앙값 스펙트럼 → 봉우리들
+    const run = frames.slice(best.k0, best.k1 + 1);
+    const med = new Float32Array(n), col = new Float32Array(run.length);
+    for (let j = 0; j < n; j++) {
+      for (let k = 0; k < run.length; k++) col[k] = run[k].rel[j];
+      col.sort();
+      med[j] = col[Math.floor(run.length / 2)];
+    }
+    const peaks = [];
+    for (let j = 2; j < n - 2; j++) if (med[j] > BUZZER.LEARNED_RATIO && med[j] > med[j - 1] && med[j] >= med[j + 1]) peaks.push({ j, v: med[j] });
+    if (peaks.length > BUZZER.CAL_MAX_PEAKS) return { ...dbg, error: "목소리·음악처럼 여러 음이 섞인 소리라 배우지 않았습니다. 부저가 울린 직후에 눌러 주세요." };
+    peaks.sort((x, y) => y.v - x.v);
+    // 중앙값 스펙트럼 칸 j 의 보간 주파수 (봉우리 칸에서 부른다)
+    const hzOf = j => {
+      const a = Math.log(med[j - 1] + 1e-12), b = Math.log(med[j] + 1e-12), c = Math.log(med[j + 1] + 1e-12);
+      const den = a - 2 * b + c;
+      const p = Math.abs(den) > 1e-9 ? Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / den)) : 0;
+      return Math.round((plo0 + j + p) * binHz * 10) / 10;
+    };
+    // 고른 묶음이 봉우리 '옆 칸'일 수 있다 — 소리가 세면 옆 칸도 18배를 넘고, 그 칸의 보간은 끝(±0.5칸)에 걸린 채 고르게 보인다
+    // (합성 890Hz 를 873Hz 로 배우던 문제). 그래서 묶음 근처 ±3칸의 중앙값 스펙트럼 봉우리로 첫 음을 다시 잡는다.
+    const anchorJ = Math.round(best.hz / binHz) - plo0;
+    let mainJ = -1;
+    for (const p of peaks) if (Math.abs(p.j - anchorJ) <= 3 && (mainJ < 0 || p.v > med[mainJ])) mainJ = p.j;
+    const main = mainJ >= 0 ? hzOf(mainJ) : Math.round(best.hz * 10) / 10;
+    let mainV = 0;
+    if (mainJ >= 0) mainV = med[mainJ];
+    else for (let j = Math.max(0, anchorJ - 1); j <= Math.min(n - 1, anchorJ + 1); j++) mainV = Math.max(mainV, med[j]);
+    const tones = [main];
+    // 둘째 음: 첫 음과 50Hz 이상 떨어지고 세기가 첫 음의 25% 이상이며, 같은 프레임들에서도 이어진 가장 센 봉우리
+    //         (CAL_SECOND_PRESENCE · CAL_SECOND_STEADY — 부저와 겹친 안내 목소리 배음을 거른다)
+    for (const p of peaks) {
+      if (p.j === mainJ || Math.abs((plo0 + p.j) * binHz - main) < BUZZER.CAL_SECOND_MIN_GAP_HZ || p.v < mainV * BUZZER.CAL_SECOND_SHARE) continue;
+      const s2 = steadiness(p.j, best.k0, best.k1);
+      if (s2.steadyShare < BUZZER.CAL_SECOND_STEADY || s2.n < best.len * BUZZER.CAL_SECOND_PRESENCE) continue;
+      tones.push(hzOf(p.j));
+      break;
+    }
+    return { ...dbg, tones, frames: run.length, durSec: Math.round(best.durSec * 100) / 100, strength: Math.round(mainV),
+      steadyPct: Math.round(best.steadyShare * 100), spreadHz: Math.round(best.spreadHz * 10) / 10, levelStdDb: Math.round(best.levelStdDb * 10) / 10 };
+  }
+
+  /** 화면용: 최근 spanMs 동안 가장 센 음과 (배운 음이 있으면) 배운 음들의 가장 높은 세기 */
+  function meter(nowMs, spanMs = 700) {
+    let top = null, toneMax = d.tones ? d.tones.map(() => 0) : null;
+    for (let i = d.hist.length - 1; i >= 0 && d.hist[i].t >= nowMs - spanMs; i--) {
+      const h = d.hist[i];
+      if (!top || h.ratio > top.ratio) top = h;
+      if (toneMax && h.toneRatios) h.toneRatios.forEach((x, k) => { if (x > toneMax[k]) toneMax[k] = x; });
+    }
+    return top ? { hz: top.fint, ratio: top.ratio, toneMax } : null;
+  }
+
+  return {
+    push, learn, meter,
+    get tones() { return d.tones; },
+    setTones(t) { d.tones = normTones(t); d.tone = null; },
+    /** 손으로 부저를 알렸을 때: 그 앞뒤로 울린 같은 부저를 다시 알리지 않게 */
+    mark(atMs) { d.lastAt = Math.max(d.lastAt, atMs); },
+    reset() { d.hist = []; d.tone = null; }
+  };
+}
+function normTones(t) {
+  const arr = Array.isArray(t) ? t.map(Number).filter(x => Number.isFinite(x) && x > 0) : [];
+  return arr.length ? arr.slice(0, 2) : null;
+}
+
+// ---------------------------------------------------------------------------
 // 본체
 // ---------------------------------------------------------------------------
 /**
@@ -280,23 +527,28 @@ async function fsGet(docId) {
  *   canControl(): 관리자인가
  */
 export function createAudioAssist(o) {
-  const freqKey = `swimmers_buzzer_freqs_${o.compId}`;
+  const freqKey = `swimmers_buzzer_freqs_${o.compId}`;   // 배운 부저 음 {v:2, tones:[Hz…], at, durSec, steadyPct}
   const prefKey = `swimmers_audio_assist_prefs_${o.compId}`;
   const prefs = Object.assign({ autoAdvance: true, autoWhisper: true }, readJson(prefKey) || {});
+  // 예전(2026-12-18 이전) 방식은 [Hz…] 배열(25Hz 반올림, 가장 센 음 하나 위주)이라 목소리에도 걸렸다 → 버리고 다시 배우게 한다
+  const saved = readJson(freqKey);
+  let oldTones = Array.isArray(saved) && saved.length ? saved : null;   // 마이크를 처음 켤 때 한 번 알린다
+  if (oldTones) { try { localStorage.removeItem(freqKey); } catch (e) {} }
   const st = {
     on: false, stream: null, ctx: null, proc: null, analyser: null, srcRate: 48000,
     ring: new Int16Array(SR * RING_SEC), ringPos: 0, ringFilled: 0, resampleAcc: 0,
-    freqs: readJson(freqKey) || null,          // 배운 부저 음 [Hz, …]
-    toneStart: null, toneGap: 0, toneFreq: null, lastBuzzerAt: 0,
-    peakHist: [],                               // 최근 5초 프레임별 [ms, 최고 주파수, 비율]
+    tones: saved && saved.v === 2 && Array.isArray(saved.tones) && saved.tones.length ? saved.tones.map(Number).filter(Number.isFinite).slice(0, 2) : null,
+    det: null,                                  // createBuzzerDetector (마이크를 켤 때 만든다)
     level: 0,
     rec: null, recOn: false, recError: "", pieces: [],   // 음성 인식 조각 [{t, text}]
-    log: [], lastClip: null, workerSeenAt: null
+    log: [], lastClip: null, workerSeenAt: null, genericCount: 0
   };
+  if (st.tones && !st.tones.length) st.tones = null;
   let panel = null;
 
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function savePrefs() { try { localStorage.setItem(prefKey, JSON.stringify(prefs)); } catch (e) {} }
+  const tonesText = t => t.map(x => Math.round(x)).join(" + ");
 
   function addLog(msg, kind = "info") {
     const t = new Date();
@@ -334,10 +586,17 @@ export function createAudioAssist(o) {
     src.connect(st.proc);
     st.proc.connect(mute);
     mute.connect(st.ctx.destination);
+    st.det = createBuzzerDetector(st.srcRate / st.analyser.fftSize, st.tones);
     st.proc.onaudioprocess = ev => onAudio(ev.inputBuffer.getChannelData(0));
     st.on = true;
     startSpeech();
-    addLog(st.freqs ? `마이크 켬 · 배운 부저 음 ${st.freqs.map(f => Math.round(f)).join("+")}Hz 로 감지` : "마이크 켬 · 부저 음을 아직 배우지 않아 일반 감지(고른 음)로 시작합니다. 첫 부저 뒤 [방금 소리가 부저]를 눌러 주세요.");
+    if (oldTones) {
+      addLog(`예전 방식으로 배운 부저 음(${tonesText(oldTones)}Hz)은 목소리에도 걸려 지웠습니다. 첫 부저 직후 [방금 소리가 부저]로 다시 배워 주세요.`, "warn");
+      oldTones = null;
+    }
+    addLog(st.tones
+      ? `마이크 켬 · 배운 부저 음 ${tonesText(st.tones)}Hz 로 감지 (${st.tones.length >= 2 ? "두 음이 함께 울릴 때만" : "그 음이 가장 센 음이고 ±6Hz 안에 고정일 때만"})`
+      : "마이크 켬 · 부저 음을 아직 배우지 않았습니다. 배우기 전에는 부저 비슷한 소리를 알리기만 하고 넘기지 않습니다. 첫 부저 직후 [방금 소리가 부저]를 눌러 주세요.");
     checkWorker();
   }
 
@@ -347,7 +606,7 @@ export function createAudioAssist(o) {
     try { st.stream && st.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
     try { st.ctx && st.ctx.close(); } catch (e) {}
     stopSpeech();
-    st.stream = st.ctx = st.proc = st.analyser = null;
+    st.stream = st.ctx = st.proc = st.analyser = st.det = null;
     addLog("마이크 끔");
   }
 
@@ -367,75 +626,61 @@ export function createAudioAssist(o) {
     }
     st.resampleAcc = x - (ch.length - 1);   // 다음 묶음에서 이어 읽을 자리
     st.level = st.level * 0.7 + peak * 0.3;
-    // 2) 주파수 검사
-    if (!st.analyser) return;
+    // 2) 주파수 검사 (createBuzzerDetector — 시험대와 같은 코드)
+    if (!st.analyser || !st.det) return;
     const n = st.analyser.frequencyBinCount;
     if (!freqBuf.data || freqBuf.data.length !== n) freqBuf.data = new Float32Array(n);
     st.analyser.getFloatFrequencyData(freqBuf.data);
-    analyseFrame(freqBuf.data, Date.now(), ch.length / st.srcRate);
+    const ev = st.det.push(freqBuf.data, Date.now(), ch.length / st.srcRate);
+    if (ev) onDetect(ev);
   }
 
-  function analyseFrame(db, nowMs, frameSec) {
-    const binHz = st.srcRate / st.analyser.fftSize;
-    const mag = i => Math.pow(10, db[i] / 20);
-    const lo = Math.floor(300 / binHz), hi = Math.ceil(4000 / binHz);
-    const vals = [];
-    for (let i = lo; i <= hi; i++) vals.push(mag(i));
-    vals.sort((a, b) => a - b);
-    const med = vals[Math.floor(vals.length / 2)] + 1e-9;
-    // 가장 센 음 (400~2500Hz: 휘슬(대개 2.5kHz 이상)과 사람 목소리는 고른 음이 아니라 덜 걸린다)
-    let best = 0, bestI = 0;
-    for (let i = Math.floor(400 / binHz); i <= Math.ceil(2500 / binHz); i++) { const m = mag(i); if (m > best) { best = m; bestI = i; } }
-    const peakHz = bestI * binHz, peakRatio = best / med;
-    st.peakHist.push([nowMs, peakHz, peakRatio]);
-    while (st.peakHist.length && st.peakHist[0][0] < nowMs - 6000) st.peakHist.shift();
-
-    let on;
-    if (st.freqs && st.freqs.length) {
-      on = st.freqs.every(fz => {
-        let m = 0;
-        for (let i = Math.floor((fz - 15) / binHz); i <= Math.ceil((fz + 15) / binHz); i++) m = Math.max(m, mag(i));
-        return m / med > 18;
-      });
-    } else {
-      on = peakRatio > 30 && (st.toneFreq == null || Math.abs(peakHz - st.toneFreq) < 40);
+  /** 감지기가 소리 하나를 알렸을 때. 배운 음이 없으면(generic) 알리기만 하고 넘기지 않는다. */
+  function onDetect(ev) {
+    const desc = `${Math.round(ev.hz)}Hz · ${Math.round(ev.ratio)}배 · ${ev.dur.toFixed(2)}초`;
+    if (ev.kind !== "learned") {
+      // 대회장에선 분당 두어 번 들릴 수 있어 한 줄로 모아 센다
+      const top = st.log[0];
+      st.genericCount = top && top.generic ? st.genericCount + 1 : 1;
+      const msg = `부저 비슷한 소리${st.genericCount > 1 ? ` ${st.genericCount}번` : ""} (마지막 ${desc}) — 부저 음을 배우기 전이라 넘기지 않습니다. 진짜 부저였다면 바로 [방금 소리가 부저]를 누르세요.`;
+      if (top && top.generic) { top.msg = msg; top.t = new Date(); renderPanel(); }
+      else { addLog(msg, "warn"); st.log[0].generic = true; }
+      return;
     }
-    if (on) {
-      if (st.toneStart == null) { st.toneStart = nowMs - frameSec * 1000; st.toneFreq = peakHz; }
-      st.toneGap = 0;
-    } else if (st.toneStart != null) {
-      st.toneGap++;
-      if (st.toneGap > 2) {                    // 2프레임까지 끊겨도 이어 본다
-        const dur = (nowMs - st.toneStart) / 1000 - st.toneGap * frameSec;
-        const startedAt = st.toneStart;
-        st.toneStart = null; st.toneFreq = null; st.toneGap = 0;
-        if (dur >= MIN_TONE_SEC && dur <= MAX_TONE_SEC && startedAt - st.lastBuzzerAt > REFRACTORY_MS) {
-          st.lastBuzzerAt = startedAt;
-          onBuzzer(startedAt, `소리 ${dur.toFixed(2)}초`);
-        }
-      }
-    }
+    onBuzzer(ev.at, `배운 음 ${tonesText(st.tones || [ev.hz])}Hz · 가장 셀 때 ${Math.round(ev.ratio)}배 · ${ev.dur.toFixed(2)}초`);
   }
 
-  /** 방금(최근 5초) 울린 소리를 부저 음으로 배운다 */
+  /** [방금 소리가 부저]: 최근 6초에서 부저 음을 배운다 (createBuzzerDetector.learn) */
   function calibrate() {
-    const now = Date.now();
-    const frames = st.peakHist.filter(([t, , r]) => t > now - 5000 && r > 12);
-    if (frames.length < 3) { addLog("최근 5초 안에 고른 음이 없습니다. 부저가 울린 직후에 눌러 주세요.", "error"); return; }
-    // 많이 나온 음(25Hz 묶음) 위에서부터 2개
-    const bins = new Map();
-    for (const [, hz, r] of frames) { const k = Math.round(hz / 25) * 25; bins.set(k, (bins.get(k) || 0) + r); }
-    const top = [...bins.entries()].sort((a, b) => b[1] - a[1]).map(([hz]) => hz);
-    const picked = [top[0]];
-    if (top[1] != null && Math.abs(top[1] - top[0]) > 60 && bins.get(top[1]) > bins.get(top[0]) * 0.4) picked.push(top[1]);
-    st.freqs = picked;
-    try { localStorage.setItem(freqKey, JSON.stringify(picked)); } catch (e) {}
-    addLog(`부저 음을 배웠습니다: ${picked.join(" + ")}Hz. 이제 이 음만 부저로 봅니다.`, "ok");
+    if (!st.on || !st.det) { addLog("마이크를 켠 뒤, 부저가 울린 직후에 눌러 주세요.", "error"); return; }
+    const r = st.det.learn(Date.now());
+    if (r.error) { addLog(`부저 음을 배우지 못했습니다: ${r.error}`, "error"); return; }
+    st.tones = r.tones;
+    st.det.setTones(r.tones);
+    st.det.mark(Date.now());   // 배운 그 부저의 끝자락을 새 음으로 다시 '부저 감지'하지 않게
+    try { localStorage.setItem(freqKey, JSON.stringify({ v: 2, tones: r.tones, at: new Date().toISOString(), durSec: r.durSec, steadyPct: r.steadyPct })); } catch (e) {}
+    const how = r.tones.length >= 2 ? "이제 두 음이 함께 울릴 때만 부저로 봅니다."
+      : "한 음만 배웠습니다 — 그 음이 가장 센 음이고 ±6Hz 안에 고정일 때만 부저로 봅니다. 다음 부저 때 '부저 감지'가 뜨는지 확인하세요.";
+    addLog(`부저 음을 배웠습니다: ${tonesText(r.tones)}Hz (${r.durSec}초 · 고른 프레임 ${r.steadyPct}%). ${how} 목소리를 잘못 배웠다면 [지우기]. 방금 부저로는 넘기지 않았으니 필요하면 [지금 부저(수동)].`, "ok");
   }
   function forgetCalibration() {
-    st.freqs = null;
+    st.tones = null;
+    if (st.det) st.det.setTones(null);
     try { localStorage.removeItem(freqKey); } catch (e) {}
-    addLog("배운 부저 음을 지웠습니다 (일반 감지로 돌아감).");
+    addLog("배운 부저 음을 지웠습니다. 다시 배우기 전에는 부저 비슷한 소리를 알리기만 하고 넘기지 않습니다.");
+  }
+
+  /** 패널 '지금 소리' 줄: 최근 0.7초에서 가장 센 음과 배운 음별 세기 (디버깅용) */
+  function meterText() {
+    if (!st.on || !st.det) return "지금 소리: 마이크 꺼짐";
+    const m = st.det.meter(Date.now());
+    if (!m) return "지금 소리: -";
+    const top = `가장 센 음 ${Math.round(m.hz)}Hz ${Math.round(m.ratio)}배`;
+    if (st.tones && m.toneMax) {
+      const each = st.tones.map((t, i) => `${Math.round(t)}Hz ${Math.round(m.toneMax[i])}배`).join(" · ");
+      return `지금 소리: ${top} │ 배운 음 ${each} (부저 기준: ${st.tones.length >= 2 ? "두 음 모두" : "가장 센 음 ±6Hz ·"} ${BUZZER.LEARNED_RATIO}배 넘게 ${BUZZER.MIN_SEC}초 이상)`;
+    }
+    return `지금 소리: ${top} (부저 비슷한 소리 기준: ${BUZZER.GENERIC_RATIO}배 넘게 ${BUZZER.MIN_SEC}~${BUZZER.MAX_SEC}초)`;
   }
 
   // ---- 크롬 음성 인식 ----
@@ -626,8 +871,9 @@ export function createAudioAssist(o) {
     body.innerHTML = `
       <div class="aa-row"><button type="button" data-aa="toggle" class="aa-btn ${st.on ? "is-on" : ""}">${st.on ? "■ 마이크 끄기" : "🎙 마이크 켜기"}</button>
         <span class="aa-level"><span style="width:${Math.min(100, Math.round(st.level * 300))}%"></span></span></div>
-      <div class="aa-row aa-small">부저 음: ${st.freqs ? `${st.freqs.join(" + ")}Hz (배움)` : "일반 감지"}
-        <button type="button" data-aa="calibrate" class="aa-link">방금 소리가 부저</button>${st.freqs ? `<button type="button" data-aa="forget" class="aa-link">지우기</button>` : ""}</div>
+      <div class="aa-row aa-small">부저 음: ${st.tones ? `<b>${tonesText(st.tones)}Hz</b> (배움 · ${st.tones.length >= 2 ? "두 음 함께" : "한 음"})` : `<b style="color:#b45309">아직 안 배움</b> — 비슷한 소리는 알리기만`}
+        <button type="button" data-aa="calibrate" class="aa-link">방금 소리가 부저</button>${st.tones ? `<button type="button" data-aa="forget" class="aa-link">지우기</button>` : ""}</div>
+      <div class="aa-row aa-small aa-meter" data-aa-meter>${esc(meterText())}</div>
       <div class="aa-row aa-small">음성 인식: ${st.recError ? `<b style="color:#b91c1c">${esc(st.recError)}</b>` : (st.recOn ? "듣는 중" : (st.on ? "다시 켜는 중" : "꺼짐"))}</div>
       <div class="aa-row aa-small aa-speech">${esc(lastSpeech || "(받아 적은 글 없음)")}</div>
       <div class="aa-row aa-small">whisper(집 PC): ${esc(worker)} <button type="button" data-aa="whisper" class="aa-link">마지막 부저 whisper로 확인</button></div>
@@ -651,6 +897,7 @@ export function createAudioAssist(o) {
       #audioAssistPanel .aa-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
       #audioAssistPanel .aa-small{font-size:12px;color:#334155}
       #audioAssistPanel .aa-speech{background:#f8fafc;border-radius:6px;padding:4px 6px;min-height:18px;color:#475569}
+      #audioAssistPanel .aa-meter{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#0f172a;background:#f1f5f9;border-radius:6px;padding:3px 6px}
       #audioAssistPanel .aa-btn{border:1px solid #0284c7;background:#0284c7;color:#fff;border-radius:8px;padding:5px 12px;font-weight:800;cursor:pointer}
       #audioAssistPanel .aa-btn.is-on{background:#dc2626;border-color:#dc2626}
       #audioAssistPanel .aa-link{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:2px 7px;font-size:11.5px;cursor:pointer}
@@ -673,7 +920,7 @@ export function createAudioAssist(o) {
       else if (a === "toggle") { st.on ? stop() : start(); }
       else if (a === "calibrate") calibrate();
       else if (a === "forget") forgetCalibration();
-      else if (a === "manual") { const t = Date.now(); st.lastBuzzerAt = t; onBuzzer(t, "수동"); }
+      else if (a === "manual") { const t = Date.now(); if (st.det) st.det.mark(t); onBuzzer(t, "수동"); }
       else if (a === "whisper") {
         // 마지막 부저의 녹음을 다시 보낸다. 부저를 아직 못 들었으면 지금까지 45초를 지금 경기 확인용으로 보낸다.
         let job = st.lastClip;
@@ -695,6 +942,8 @@ export function createAudioAssist(o) {
       const s = panel.querySelector(".aa-state");
       if (s) s.textContent = st.on ? (st.recError ? "듣는 중 (음성 인식 X)" : "듣는 중") : "꺼짐";
       panel.querySelector(".aa-head").style.background = st.on ? "#15803d" : "#0f172a";
+      const meterEl = panel.querySelector("[data-aa-meter]");
+      if (meterEl) meterEl.textContent = meterText();
       const bar = panel.querySelector(".aa-level span");
       if (bar) bar.style.width = `${Math.min(100, Math.round(st.level * 300))}%`;
     }, 300);
