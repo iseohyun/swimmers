@@ -11,8 +11,8 @@ import {
   getCompetitionById,
   getRacesDataUrl,
   setActiveCompetitionId
-} from "./competitions.js?v=20261218v3";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261218v3";
+} from "./competitions.js?v=20261218v4";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261218v4";
 import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261208v2";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
@@ -211,10 +211,6 @@ function buildSidebarMenuHTML(comp) {
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
           <span class="item-title">모집요강</span>${newBadgeHtml(comp, "prospectus")}
         </a>
-        <a href="#/${cid}/bracket" class="sidebar-item-link" id="navItem-bracket" data-view="bracket">
-          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>
-          <span class="item-title">대진표${comp.schedulePreview ? " (예상)" : ""}</span>${newBadgeHtml(comp, "bracket")}
-        </a>
         ${(comp.guideDocs || []).includes("ops-guide") ? `
         <a href="#/${cid}/ops-guide" class="sidebar-item-link" id="navItem-ops-guide" data-view="ops-guide">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
@@ -229,6 +225,10 @@ function buildSidebarMenuHTML(comp) {
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
           <span class="item-title">자리안내</span>${newBadgeHtml(comp, "seat-guide")}
         </a>` : ""}
+        <a href="#/${cid}/bracket" class="sidebar-item-link is-highlight" id="navItem-bracket" data-view="bracket">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>
+          <span class="item-title">대진표${comp.schedulePreview ? " (예상)" : ""}</span>${newBadgeHtml(comp, "bracket")}
+        </a>
         ${comp.combinedProgress ? `
         <a href="#/${cid}/progress-summary" class="sidebar-item-link" id="navItem-progress-summary" data-view="progress-summary">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>

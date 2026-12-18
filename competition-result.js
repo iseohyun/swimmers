@@ -6,9 +6,9 @@
 //    ('거제 외 대회 …' 구획: 기록 DB ocr_results_*, 실시간 진행 문서 live_status_*)이 따로 있고 renderAll() 이 고른다
 // ==========================================================================
 
-import { getRacesData, getBracketMeta } from "./races-data.js?v=20261218v3";
+import { getRacesData, getBracketMeta } from "./races-data.js?v=20261218v4";
 import { getDisplayPrefs, shortenFullTitle, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261218v3";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261218v4";
 import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261208v2";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
@@ -316,7 +316,7 @@ function renderTopNavigationHeader() {
   }
   if (breadcrumb) {
     breadcrumb.textContent = combined
-      ? `대회요강 > 진행요약 > ${PROGRESS_SCOPE_LABEL[progressScope] || "전체"}`
+      ? `대회요강 > 진행요약 > ${progressScopeLabel(progressScope) || "전체"}`
       : `대회결과 > ${currentDivision ==="student" ? "학생부" : "성인부"} > ${subLabel}`;
   }
 
@@ -5603,6 +5603,11 @@ function renderGenericNoDataCard(container, icon, title, desc) {
 
 // ---- 진행요약 범위: 진행요약을 합친 대회(combinedProgress)는 전체 / 성인부 / 학생부 중 고른다 ----
 const PROGRESS_SCOPE_LABEL = { all: "전체", adult: "성인부", student: "학생부" };
+/** 진행요약 범위 이름: 대회가 부 이름을 따로 정했으면 그 이름 (예: 경남은 성인부 대신 '일반부' — 대진표와 같게) */
+function progressScopeLabel(s) {
+  if (s === "all") return "전체";
+  return (ACTIVE_COMP.divisionLabels && ACTIVE_COMP.divisionLabels[s]) || PROGRESS_SCOPE_LABEL[s] || "";
+}
 
 function isCombinedProgress() {
   return Boolean(ACTIVE_COMP.combinedProgress) && currentSubTab === "progress" && ACTIVE_COMP_ID !== "geoje-2026";
@@ -5633,7 +5638,7 @@ function renderDynamicProgressSummary(container, scope = currentDivision) {
   if (!container) return;
   const items = racesOfScope(scope);
   const races = items.map(x => x.race);
-  const scopeLabel = PROGRESS_SCOPE_LABEL[scope] || "";
+  const scopeLabel = progressScopeLabel(scope);
   const showDiv = scope === "all";
   const totalRaces = races.length;
   const totalLanes = races.reduce((acc, r) => acc + (r.lanes ? r.lanes.length : 0), 0);
@@ -5664,7 +5669,7 @@ function renderDynamicProgressSummary(container, scope = currentDivision) {
         const names = (r.lanes || []).filter(l => OUR_TEAMS.has(String(l.team || "").trim())).map(l => `${l.lane}레인 ${l.name}`).join(", ");
         return `
           <tr>
-            <td style="text-align:center; font-weight:800; color:#0284c7;">${showDiv ? `${PROGRESS_SCOPE_LABEL[div]} ` : ""}#${r.race_index} (${escapeHtml(r.primary_match_no)})</td>
+            <td style="text-align:center; font-weight:800; color:#0284c7;">${showDiv ? `${progressScopeLabel(div)} ` : ""}#${r.race_index} (${escapeHtml(r.primary_match_no)})</td>
             <td style="font-weight:700;">${escapeHtml(r.title)}</td>
             <td style="font-weight:800; color:#c2410c;">${escapeHtml(names)}</td>
           </tr>
@@ -6099,6 +6104,7 @@ function plannedStartsOf(div, onDay = null) {
 
 /** 진행 그래프: 전체·성인부·학생부가 함께 보는 한 장 (범위를 바꿔도 같은 그래프) */
 function buildSharedProgressChartHtml() {
+  if (ACTIVE_COMP.singleSequence) return buildSequenceProgressChartHtml();
   const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
   const liveByDiv = { student: liveRowsOf("student").map(r => r.start), adult: liveRowsOf("adult").map(r => r.start) };
   // 두 부의 실제 기록이 서로 다른 날짜면(리허설 기록이 남은 경우) 가장 최근 날짜 것만 그린다 — 시간축이 며칠로 늘어나지 않게
@@ -6132,10 +6138,220 @@ function buildSharedProgressChartHtml() {
     <p style="margin:6px 0 0; font-size:12px; color:#64748b;">선은 시각별로 그 부의 경기가 몇 % 출발했는지 보여 줍니다. 파랑은 학생부, 주황은 성인부입니다.${plannedNote}${droppedOtherDay ? " 다른 날짜의 기록은 그리지 않았습니다." : ""}</p>`;
 }
 
+// ==========================================================================
+//  한 줄 순서 대회(singleSequence, 경남) 진행 그래프
+//  학생부·일반부가 종목마다 번갈아 진행되므로 대회 전체 경기를 한 선으로 그리고, 선의 구간마다 그때 진행 중인 경기의 부 색을 칠한다.
+//  실제 출발 기록만큼은 실선, 남은 경기는 마지막 실제 출발에서 대진표 예상 간격(+아직 안 한 예정 휴식)으로 이어 점선.
+//  휴식(개회식 등)은 노란 띠로, 아래에 부가 바뀌는 종목 덩어리별 시작 시각 표를 붙인다.
+// ==========================================================================
+const SEQ_DIV_COLOR = { student: "#0284c7", adult: "#f97316" };
+
+function shortBreakLabel(label) {
+  return String(label || "").split(" (")[0].trim() || "휴게";
+}
+
+/** 점 [{x, y, div}] 을 같은 색(div)이 이어지는 구간끼리 polyline 하나로 묶는다. div 는 그 점으로 들어오는 구간의 색 */
+function coloredPolylines(pts, attrsOf) {
+  const out = [];
+  let cur = null;
+  for (let j = 1; j < pts.length; j++) {
+    if (!cur || cur.div !== pts[j].div) {
+      if (cur) out.push(cur);
+      cur = { div: pts[j].div, pts: [pts[j - 1]] };
+    }
+    cur.pts.push(pts[j]);
+  }
+  if (cur) out.push(cur);
+  return out.map(seg => `<polyline points="${seg.pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(" ")}" fill="none" stroke-linejoin="round" ${attrsOf(seg.div)}/>`).join("");
+}
+
+/** 대회 전체 순서의 경기 [{race, div, planned(대진표 예상 출발 Date)}] 와 대진표 예정 휴식 */
+function sequencePlan() {
+  const items = racesOfScope("all");
+  const meta = getBracketMeta(ACTIVE_COMP_ID, "all") || getBracketMeta(ACTIVE_COMP_ID, "adult") || {};
+  const start = String(meta.start || ACTIVE_COMP.startTime || "08:30");
+  const [hh, mm] = start.split(":").map(Number);
+  const base = new Date(`${ACTIVE_COMP.sortDate || "2026-01-01"}T00:00:00`);
+  base.setHours(hh || 8, mm || 0, 0, 0);
+  const metaBreaks = (Array.isArray(meta.breaks) ? meta.breaks : []).filter(b => typeof b.o === "number");
+  const extraAt = off => metaBreaks.filter(b => b.o <= off).reduce((acc, b) => acc + (Number(b.sec) || 0), 0);
+  for (const x of items) {
+    const off = x.race.planned_offset_sec;
+    x.planned = typeof off === "number" ? new Date(base.getTime() + (off + extraAt(off)) * 1000) : null;
+  }
+  return { items, metaBreaks, start };
+}
+
+function buildSequenceProgressChartHtml() {
+  const { items, metaBreaks, start } = sequencePlan();
+  const N = items.length;
+  if (!N || items.some(x => !x.planned)) {
+    return `<p style="margin:0; color:#64748b; font-size:13px;">대진표에 예상 시각이 없어 그래프를 그릴 수 없습니다.</p>`;
+  }
+  const posOf = new Map(items.map((x, i) => [x.race.race_index, i]));      // race_index → 대회 순서 위치(0부터)
+  const live = liveProgressDocs.adult || liveProgressDocs.student || null;   // 두 부가 같은 진행 문서를 쓴다
+  const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const sLabel = progressScopeLabel("student"), aLabel = progressScopeLabel("adult");
+
+  // 실제 출발 기록 (가장 최근 날짜 것만 — 리허설 기록이 남아 시간축이 며칠로 늘어나지 않게)
+  let rows = ["student", "adult"].flatMap(liveRowsOf).filter(r => posOf.has(r.h.race_index));
+  let droppedOtherDay = false;
+  if (rows.length) {
+    const latestDay = dayKey(new Date(Math.max(...rows.map(r => r.start.getTime()))));
+    const kept = rows.filter(r => dayKey(r.start) === latestDay);
+    droppedOtherDay = kept.length !== rows.length;
+    rows = kept;
+  }
+  rows.sort((a, b) => posOf.get(a.h.race_index) - posOf.get(b.h.race_index));
+  const finished = Boolean(live && live.status === "finished");
+  const day = rows.length ? dayKey(rows[0].start) : null;
+
+  // 선의 점: {t, p(출발한 경기 수), div(그 점으로 들어오는 구간 = 그동안 진행한 경기의 부)}
+  const actual = [];
+  if (rows.length) {
+    actual.push({ t: rows[0].start.getTime(), p: posOf.get(rows[0].h.race_index), div: rows[0].div });
+    rows.forEach((r, i) => actual.push({ t: r.start.getTime(), p: posOf.get(r.h.race_index) + 1, div: i ? rows[i - 1].div : r.div }));
+  }
+
+  // 휴식 띠 [{from, to, label}]: 실제로 한 휴식은 진행 문서에서
+  const bands = [];
+  const liveBreaks = live && Array.isArray(live.breaks) ? live.breaks.filter(Boolean) : [];
+  for (const b of liveBreaks) {
+    if (!b.started_at) continue;
+    const from = new Date(b.started_at).getTime();
+    const to = b.finished_at ? new Date(b.finished_at).getTime()
+      : from + (Number(b.scheduled_duration_sec) || Number(b.duration_sec) || 1200) * 1000;
+    if (!day || dayKey(new Date(from)) === day) bands.push({ from, to, label: shortBreakLabel(b.label) });
+  }
+
+  // 남은 경기: 기록이 없으면 대진표 예상 그대로, 기록이 있으면 마지막 실제 출발에서 예상 간격으로 잇는다
+  const projected = [];
+  if (!rows.length) {
+    projected.push({ t: items[0].planned.getTime(), p: 0, div: items[0].div });
+    items.forEach((x, i) => projected.push({ t: x.planned.getTime(), p: i + 1, div: i ? items[i - 1].div : x.div }));
+    for (const b of metaBreaks) {
+      const next = items[(posOf.get(Number(b.after)) ?? -2) + 1];
+      if (next) bands.push({ from: next.planned.getTime() - (Number(b.sec) || 0) * 1000, to: next.planned.getTime(), label: shortBreakLabel(b.label) });
+    }
+  } else if (!finished) {
+    const lastRow = rows[rows.length - 1];
+    const pL = posOf.get(lastRow.h.race_index);
+    // 아직 안 한 예정 휴식: 진행 문서의 예정(scheduled) 휴식 + 진행 문서에 아직 없는 대진표 예정 휴식
+    const liveIds = new Set(liveBreaks.map(b => b.id));
+    const removed = new Set(Array.isArray(live && live.removed_scheduled_break_ids) ? live.removed_scheduled_break_ids : []);
+    const pending = [
+      ...liveBreaks.filter(b => b.state === "scheduled")
+        .map(b => ({ after: Number(b.after_race_index), sec: Number(b.duration_sec) || Number(b.scheduled_duration_sec) || 0, label: b.label })),
+      ...metaBreaks.filter(b => !liveIds.has(b.id || `sched_brk_${b.after}`) && !removed.has(b.id || `sched_brk_${b.after}`))
+        .map(b => ({ after: Number(b.after), sec: Number(b.sec) || 0, label: b.label }))
+    ];
+    const running = liveBreaks.find(b => b.state === "running" && b.started_at);
+    const runningEnd = running ? new Date(running.started_at).getTime() + (Number(running.scheduled_duration_sec) || Number(running.duration_sec) || 1200) * 1000 : 0;
+    const isToday = dayKey(new Date()) === day;
+    let t = lastRow.start.getTime();
+    if (pL < N - 1) projected.push({ t, p: pL + 1, div: lastRow.div });
+    for (let p = pL + 1; p < N; p++) {
+      t += Math.max(0, items[p].race.planned_offset_sec - items[p - 1].race.planned_offset_sec) * 1000;
+      for (const b of pending) {
+        if (b.sec > 0 && posOf.get(b.after) === p - 1) {
+          bands.push({ from: t, to: t + b.sec * 1000, label: shortBreakLabel(b.label) });
+          t += b.sec * 1000;
+        }
+      }
+      if (running && posOf.get(Number(running.after_race_index)) === p - 1) t = Math.max(t, runningEnd);
+      if (p === pL + 1 && isToday) t = Math.max(t, Date.now());   // 다음 경기는 아무리 빨라도 지금 이후
+      projected.push({ t, p: p + 1, div: items[p - 1].div });
+    }
+  }
+  const endPt = projected.length ? projected[projected.length - 1] : actual[actual.length - 1];
+  const endIsPlanned = projected.length > 0;
+
+  // ---- 그래프 ----
+  const allT = [...actual, ...projected].map(q => q.t).concat(bands.flatMap(b => [b.from, b.to]));
+  const h0 = new Date(Math.min(...allT)); h0.setMinutes(0, 0, 0);
+  const h1 = new Date(Math.max(...allT)); h1.setMinutes(0, 0, 0); h1.setHours(h1.getHours() + 1);
+  const W = 760, H = 300, L = 44, B = 32, T = 24, R = 16;
+  const X = t => L + (t - h0.getTime()) / (h1.getTime() - h0.getTime()) * (W - L - R);
+  const Y = p => H - B - (p / N) * (H - B - T);
+  const svg = [`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="시각별 대회 전체 경기 진행률 (${escapeHtml(sLabel)}·${escapeHtml(aLabel)} 색 구분)">`];
+  for (const b of bands) {
+    const x1 = X(b.from), x2 = Math.max(X(b.to), x1 + 2);
+    svg.push(`<rect x="${x1.toFixed(1)}" y="${T}" width="${(x2 - x1).toFixed(1)}" height="${H - B - T}" fill="#fef3c7"/>`
+      + `<text x="${((x1 + x2) / 2).toFixed(1)}" y="${T - 8}" font-size="11" font-weight="800" fill="#b45309" text-anchor="middle">${escapeHtml(b.label)}</text>`);
+  }
+  for (let t = h0.getTime(); t <= h1.getTime(); t += 3600000) {
+    const x = X(t).toFixed(1);
+    svg.push(`<line x1="${x}" y1="${T}" x2="${x}" y2="${H - B}" stroke="#e2e8f0"/><text x="${x}" y="${H - B + 18}" font-size="11" fill="#64748b" text-anchor="middle">${new Date(t).getHours()}시</text>`);
+  }
+  for (const pct of [0, 25, 50, 75, 100]) {
+    const y = Y(pct / 100 * N).toFixed(1);
+    svg.push(`<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" stroke="#e2e8f0"${pct % 50 ? ' stroke-dasharray="2 3"' : ""}/><text x="${L - 6}" y="${(+y + 4).toFixed(1)}" font-size="11" fill="#64748b" text-anchor="end">${pct}%</text>`);
+  }
+  const toXY = pts => pts.map(q => ({ x: X(q.t), y: Y(q.p), div: q.div }));
+  svg.push(coloredPolylines(toXY(projected), d => rows.length
+    ? `stroke="${SEQ_DIV_COLOR[d] || "#64748b"}" stroke-width="1.8" stroke-dasharray="5 4" stroke-opacity="0.6"`
+    : `stroke="${SEQ_DIV_COLOR[d] || "#64748b"}" stroke-width="2.4"`));
+  svg.push(coloredPolylines(toXY(actual), d => `stroke="${SEQ_DIV_COLOR[d] || "#64748b"}" stroke-width="2.8"`));
+  if (rows.length && !finished) {
+    const q = actual[actual.length - 1];
+    svg.push(`<circle cx="${X(q.t).toFixed(1)}" cy="${Y(q.p).toFixed(1)}" r="4.5" fill="${SEQ_DIV_COLOR[rows[rows.length - 1].div]}" stroke="#ffffff" stroke-width="2"/>`);
+  }
+  const endClock = fmtClock(new Date(endPt.t), false);
+  svg.push(`<text x="${X(endPt.t).toFixed(1)}" y="${(endPt.p >= N ? T - 8 : Y(endPt.p) - 8).toFixed(1)}" font-size="12" font-weight="800" fill="#0f172a" text-anchor="end">${endIsPlanned ? "예상 " : ""}${endClock} 마지막 경기</text>`);
+  svg.push("</svg>");
+
+  const swatch = (c, dashed) => `<i style="display:inline-block; width:18px; height:0; border-top:${dashed ? "2px dashed" : "3px solid"} ${c}; vertical-align:middle; margin-right:5px;"></i>`;
+  const legend = `<div style="display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:8px; font-size:12px; font-weight:700; color:#475569;">
+    <span>${swatch(SEQ_DIV_COLOR.student)}${escapeHtml(sLabel)}</span>
+    <span>${swatch(SEQ_DIV_COLOR.adult)}${escapeHtml(aLabel)}</span>
+    ${rows.length && projected.length ? `<span>${swatch("#94a3b8", true)}남은 경기 (예상)</span>` : ""}
+    ${bands.length ? `<span><i style="display:inline-block; width:12px; height:10px; background:#fef3c7; border:1px solid #fcd34d; vertical-align:middle; margin-right:5px;"></i>휴식</span>` : ""}
+  </div>`;
+  const breakNote = metaBreaks.map(b => `${shortBreakLabel(b.label)} ${Math.round((Number(b.sec) || 0) / 60)}분 휴식`).join(", ");
+  const stateNote = !rows.length
+    ? `아직 실제 기록이 없어 대진표 예상 시각(${escapeHtml(start)} 시작${breakNote ? `, ${escapeHtml(breakNote)} 가정` : ""})으로 그렸습니다. 마지막 경기 출발 예상 ${endClock}.`
+    : finished ? `마지막 경기 출발 ${endClock}.`
+    : `실선은 실제 출발, 점선은 남은 경기를 대진표 예상 간격으로 이은 것입니다. 마지막 경기 출발 예상 ${endClock}.`;
+  const caption = `<p style="margin:6px 0 0; font-size:12px; color:#64748b;">선은 대회 전체 ${N}경기 중 몇 %가 출발했는지 시각별로 보여 줍니다. ${escapeHtml(sLabel)}·${escapeHtml(aLabel)}가 종목마다 번갈아 진행되어 선 색이 번갈아 바뀝니다. ${stateNote}${droppedOtherDay ? " 다른 날짜의 기록은 그리지 않았습니다." : ""}</p>`;
+
+  // ---- 종목 덩어리(부가 바뀌는 곳)별 시작 시각 ----
+  const startAt = new Map();   // 순서 위치 → {t, actual}
+  rows.forEach(r => startAt.set(posOf.get(r.h.race_index), { t: r.start.getTime(), actual: true }));
+  projected.slice(1).forEach(q => { if (!startAt.has(q.p - 1)) startAt.set(q.p - 1, { t: q.t, actual: false }); });
+  const blocks = [];
+  items.forEach((x, i) => {
+    if (!blocks.length || blocks[blocks.length - 1].div !== x.div) blocks.push({ div: x.div, from: i, to: i, events: new Set() });
+    const bk = blocks[blocks.length - 1];
+    bk.to = i;
+    bk.events.add(`${x.race.stroke || ""} ${x.race.distance || ""}`.trim());
+  });
+  const tableRows = blocks.map((bk, i) => {
+    const st = startAt.get(bk.from);
+    const first = items[bk.from].race.primary_match_no, last = items[bk.to].race.primary_match_no;
+    return { t: st ? st.t : 0, html: `<tr>
+      <td style="text-align:center; font-weight:700;">${i + 1}</td>
+      <td style="text-align:center; font-weight:800; color:${SEQ_DIV_COLOR[bk.div]};">${escapeHtml(progressScopeLabel(bk.div))}</td>
+      <td style="font-weight:700;">${escapeHtml([...bk.events].join(" · "))}</td>
+      <td style="text-align:center; font-variant-numeric:tabular-nums;">${escapeHtml(first)}${bk.to > bk.from ? ` ~ ${escapeHtml(last)}` : ""}</td>
+      <td style="text-align:center;">${bk.to - bk.from + 1}</td>
+      <td style="text-align:center; font-variant-numeric:tabular-nums; ${st && st.actual ? "font-weight:800; color:#0f172a;" : "color:#64748b;"}">${st ? `${fmtClock(new Date(st.t), false)}${st.actual ? "" : " 예상"}` : "-"}</td></tr>` };
+  }).concat(bands.map(b => ({ t: b.from, html: `<tr style="background:#fffbeb;">
+      <td></td><td colspan="4" style="font-weight:800; color:#b45309;">${escapeHtml(b.label)} (휴식 ${Math.max(1, Math.round((b.to - b.from) / 60000))}분)</td>
+      <td style="text-align:center; font-variant-numeric:tabular-nums; color:#b45309;">${fmtClock(new Date(b.from), false)}</td></tr>` })))
+    .sort((a, b) => a.t - b.t).map(r => r.html).join("");
+  const table = `<h4 style="margin:18px 0 8px; font-size:14px; font-weight:800;">종목별 진행 순서</h4>
+    <div style="overflow-x:auto;"><table class="rules-table" style="width:100%;">
+      <thead><tr><th style="width:48px;">순서</th><th style="width:70px;">부</th><th>종목</th><th style="width:130px;">경기 번호</th><th style="width:56px;">경기</th><th style="width:90px;">시작</th></tr></thead>
+      <tbody>${tableRows}</tbody></table></div>
+    <p style="margin:6px 0 0; font-size:12px; color:#64748b;">시작 시각은 굵은 글씨가 실제, 회색이 예상입니다.</p>`;
+
+  return `${svg.join("")}${legend}${caption}${table}`;
+}
+
 function progressScopeChipsHtml() {
   return `<div class="progress-scope-chips" role="tablist" aria-label="진행요약 범위" style="display:flex; gap:6px; flex-wrap:wrap; margin:0 0 12px;">
-    ${["all", "adult", "student"].map(s => `<button type="button" role="tab" aria-selected="${progressScope === s}" data-progress-scope="${s}"
-      style="padding:7px 16px; border-radius:999px; font-size:13px; font-weight:800; cursor:pointer; border:1px solid ${progressScope === s ? "#0284c7" : "#cbd5e1"}; background:${progressScope === s ? "#0284c7" : "#ffffff"}; color:${progressScope === s ? "#ffffff" : "#334155"};">${PROGRESS_SCOPE_LABEL[s]}</button>`).join("")}
+    ${["all", "student", "adult"].map(s => `<button type="button" role="tab" aria-selected="${progressScope === s}" data-progress-scope="${s}"
+      style="padding:7px 16px; border-radius:999px; font-size:13px; font-weight:800; cursor:pointer; border:1px solid ${progressScope === s ? "#0284c7" : "#cbd5e1"}; background:${progressScope === s ? "#0284c7" : "#ffffff"}; color:${progressScope === s ? "#ffffff" : "#334155"};">${progressScopeLabel(s)}</button>`).join("")}
   </div>`;
 }
 
@@ -6152,7 +6368,7 @@ function renderLiveProgressView(container) {
     ${combined ? `<section class="progress-card-section">
       <div class="progress-sec-header"><div>
         <h3 style="margin:0; font-size:17px; font-weight:900;">${escapeHtml(ACTIVE_COMP.shortTitle)} 진행 타임라인${ACTIVE_COMP.schedulePreview ? " (예상)" : ""}</h3>
-        <p style="margin:4px 0 0; font-size:13px; color:#64748b;">전체·성인부·학생부가 같은 그래프를 봅니다.</p>
+        <p style="margin:4px 0 0; font-size:13px; color:#64748b;">${ACTIVE_COMP.singleSequence ? `${progressScopeLabel("student")}·${progressScopeLabel("adult")}가 종목마다 번갈아 진행되는 한 줄 순서입니다. ` : ""}전체·${progressScopeLabel("student")}·${progressScopeLabel("adult")}가 같은 그래프를 봅니다.</p>
       </div></div>
       <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:12px; margin-top:12px;">${buildSharedProgressChartHtml()}</div>
     </section>` : ""}
@@ -6169,7 +6385,7 @@ function renderLiveProgressView(container) {
 
   const block = container.querySelector("#liveProgressBlock");
   const scopeDivs = divisionsOfScope(scope);
-  const scopeLabel = PROGRESS_SCOPE_LABEL[scope];
+  const scopeLabel = progressScopeLabel(scope);
   const totalRaces = scopeDivs.reduce((s, d) => s + (d === "adult" ? ADULT_RACES_DATA : STUDENT_RACES_DATA).length, 0);
   if (scopeDivs.some(d => liveProgressDocs[d] === undefined)) {
     block.innerHTML = `<section class="progress-card-section"><p style="margin:0;color:#64748b;">실제 진행 기록을 불러오는 중입니다…</p></section>`;
@@ -6181,11 +6397,15 @@ function renderLiveProgressView(container) {
     return;
   }
   const showDiv = scope === "all";
-  const matchLabel = r => `${showDiv ? `${r.div === "adult" ? "성" : "학"} ` : ""}${r.race.primary_match_no}`;
+  const matchLabel = r => `${showDiv ? `${progressScopeLabel(r.div).slice(0, 1)} ` : ""}${r.race.primary_match_no}`;
+  // 한 줄 순서 대회: 경기 간격은 대회 전체 순서에서 잰다 (학생부만 골라도 사이에 낀 일반부 경기 시간이 간격에 섞이지 않게)
+  const seqMode = Boolean(ACTIVE_COMP.singleSequence);
+  const gapRows = seqMode ? ["student", "adult"].flatMap(liveRowsOf).sort((a, b) => a.h.race_index - b.h.race_index) : rows;
 
   const gaps = [];
-  for (let i = 0; i < rows.length - 1; i++) {
-    gaps.push({ a: rows[i], b: rows[i + 1], sec: (rows[i + 1].start - rows[i].start) / 1000 });
+  for (let i = 0; i < gapRows.length - 1; i++) {
+    if (seqMode && !scopeDivs.includes(gapRows[i].div)) continue;
+    gaps.push({ a: gapRows[i], b: gapRows[i + 1], sec: (gapRows[i + 1].start - gapRows[i].start) / 1000 });
   }
   const normalGaps = gaps.filter(g => g.sec > 0 && g.sec < 600).map(g => g.sec);
   const longGaps = gaps.filter(g => g.sec >= 420);
@@ -6211,7 +6431,7 @@ function renderLiveProgressView(container) {
   const longRows = longGaps.map(g => {
     const live = liveProgressDocs[g.a.div];
     const brk = (Array.isArray(live?.breaks) ? live.breaks : []).find(b => b && b.started_at && b.finished_at && Number(b.after_race_index) === g.a.h.race_index);
-    const divChange = g.a.div !== g.b.div ? `${PROGRESS_SCOPE_LABEL[g.a.div]} → ${PROGRESS_SCOPE_LABEL[g.b.div]}` : "";
+    const divChange = !seqMode && g.a.div !== g.b.div ? `${progressScopeLabel(g.a.div)} → ${progressScopeLabel(g.b.div)}` : "";   // 한 줄 순서에서는 부가 바뀌는 게 쉬는 까닭이 아님
     return `<tr>
       <td style="text-align:center; font-weight:700;">${escapeHtml(matchLabel(g.a))}</td>
       <td title="${escapeHtml(g.a.race.title || "")}">${escapeHtml(displayRaceTitle(g.a.race.title || "", g.a.race.primary_match_no))}</td>
@@ -6237,7 +6457,7 @@ function renderLiveProgressView(container) {
     const series = [{ label: scopeLabel, color: "#0284c7", bold: true, starts: rows.map(r => r.start) }];
     const otherDiv = scope === "adult" ? "student" : "adult";
     const os = liveRowsOf(otherDiv).map(r => r.start);
-    if (os.length) series.push({ label: PROGRESS_SCOPE_LABEL[otherDiv], color: "#94a3b8", bold: false, starts: os });
+    if (os.length) series.push({ label: progressScopeLabel(otherDiv), color: "#94a3b8", bold: false, starts: os });
     chartHtml = `<div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:12px;">${buildLiveProgressChartSvg(series)}</div>
       <p style="margin:6px 0 0; font-size:12px; color:#64748b;">선은 시각별로 경기가 몇 % 출발했는지 보여 줍니다. 회색 점선은 다른 부입니다.</p>`;
   }
@@ -6257,7 +6477,7 @@ function renderLiveProgressView(container) {
       </div></div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:16px 0;">
         ${kpi("첫 출발", fmtClock(first, false), escapeHtml(matchLabel(rows[0])))}
-        ${kpi(finished ? "마지막 출발" : "현재 경기", fmtClock(last, false), escapeHtml(matchLabel(rows[rows.length - 1])))}
+        ${kpi(finished ? "마지막 출발" : (seqMode && scope !== "all" ? "최근 출발" : "현재 경기"), fmtClock(last, false), escapeHtml(matchLabel(rows[rows.length - 1])))}
         ${kpi("진행한 경기", `${rows.length}/${totalRaces}`, finished && endAt ? `${fmtClock(endAt, false)} 종료` : "경기")}
         ${kpi("경기 간격", normalGaps.length ? `${Math.round(median(normalGaps))}초` : "-", "출발→다음 출발 중앙값", true)}
       </div>

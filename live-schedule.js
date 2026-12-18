@@ -4,9 +4,9 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261218v3";
+import { getRacesData } from "./races-data.js?v=20261218v4";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261218v3";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261218v4";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -53,7 +53,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261218v3";
+} from "./live-service.js?v=20261218v4";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {

@@ -298,6 +298,25 @@ body.with-sidebar.sidebar-collapsed .btn-sidebar-collapse svg {
   text-align: center;
 }
 
+/* 대회요강 > 대진표: 가장 자주 찾는 메뉴라 노란색으로 눈에 띄게 */
+.sidebar-item-link.is-highlight {
+  color: #fde047;
+  background: rgba(250, 204, 21, 0.12);
+  box-shadow: inset 3px 0 0 #facc15;
+  font-weight: 800;
+}
+
+.sidebar-item-link.is-highlight:hover {
+  background: rgba(250, 204, 21, 0.22);
+  color: #fef08a;
+}
+
+.sidebar-item-link.is-highlight.active {
+  background: #facc15;
+  color: #0f172a;
+  box-shadow: 0 2px 8px rgba(250, 204, 21, 0.45);
+}
+
 /* Collapsed Sidebar Hover Flyout Tooltip Support */
 body.with-sidebar.sidebar-collapsed .cat-title-wrap span:not(.cat-icon),
 body.with-sidebar.sidebar-collapsed .cat-arrow,

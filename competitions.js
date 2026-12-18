@@ -15,7 +15,7 @@ export const COMPETITIONS = [
     singleSequence: true,
     combinedProgress: true,   // 학생부·성인부 진행요약을 대회요강 > 진행요약(통합분석) 하나로 — 전체/성인부/학생부 선택
     defaultView: "bracket",                    // 이 대회를 열 때 첫 화면 (대회요강 > 대진표: 학생부·일반부 한 순서)
-    newMenus: ["bracket", "ops-guide", "seat-guide", "coach-meeting", "prospectus"],  // 사이드바 NEW 배지 (한 번 열어 보면 사라짐)
+    newMenus: ["bracket", "ops-guide", "seat-guide", "coach-meeting", "prospectus", "progress-summary"],  // 사이드바 NEW 배지 (한 번 열어 보면 사라짐)
     // 대회요강에 더 보이는 안내 문서 (coach-meeting-content.js 의 OPS_GUIDE_BY_COMP · SEAT_GUIDE_BY_COMP)
     guideDocs: ["ops-guide", "seat-guide"],
     newMenusRev: "1218",   // 12.18 최종 대진표·감독자회의 자료·세부운영지침 — 바꾸면 배지가 다시 뜬다
