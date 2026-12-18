@@ -3,8 +3,8 @@
 // 대회 당일 실시간 경기 순서, 시간 추론, 로컬 우선(Offline-First) & 스마트 병합 서비스
 // ==========================================================================
 
-import { getRacesData, getBracketMeta } from "./races-data.js?v=20261208v2";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v2";
+import { getRacesData, getBracketMeta } from "./races-data.js?v=20261218v3";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261218v3";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -131,7 +131,7 @@ export function resetVirtualLiveStatus(division = 'adult') {
 
 function getLiveDocId(division = 'adult') {
   if (isVirtualModeEnabled() && isVirtualLinkEnabled()) {
-    return `virtual_live_status_${ACTIVE_COMP_ID}_${division}`;
+    return `virtual_live_status_${ACTIVE_COMP_ID}_${ACTIVE_COMP.singleSequence ? 'all' : division}`;   // 한 줄 순서 대회는 두 부가 한 문서
   }
   return (ACTIVE_COMP.liveDocIds && ACTIVE_COMP.liveDocIds[division]) || `live_status_${ACTIVE_COMP_ID}_${division}`;
 }
@@ -139,7 +139,7 @@ function getLiveDocId(division = 'adult') {
 function getLocalCacheKey(division = 'adult') {
   if (isVirtualModeEnabled()) {
     const suffix = isVirtualLinkEnabled() ? "vlink" : "vsolo";
-    return `swimmers_${suffix}_live_${ACTIVE_COMP_ID}_${division}`;
+    return `swimmers_${suffix}_live_${ACTIVE_COMP_ID}_${ACTIVE_COMP.singleSequence ? 'all' : division}`;
   }
   return (ACTIVE_COMP.localCacheKeys && ACTIVE_COMP.localCacheKeys[division]) || `swimmers_live_status_${ACTIVE_COMP_ID}_${division}`;
 }
@@ -977,12 +977,14 @@ export async function saveLiveStatus(division, newStatus) {
 /**
  * 특정 경기 카드의 [시작 아이콘] 클릭 시 해당 조 즉시 시작 처리
  */
-export async function startRaceAt(division, targetRaceIndex, fallbackStatus = null) {
+// opts.at: 실제 출발 시각 (마이크 부저 감지처럼 누른 시각이 아니라 소리가 난 시각을 기록할 때). 미래 시각은 쓰지 않는다.
+export async function startRaceAt(division, targetRaceIndex, fallbackStatus = null, opts = {}) {
   const localData = readLocalCache(division);
   const current = mergeLiveStatuses(fallbackStatus, localData, division) || getDefaultLiveStatus(division);
   const races = getRacesData(ACTIVE_COMP_ID, division);
   const validIndex = Math.max(1, Math.min(races.length, Number(targetRaceIndex)));
-  const now = new Date();
+  const atMs = opts && opts.at ? new Date(opts.at).getTime() : NaN;
+  const now = Number.isFinite(atMs) && atMs <= Date.now() ? new Date(atMs) : new Date();
   const nowStr = now.toISOString();
 
   let history = Array.isArray(current.history) ? [...current.history] : [];

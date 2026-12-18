@@ -11,8 +11,8 @@ import {
   getCompetitionById,
   getRacesDataUrl,
   setActiveCompetitionId
-} from "./competitions.js?v=20261208v2";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261208v2";
+} from "./competitions.js?v=20261218v3";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261218v3";
 import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261208v2";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
@@ -88,6 +88,13 @@ function buildRouteInfo(compId, viewKey) {
     "recruit-status":   { url: `recruit.html?comp=${comp.id}&tab=status&v=${v}`, title: "모집현황", itemId: "recruit-status", catId: "cat-recruit" },
     "prospectus":       { url: `prospectus.html?comp=${comp.id}&v=${v}`, title: "모집요강", itemId: "prospectus", catId: "cat-guide" },
     "coach-meeting":    { url: `coach-meeting.html?comp=${comp.id}&v=${v}`, title: "감독자회의", itemId: "coach-meeting", catId: "cat-guide" },
+    "ops-guide":        { url: `coach-meeting.html?comp=${comp.id}&doc=ops&v=${v}`, title: "세부운영지침", itemId: "ops-guide", catId: "cat-guide" },
+    "seat-guide":       { url: `coach-meeting.html?comp=${comp.id}&doc=seats&v=${v}`, title: "자리안내", itemId: "seat-guide", catId: "cat-guide" },
+    // 대회요강 > 대진표: 한 줄 순서 대회는 진행·조작까지 하는 하나뿐인 대진표, 다른 대회는 두 부를 모아 보는 읽기 화면
+    "bracket":          { url: comp.singleSequence
+                            ? `live-schedule.html?comp=${comp.id}&div=all&v=${v}`
+                            : `bracket-all.html?comp=${comp.id}&v=${v}`,
+                          title: `대진표${comp.schedulePreview ? " (예상)" : ""}`, itemId: "bracket", catId: "cat-guide" },
     // 학생부·성인부 진행요약을 합친 통합분석 (대회 설정 combinedProgress). 안에서 전체/성인부/학생부를 고른다
     "progress-summary": { url: `competition-result.html?comp=${comp.id}&div=all&tab=progress&v=${v}`, title: "진행요약 (통합분석)", itemId: "progress-summary", catId: "cat-guide", div: "all", tab: "progress" },
     "student-live":     { url: `live-schedule.html?comp=${comp.id}&div=student&v=${v}`, title: `학생부 대진표${comp.schedulePreview ? " (예상)" : ""}`, itemId: "student-live", catId: "cat-student" },
@@ -106,7 +113,7 @@ function buildRouteInfo(compId, viewKey) {
     "share":                { url: `share.html?comp=${comp.id}&tab=share&v=${v}`, title: "공유", itemId: "share", catId: "cat-settings" },
     "settings-test":        { url: `share.html?comp=${comp.id}&tab=test&v=${v}`, title: "가상 테스트", itemId: "settings-test", catId: "cat-settings" }
   };
-  return routes[viewKey] || routes["adult-live"];
+  return routes[viewKey] || routes[comp.singleSequence ? "bracket" : "adult-live"];
 }
 
 /** 대회를 열 때 첫 화면 (대회마다 defaultView, 없으면 성인부 대진표) */
@@ -156,6 +163,10 @@ function parseHash(rawHash) {
     if (getCompetitionById(m[1]).combinedProgress && /^(student|adult|all)-progress$/.test(m[2])) {
       return { compId: m[1], viewKey: "progress-summary" };
     }
+    // 한 줄 순서 대회는 부별 대진표가 없다 → 예전 주소(알림·즐겨찾기)도 대회요강 > 대진표로
+    if (getCompetitionById(m[1]).singleSequence && /^(student|adult)-live$/.test(m[2])) {
+      return { compId: m[1], viewKey: "bracket" };
+    }
     return { compId: m[1], viewKey: m[2] };
   }
   return { compId: DEFAULT_COMPETITION_ID, viewKey: defaultViewOf(DEFAULT_COMPETITION_ID) };
@@ -200,10 +211,24 @@ function buildSidebarMenuHTML(comp) {
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
           <span class="item-title">모집요강</span>${newBadgeHtml(comp, "prospectus")}
         </a>
+        <a href="#/${cid}/bracket" class="sidebar-item-link" id="navItem-bracket" data-view="bracket">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>
+          <span class="item-title">대진표${comp.schedulePreview ? " (예상)" : ""}</span>${newBadgeHtml(comp, "bracket")}
+        </a>
+        ${(comp.guideDocs || []).includes("ops-guide") ? `
+        <a href="#/${cid}/ops-guide" class="sidebar-item-link" id="navItem-ops-guide" data-view="ops-guide">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+          <span class="item-title">세부운영지침</span>${newBadgeHtml(comp, "ops-guide")}
+        </a>` : ""}
         <a href="#/${cid}/coach-meeting" class="sidebar-item-link" id="navItem-coach-meeting" data-view="coach-meeting">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>
-          <span class="item-title">감독자회의</span>
+          <span class="item-title">감독자회의</span>${newBadgeHtml(comp, "coach-meeting")}
         </a>
+        ${(comp.guideDocs || []).includes("seat-guide") ? `
+        <a href="#/${cid}/seat-guide" class="sidebar-item-link" id="navItem-seat-guide" data-view="seat-guide">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <span class="item-title">자리안내</span>${newBadgeHtml(comp, "seat-guide")}
+        </a>` : ""}
         ${comp.combinedProgress ? `
         <a href="#/${cid}/progress-summary" class="sidebar-item-link" id="navItem-progress-summary" data-view="progress-summary">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>
@@ -221,10 +246,10 @@ function buildSidebarMenuHTML(comp) {
         <span class="cat-arrow">▼</span>
       </div>
       <div class="sidebar-submenu">
-        <a href="#/${cid}/student-live" class="sidebar-item-link" id="navItem-student-live" data-view="student-live">
+        ${comp.singleSequence ? "" : `<a href="#/${cid}/student-live" class="sidebar-item-link" id="navItem-student-live" data-view="student-live">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
           <span class="item-title">대진표${comp.schedulePreview ? " (예상)" : ""}${stuDay}</span>${newBadgeHtml(comp, "student-live")}
-        </a>
+        </a>`}
         <a href="#/${cid}/student-entry" class="sidebar-item-link" id="navItem-student-entry" data-view="student-entry">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
           <span class="item-title">접수분석</span>
@@ -253,10 +278,10 @@ function buildSidebarMenuHTML(comp) {
         <span class="cat-arrow">▼</span>
       </div>
       <div class="sidebar-submenu">
-        <a href="#/${cid}/adult-live" class="sidebar-item-link" id="navItem-adult-live" data-view="adult-live">
+        ${comp.singleSequence ? "" : `<a href="#/${cid}/adult-live" class="sidebar-item-link" id="navItem-adult-live" data-view="adult-live">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
           <span class="item-title">대진표${comp.schedulePreview ? " (예상)" : ""}${aduDay}</span>${newBadgeHtml(comp, "adult-live")}
-        </a>
+        </a>`}
         <a href="#/${cid}/adult-entry" class="sidebar-item-link" id="navItem-adult-entry" data-view="adult-entry">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
           <span class="item-title">접수분석</span>

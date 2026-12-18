@@ -4,9 +4,9 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261208v2";
-import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261130v10";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v2";
+import { getRacesData } from "./races-data.js?v=20261218v3";
+import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261218v3";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -53,7 +53,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261208v2";
+} from "./live-service.js?v=20261218v3";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -179,6 +179,10 @@ let adultRosterList = [...DEFAULT_ADULT_ROSTER];
 
 // ─── Module State ──────────────────────────────────────────────────────────
 let currentDivision = 'adult'; // 'adult' | 'student'
+// 한 줄 순서 대회(singleSequence): 대진표 하나(대회요강 > 대진표, div=all)로 진행하고
+// 보기만 '전체 / 학생부 / 성인부(일반부)'로 고른다. 고른 보기는 기기에 기억한다.
+let divisionView = 'all';   // 'all' | 'student' | 'adult'
+const DIVISION_VIEW_KEY = `swimmers_bracket_division_view_${ACTIVE_COMP_ID}`;
 let currentRaces = getRacesData(ACTIVE_COMP_ID, "adult");
 let liveStatus = null;
 let calculatedSchedule = null;
@@ -361,6 +365,14 @@ function init() {
   if (divParam === 'student' || divParam === 'adult') {
     currentDivision = divParam;
   }
+  if (ACTIVE_COMP.singleSequence) {
+    // 진행 문서·경기 목록은 두 부가 같다 → 안에서는 'adult' 이름으로 쓰고, 보기만 고른다
+    if (divParam === 'all' || !divParam) currentDivision = 'adult';
+    let saved = null;
+    try { saved = localStorage.getItem(DIVISION_VIEW_KEY); } catch (e) {}
+    divisionView = ['all', 'student', 'adult'].includes(saved) ? saved
+      : (divParam === 'student' || divParam === 'adult' ? divParam : 'all');
+  }
 
   if (elInputSearch && ACTIVE_COMP.ourTeams && ACTIVE_COMP.ourTeams.length > 0) {
     elInputSearch.placeholder = `${ACTIVE_COMP.ourTeams.join('·')}·선수 이름 또는 순번·종목 검색 (클릭 시 추천)`;
@@ -434,6 +446,65 @@ function canControlLive() {
 
 function applyLiveControlLock() {
   document.body.classList.toggle('live-control-locked', !canControlLive());
+  updateAudioAssistVisibility();
+}
+
+/**
+ * 경기 시작 (카드의 [시작] 버튼과 마이크 자동 진행이 함께 쓴다).
+ * opts.at: 실제 출발 시각(부저가 울린 때), opts.reason: 알림 글에 붙일 까닭
+ */
+async function startRaceFromUi(raceIdx, opts = {}) {
+  const raceObj = currentRaces[raceIdx - 1];
+  if (!raceObj) throw new Error(`${raceIdx}번째 경기가 없습니다`);
+  const prevIdx = Number(liveStatus?.current_race_index || 0);
+  liveStatus = await startRaceAt(currentDivision, raceIdx, liveStatus, { at: opts.at });
+  updateUI();
+  showToast(`[${raceObj.primary_match_no}번] 경기가 시작되었습니다.${opts.reason ? ` (마이크: ${opts.reason})` : ''}`);
+
+  // 순번이 앞으로 진행될 때(raceIdx > prevIdx): 14경기 전 구간에 새로 진입한 경기들(건너뛴 구간 포함, 이미 지나간 경기는 제외) 자동 알림 발송
+  // 가상 단독모드에서는 다른 기기로 자동 알림을 보내지 않음 (가상 링크모드에서는 가상 채널로 송수신)
+  const isVirtualOn = isVirtualModeEnabled();
+  const shouldSendAuto = !isVirtualOn || isVirtualLinkEnabled();
+  if (shouldSendAuto && raceIdx > prevIdx) {
+    const fromIdx = Math.max(raceIdx + 1, prevIdx > 0 ? prevIdx + 15 : 15);
+    const toIdx = Math.min(currentRaces.length, raceIdx + 14);
+    for (let tIdx = fromIdx; tIdx <= toIdx; tIdx++) {
+      const targetRace = currentRaces[tIdx - 1];
+      if (targetRace) {
+        const remainDiff = tIdx - raceIdx;
+        sendAutoRaceCallNotifications(ACTIVE_COMP_ID, currentDivision, targetRace, remainDiff, {
+          isVirtual: isVirtualOn
+        }).catch(() => {});
+      }
+    }
+  }
+}
+
+// 마이크 자동 진행 (관리자만 · 노트북 크롬). 모듈은 관리자일 때만 불러온다.
+let audioAssist = null;
+let audioAssistLoading = null;
+function updateAudioAssistVisibility() {
+  const allowed = canControlLive();
+  if (!allowed) { if (audioAssist) audioAssist.setVisible(false); return; }
+  if (audioAssist) { audioAssist.setVisible(true); return; }
+  if (audioAssistLoading) return;
+  audioAssistLoading = import("./live-audio-assist.js?v=20261218v1").then(mod => {
+    audioAssist = mod.createAudioAssist({
+      compId: ACTIVE_COMP_ID,
+      getRaces: () => currentRaces,
+      getStatus: () => liveStatus,
+      canControl: () => canControlLive(),
+      applyStart: (idx, o) => startRaceFromUi(idx, o),
+      applyCancel: async (idx) => {
+        liveStatus = await cancelRaceAt(currentDivision, idx, liveStatus);
+        updateUI();
+      }
+    });
+    audioAssist.setVisible(canControlLive());
+  }).catch(err => {
+    console.warn('[AudioAssist] 불러오기 실패:', err);
+    audioAssistLoading = null;
+  });
 }
 
 function getAlertSenderName() {
@@ -533,7 +604,7 @@ function setupDivisionView(div) {
   // 앞 부(학생부) 진행 상태 구독 — 대진표 DB 를 쓰는 대회의 성인부만 (학생부 → 성인부 차례 진행)
   if (unsubscribePreceding) { unsubscribePreceding(); unsubscribePreceding = null; }
   precedingStatus = null;
-  if (ACTIVE_COMP.bracketDb && div === 'adult') {
+  if (ACTIVE_COMP.bracketDb && div === 'adult' && !ACTIVE_COMP.singleSequence) {
     unsubscribePreceding = subscribeLiveStatus('student', (status) => {
       precedingStatus = status;
       updateUI();
@@ -1017,6 +1088,12 @@ function renderRacesList(races, breaks = []) {
     const isRunning = race.state === 'running' || race.state === 'paused';
     const isFinished = race.state === 'finished';
     const canCancel = isRunning || isFinished;
+
+    // 한 줄 순서 대회: 다른 부 경기는 숨긴다 (진행 중인 경기와 검색 결과는 보여 줌)
+    if (ACTIVE_COMP.singleSequence && divisionView !== 'all' && !q && !isRunning
+        && race.division && race.division !== divisionDataLabel(divisionView)) {
+      return breaksHtml;
+    }
     const isCardPendingSync = isRunning && Boolean(liveStatus?.pending_sync);
 
     let cardClass = 'race-card';
@@ -1148,15 +1225,45 @@ function renderRacesList(races, breaks = []) {
     elRacesContainer.innerHTML = `<div class="loading-placeholder" style="line-height:1.7;"><strong style="font-size:15px;color:#334155;">자료 없음</strong><br/>${escapeHtml(ACTIVE_COMP.shortTitle)} 대진표가 아직 발표되지 않았습니다. 연맹이 발표하면 여기에 올립니다.</div>`;
     return;
   }
-  elRacesContainer.innerHTML = schedulePreviewBannerHtml() + ((html + finishAllCardHtml) || '<div class="loading-placeholder">검색 조건에 맞는 경기가 없습니다.</div>');
+  elRacesContainer.innerHTML = schedulePreviewBannerHtml() + divisionFilterBarHtml() + ((html + finishAllCardHtml) || '<div class="loading-placeholder">검색 조건에 맞는 경기가 없습니다.</div>');
 }
 
-// 공식 발표 전 예상 대진표라는 안내 띠 (대회 설정 schedulePreview 가 있을 때만)
+// 대진표 위 안내 띠: 공식 발표 전 예상 대진표(schedulePreview, 노란 띠) 또는 일반 안내(scheduleNotice, 파란 띠)
 function schedulePreviewBannerHtml() {
-  const p = ACTIVE_COMP.schedulePreview;
+  const p = ACTIVE_COMP.schedulePreview || ACTIVE_COMP.scheduleNotice;
   if (!p) return '';
-  return `<div class="schedule-preview-banner" role="note" style="margin:0 0 12px; padding:10px 14px; border:1px solid #fcd34d; border-left:4px solid #f59e0b; background:#fffbeb; border-radius:10px; font-size:12.5px; line-height:1.6; color:#78350f;">
-    <strong style="display:inline-block; margin-right:6px; padding:1px 7px; border-radius:4px; background:#f59e0b; color:#fff; font-size:11.5px;">${escapeHtml(p.label || '예상 대진표')}</strong>${escapeHtml(p.text || '')}
+  const isPreview = Boolean(ACTIVE_COMP.schedulePreview);
+  const c = isPreview
+    ? { border: '#fcd34d', bar: '#f59e0b', bg: '#fffbeb', fg: '#78350f' }
+    : { border: '#bfdbfe', bar: '#2563eb', bg: '#eff6ff', fg: '#1e3a8a' };
+  return `<div class="schedule-preview-banner" role="note" style="margin:0 0 12px; padding:10px 14px; border:1px solid ${c.border}; border-left:4px solid ${c.bar}; background:${c.bg}; border-radius:10px; font-size:12.5px; line-height:1.6; color:${c.fg};">
+    <strong style="display:inline-block; margin-right:6px; padding:1px 7px; border-radius:4px; background:${c.bar}; color:#fff; font-size:11.5px;">${escapeHtml(p.label || '예상 대진표')}</strong>${escapeHtml(p.text || '')}
+  </div>`;
+}
+
+/** 경기 자료의 부 이름 (race.division 값) */
+function divisionDataLabel(div) {
+  return div === 'student' ? '학생부' : '성인부';
+}
+
+/** 화면에 보이는 부 이름 (대회 설정 divisionLabels: 경남은 '일반부') */
+function divisionDisplayLabel(div) {
+  return (ACTIVE_COMP.divisionLabels && ACTIVE_COMP.divisionLabels[div]) || divisionDataLabel(div);
+}
+
+// 한 줄 순서 대회: '전체 / 학생부 / 일반부' 보기 띠 (진행 중인 경기와 검색 결과는 늘 보인다)
+function divisionFilterBarHtml() {
+  if (!ACTIVE_COMP.singleSequence) return '';
+  const btn = (key, label) => {
+    const on = divisionView === key;
+    return `<button type="button" data-division-view="${key}" aria-pressed="${on}" style="border:1px solid ${on ? '#0284c7' : '#cbd5e1'}; background:${on ? '#0284c7' : '#fff'}; color:${on ? '#fff' : '#334155'}; border-radius:8px; padding:3px 12px; font-size:12.5px; font-weight:800; cursor:pointer;">${escapeHtml(label)}</button>`;
+  };
+  const note = divisionView === 'all'
+    ? '학생부·일반부가 종목마다 번갈아 진행됩니다'
+    : `${divisionDisplayLabel(divisionView)} 경기만 보는 중 (진행 중인 경기는 늘 보임)`;
+  return `<div class="division-filter-bar" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:6px 10px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; font-size:12px; color:#475569;">
+    ${btn('all', '전체')}${btn('student', divisionDisplayLabel('student'))}${btn('adult', divisionDisplayLabel('adult'))}
+    <span style="margin-left:4px;">${escapeHtml(note)}</span>
   </div>`;
 }
 
@@ -1771,7 +1878,10 @@ async function downloadScheduleImage() {
   // 5. PNG 파일 다운로드 실행
   const safeComp = String(ACTIVE_COMP.shortTitle || 'Swimmers').replace(/[\\/:*?"<>|\s]+/g, '_');
   const safeSuffix = rawQ ? rawQ.replace(/[\\/:*?"<>|\s]+/g, '_') + '_대진표' : '전체대진표';
-  const fileName = `${safeComp}_${currentDivision === 'student' ? '학생부' : '성인부'}_${safeSuffix}.png`;
+  const divName = ACTIVE_COMP.singleSequence
+    ? (divisionView === 'all' ? '전체' : divisionDisplayLabel(divisionView))
+    : (currentDivision === 'student' ? '학생부' : '성인부');
+  const fileName = `${safeComp}_${divName}_${safeSuffix}.png`;
   const triggerDownload = (url) => {
     const a = document.createElement('a');
     a.href = url;
@@ -2181,6 +2291,15 @@ function bindEvents() {
         return;
       }
 
+      // 0. 한 줄 순서 대회의 '전체 / 학생부 / 일반부' 보기 (누구나)
+      const viewBtn = e.target.closest('[data-division-view]');
+      if (viewBtn) {
+        divisionView = viewBtn.getAttribute('data-division-view');
+        try { localStorage.setItem(DIVISION_VIEW_KEY, divisionView); } catch (err) {}
+        updateUI();
+        return;
+      }
+
       // 1-1. 경기 진행 조작(시작·취소·휴게·종료)은 관리자만. 버튼은 숨겨 두지만 클릭도 한 번 더 막는다.
       const controlBtn = e.target.closest('[data-action]');
       if (controlBtn && LIVE_CONTROL_ACTIONS.has(controlBtn.getAttribute('data-action')) && !canControlLive()) {
@@ -2192,37 +2311,15 @@ function bindEvents() {
       const startBtn = e.target.closest('[data-action="start-race"]');
       if (startBtn) {
         const raceIdx = Number(startBtn.getAttribute('data-index'));
-        const raceObj = currentRaces[raceIdx - 1];
-        if (!raceObj) return;
+        if (!currentRaces[raceIdx - 1]) return;
 
         // 클릭한 race-card 높이(+간격 6px) 측정 후 시작 처리 시 그 높이만큼 자동 스크롤
         const clickedCard = startBtn.closest('.race-card');
         const scrollStep = clickedCard ? clickedCard.offsetHeight + 6 : 66;
 
         try {
-          const prevIdx = Number(liveStatus?.current_race_index || 0);
-          liveStatus = await startRaceAt(currentDivision, raceIdx, liveStatus);
-          updateUI();
+          await startRaceFromUi(raceIdx);
           window.scrollBy({ top: scrollStep, behavior: 'smooth' });
-          showToast(`[${raceObj.primary_match_no}번] 경기가 시작되었습니다.`);
-
-          // 순번이 앞으로 진행될 때(raceIdx > prevIdx): 14경기 전 구간에 새로 진입한 경기들(건너뛴 구간 포함, 이미 지나간 경기는 제외) 자동 알림 발송
-          // 가상 단독모드에서는 다른 기기로 자동 알림을 보내지 않음 (가상 링크모드에서는 가상 채널로 송수신)
-          const isVirtualOn = isVirtualModeEnabled();
-          const shouldSendAuto = !isVirtualOn || isVirtualLinkEnabled();
-          if (shouldSendAuto && raceIdx > prevIdx) {
-            const fromIdx = Math.max(raceIdx + 1, prevIdx > 0 ? prevIdx + 15 : 15);
-            const toIdx = Math.min(currentRaces.length, raceIdx + 14);
-            for (let tIdx = fromIdx; tIdx <= toIdx; tIdx++) {
-              const targetRace = currentRaces[tIdx - 1];
-              if (targetRace) {
-                const remainDiff = tIdx - raceIdx;
-                sendAutoRaceCallNotifications(ACTIVE_COMP_ID, currentDivision, targetRace, remainDiff, {
-                  isVirtual: isVirtualOn
-                }).catch(() => {});
-              }
-            }
-          }
         } catch (err) {
           console.error('startRaceAt error:', err);
           showToast('경기 시작 처리 중 오류가 발생했습니다.');

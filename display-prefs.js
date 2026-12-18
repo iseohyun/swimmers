@@ -85,6 +85,7 @@ export function shortenEventTitle(title) {
     else if (/중등/.test(t)) parts.push("중등");
     else if (/고등/.test(t)) parts.push("고등");
     else if ((m = t.match(/(\d(?:\s*[·,]\s*\d)*)\s*그룹/))) parts.push(`${m[1].replace(/\s+/g, "")}그룹`);
+    else if ((m = t.match(/\b([1-9])G\b/))) parts.push(`${m[1]}G`);   // 경남연맹: "남자 일반부 5G 핀자유형 100m 결승" → "5G 핀자유"
   }
   parts.push(strokeEntry[1]);
   return parts.join(" ");

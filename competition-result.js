@@ -6,15 +6,25 @@
 //    ('거제 외 대회 …' 구획: 기록 DB ocr_results_*, 실시간 진행 문서 live_status_*)이 따로 있고 renderAll() 이 고른다
 // ==========================================================================
 
-import { getRacesData, getBracketMeta } from "./races-data.js?v=20261208v2";
-import { getDisplayPrefs, shortenFullTitle, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261130v10";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v2";
+import { getRacesData, getBracketMeta } from "./races-data.js?v=20261218v3";
+import { getDisplayPrefs, shortenFullTitle, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261218v3";
 import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261208v2";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
-const ADULT_RACES_DATA = getRacesData(ACTIVE_COMP_ID, "adult");
-const STUDENT_RACES_DATA = getRacesData(ACTIVE_COMP_ID, "student");
+// 한 줄 순서 대회(singleSequence)는 두 부가 같은 전체 목록을 받으므로 여기서 부별로 나눈다.
+// 이때 race_index 는 대회 전체 순번이라 '목록[순번 - 1]'로 찾지 말고 raceByIndex() 로 찾는다.
+const ADULT_RACES_DATA = ACTIVE_COMP.singleSequence
+  ? getRacesData(ACTIVE_COMP_ID, "adult").filter(r => r.division === "성인부")
+  : getRacesData(ACTIVE_COMP_ID, "adult");
+const STUDENT_RACES_DATA = ACTIVE_COMP.singleSequence
+  ? getRacesData(ACTIVE_COMP_ID, "student").filter(r => r.division === "학생부")
+  : getRacesData(ACTIVE_COMP_ID, "student");
+const RACE_BY_INDEX = { adult: new Map(ADULT_RACES_DATA.map(r => [r.race_index, r])), student: new Map(STUDENT_RACES_DATA.map(r => [r.race_index, r])) };
+function raceByIndex(div, idx) {
+  return RACE_BY_INDEX[div === "adult" ? "adult" : "student"].get(Number(idx)) || null;
+}
 import {
   STUDENT_SHEET_META,
   ADULT_SHEET_META,
@@ -6057,16 +6067,18 @@ function buildLiveProgressChartSvg(series) {
 function liveRowsOf(div) {
   const live = liveProgressDocs[div];
   const races = div === "adult" ? ADULT_RACES_DATA : STUDENT_RACES_DATA;
+  // 한 줄 순서 대회: 진행 기록은 두 부가 함께 쓰므로 이 부 경기(race_index 로 찾음)만 남긴다
+  const has = idx => (ACTIVE_COMP.singleSequence ? Boolean(raceByIndex(div, idx)) : idx >= 1 && idx <= races.length);
   const hist = (live && Array.isArray(live.history) ? live.history : [])
-    .filter(h => h && h.started_at && h.race_index >= 1 && h.race_index <= races.length);
+    .filter(h => h && h.started_at && has(h.race_index));
   // history 에는 끝난 경기만 들어간다 — 지금 진행 중인 경기는 현재 경기 정보로 따로 넣는다 (없으면 '현재 경기'가 한 경기 늦게 보인다)
   const curIdx = live && live.status === "running" ? Number(live.current_race_index) || 0 : 0;
-  if (curIdx >= 1 && curIdx <= races.length && live.current_race_started_at && !hist.some(h => h.race_index === curIdx)) {
+  if (has(curIdx) && live.current_race_started_at && !hist.some(h => h.race_index === curIdx)) {
     hist.push({ race_index: curIdx, started_at: live.current_race_started_at, is_running: true });
   }
   return hist
     .sort((a, b) => a.race_index - b.race_index)
-    .map(h => ({ h, race: races[h.race_index - 1], start: new Date(h.started_at), div }));
+    .map(h => ({ h, race: ACTIVE_COMP.singleSequence ? raceByIndex(div, h.race_index) : races[h.race_index - 1], start: new Date(h.started_at), div }));
 }
 
 // 실제 기록이 없을 때: 대진표의 부 시작 기준 누적 초(planned_offset_sec)로 예상 출발 시각

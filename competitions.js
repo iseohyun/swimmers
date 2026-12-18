@@ -8,13 +8,17 @@ export const ACTIVE_COMPETITION_STORAGE_KEY = "swimmers_active_competition_id";
 
 export const COMPETITIONS = [
   {
-    // 연맹 대진표 발표 전: 참가신청 명단으로 만든 예상 대진표(대진표 DB, bracketDb)를 보여 준다.
-    // 공식 대진표가 나오면 그 자료로 바꾸고 schedulePreview 를 지운다.
+    // 12.18 연맹 최종 대진표(대진표 DB, bracketDb). 학생부·일반부가 종목마다 번갈아 진행되므로
+    // 대회 전체를 한 줄 순서로 진행한다(singleSequence): 대진표 문서 1개(<대회>_all) · 진행 문서 1개를
+    // 학생부·성인부 화면이 함께 쓰고, 각 화면은 기본으로 자기 부 경기만 보여 준다.
     id: "gyeongnam-2026",
+    singleSequence: true,
     combinedProgress: true,   // 학생부·성인부 진행요약을 대회요강 > 진행요약(통합분석) 하나로 — 전체/성인부/학생부 선택
-    defaultView: "recruit-form",               // 이 대회를 열 때 첫 화면 (대진표 전이라 모집서 작성)
-    newMenus: ["recruit-form", "prospectus", "student-live", "adult-live", "progress-summary"],  // 사이드바 NEW 배지 (한 번 열어 보면 사라짐)
-    newMenusRev: "1207",   // 12.7 참가비 공지·예상 대진표 — 바꾸면 배지가 다시 뜬다
+    defaultView: "bracket",                    // 이 대회를 열 때 첫 화면 (대회요강 > 대진표: 학생부·일반부 한 순서)
+    newMenus: ["bracket", "ops-guide", "seat-guide", "coach-meeting", "prospectus"],  // 사이드바 NEW 배지 (한 번 열어 보면 사라짐)
+    // 대회요강에 더 보이는 안내 문서 (coach-meeting-content.js 의 OPS_GUIDE_BY_COMP · SEAT_GUIDE_BY_COMP)
+    guideDocs: ["ops-guide", "seat-guide"],
+    newMenusRev: "1218",   // 12.18 최종 대진표·감독자회의 자료·세부운영지침 — 바꾸면 배지가 다시 뜬다
     shortTitle: "경남연맹회장배 2026",
     subtitle: "전국 마스터즈 수영대회",
     fullTitle: "2026 경남수영연맹 회장배 전국 마스터즈 수영대회",
@@ -30,25 +34,26 @@ export const COMPETITIONS = [
       student: "",
       adult: ""
     },
-    startTime: null,   // 요강에 경기 시작 시각이 없음 — 대진표가 나오면 넣는다
+    startTime: "08:30",   // 세부운영지침: 경기 시작 08:30, 개회식 11:30
     scheduleSourceUrl: null,
     scheduleSourceLabel: null,
     hasProspectus: true,
-    hasCoachMeeting: false,
+    hasCoachMeeting: true,
     hasLiveSchedule: {
       student: true,
       adult: true
     },
-    // 예상 대진표 안내 (대진표 화면 위 띠). 공식 대진표가 나오면 null 로 바꾼다.
-    schedulePreview: {
-      label: "예상 대진표",
-      text: "연맹 대진표 발표 전, 12. 7 받은 참가신청 명단으로 만든 예상안입니다. 지난 대회처럼 학생부를 먼저 모두 치르고 이어서 일반부를 치른다고 보고, 부마다 요강 경기순서(핀자유형100 일반부 → 자유형50 → 배영50 → 계영200 → 접영50 → 평영50 → 혼계영200)대로 세웠고, 같은 그룹·성별·영법끼리 8레인씩 나눴습니다(-1, -2 …). 같은 팀은 가급적 다른 조로 뗐습니다. 단체전은 당일 명단 제출이라 자리만 두었고, 예상 시각은 학생부 08:30 시작·개회식 20분 휴식·부산체육회장배 실제 진행 속도를 기준으로 했고, 일반부는 학생부가 끝난 뒤(약 13:14) 시작하는 것으로 잡았습니다. 실제 조·레인·시각은 연맹 발표와 다를 수 있습니다."
+    // 대진표 화면 위 안내 띠 (예상 대진표가 아니므로 schedulePreview 가 아니라 scheduleNotice — 메뉴에 '(예상)'이 붙지 않음)
+    schedulePreview: null,
+    scheduleNotice: {
+      label: "최종 대진표",
+      text: "12. 18 연맹 최종 대진표입니다. 학생부·일반부가 종목마다 번갈아 진행되므로 대진표를 하나로 합쳤습니다. 아래 '전체 / 학생부 / 일반부'로 골라 볼 수 있습니다. 예상 시각은 08:30 시작, 11:30 개회식(20분 휴식으로 가정), 부산체육회장배 실제 진행 속도를 기준으로 했습니다."
     },
-    // 대진표는 공개 저장소가 아니라 Firestore(competition_brackets/<대회>_<부>)에 실명으로 둔다.
-    // revs 는 부별 판 이름: 기기에 같은 판이 있으면 DB 를 읽지 않는다. 새 판(확정 대진표 등)을 올렸을 때만 바꾼다.
+    // 대진표는 공개 저장소가 아니라 Firestore(competition_brackets/<대회>_all)에 실명으로 둔다.
+    // revs 는 판 이름: 기기에 같은 판이 있으면 DB 를 읽지 않는다. 새 판을 올렸을 때만 바꾼다.
     bracketDb: {
       collection: "competition_brackets",
-      revs: { student: "preview-1208", adult: "preview-1208" }
+      revs: { all: "final-1218" }
     },
     hasResultAnalysis: {
       student: false,
@@ -58,23 +63,25 @@ export const COMPETITIONS = [
       student: false,
       adult: false
     },
+    // 한 줄 순서(singleSequence): 두 부가 같은 진행 문서를 쓴다
     liveDocIds: {
-      student: "live_status_gyeongnam_2026_student",
-      adult: "live_status_gyeongnam_2026_adult"
+      student: "live_status_gyeongnam_2026_all",
+      adult: "live_status_gyeongnam_2026_all"
     },
     localCacheKeys: {
-      student: "swimmers_live_status_gyeongnam_2026_student",
-      adult: "swimmers_live_status_gyeongnam_2026_adult"
+      student: "swimmers_live_status_gyeongnam_2026_all",
+      adult: "swimmers_live_status_gyeongnam_2026_all"
     },
-    // 경기순서: 핀자유형100(일반부) → 자유형50 → 배영50 → 계영200 → 접영50 → 평영50 → 혼계영200
+    // 경기순서: 핀자유형100(일반부) → 자유형50 → 배영50 → 계영200 → 접영50 → 평영50 → 혼계영200 (두 부 번갈아)
     eventOrder: {
       student: {
-        "자유형 50m": 1,
-        "배영 50m": 2,
-        "계영 200m": 3,
-        "접영 50m": 4,
-        "평영 50m": 5,
-        "혼계영 200m": 6
+        "핀자유형 100m": 1,
+        "자유형 50m": 2,
+        "배영 50m": 3,
+        "계영 200m": 4,
+        "접영 50m": 5,
+        "평영 50m": 6,
+        "혼계영 200m": 7
       },
       adult: {
         "핀자유형 100m": 1,
@@ -143,7 +150,9 @@ export const COMPETITIONS = [
     referenceDocs: {
       prospectus: { url: "reference/gyeongnam-2026/참가요강.hwp", label: "참가요강 (hwp)" },
       entryForm: { url: "reference/gyeongnam-2026/참가신청서.xlsx", label: "참가신청서 양식 (xlsx)" },
-      refereeForm: { url: "reference/gyeongnam-2026/심판실습신청서.hwp", label: "심판 실습신청서 (hwp)" }
+      refereeForm: { url: "reference/gyeongnam-2026/심판실습신청서.hwp", label: "심판 실습신청서 (hwp)" },
+      opsGuide: { url: "reference/gyeongnam-2026/세부운영지침.pdf", label: "세부운영지침 12.18 보완 (pdf)" },
+      coachMeeting: { url: "reference/gyeongnam-2026/감독자회의자료.pdf", label: "감독자 회의 자료 (pdf)" }
     },
     photoShare: null
   },

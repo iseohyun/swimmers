@@ -72,7 +72,7 @@ async function fetchLocalPrivate(docId) {
 
 /** 압축 저장 형식 → 화면이 쓰는 경기 객체 */
 export function expandBracketPayload(payload, division) {
-  const divisionLabel = division === "student" ? "학생부" : "성인부";
+  const divisionLabel = division === "student" ? "학생부" : "성인부";   // 대회 전체 문서(all)는 경기마다 dv 에 부가 적혀 있다
   const races = (payload.races || []).map((r, i) => ({
     primary_match_no: r.n,
     merged_match_nos: [r.n],
@@ -85,7 +85,7 @@ export function expandBracketPayload(payload, division) {
       entry_record: null, rank: null, record: null, note: null,
       original_match_no: r.n, is_our_team: false, points: 0
     })),
-    division: divisionLabel,
+    division: r.dv || divisionLabel,
     gender: r.g,
     stroke: r.s,
     distance: r.d,

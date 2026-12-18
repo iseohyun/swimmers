@@ -6,7 +6,7 @@ const GN_FORMS = "reference/gyeongnam-2026";
 
 export const PROSPECTUS_BY_COMP = {
   "gyeongnam-2026": {
-    metaBar: "2026. 12. 20(일) · 창원실내수영장 · 접수 마감 · 참가비 12/8(화) 17:00까지",
+    metaBar: "2026. 12. 20(일) 08:30 ~ · 창원실내수영장 · 개회식 11:30 · 최종 대진표 12. 18",
     // 단톡방 등에 붙여 넣는 출전 안내문 (대회요강 위 '안내문 복사' 버튼)
     noticeText: `[2026 경남수영연맹회장배 출전 안내]
 
@@ -24,7 +24,9 @@ export const PROSPECTUS_BY_COMP = {
 ■ 준비물: 신분증 (일반부: 주민등록증·운전면허증·여권 등 / 학생부: 학생증·청소년증 등, 사본 가능), 상해보험 가입 권장
 ■ 주민등록 주소가 경남이면 2027 전국생활체육대축전 경남선발전 대상
 ■ 환불: 대회 당일 출전 불가 진단서(부상·감염병)를 낸 경우만
-■ 대진표: 연맹 발표 전까지 Swimmers에 참가신청 명단 기준 예상 대진표를 올립니다.`,
+■ 대진표: 12/18 연맹 최종 대진표 — Swimmers 대회요강 > 대진표 (학생부·일반부 한 순서 · 실시간 진행·호출 알림)
+■ 관중석: 2층 일반부·학생부 따로 추첨 배정 (토요일) — Swimmers 대회요강 > 자리안내
+■ 당일: 06:00 입장 · 07:00 감독자 회의 · 08:05 워밍업 끝 · 08:30 경기 시작 · 10:00 단체전 오더지 마감 · 11:30 개회식`,
     html: `<h2 class="rules-main-title">2026 경남수영연맹 회장배 전국 마스터즈 수영대회 요강</h2>
 <div class="rules-revision-banner" style="background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid #2563eb; padding:12px 16px; border-radius:8px; margin-bottom:20px;">
   <div style="display:flex; align-items:center; gap:6px; font-weight:800; color:#1d4ed8; font-size:14px; margin-bottom:4px;">
@@ -32,7 +34,7 @@ export const PROSPECTUS_BY_COMP = {
     <span style="font-size:11px; background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:4px;">공식 요강 11.25</span>
   </div>
   <p style="font-size:12.5px; color:#1e293b; margin:0; line-height:1.55;">
-    <strong>대회일:</strong> 2026. 12. 20(일) &nbsp;|&nbsp; <strong>접수:</strong> 마감 (12. 6 17:00) &nbsp;|&nbsp; <strong>대진표:</strong> 연맹 발표 전 — 참가신청 명단 기준 예상 대진표 (<a href="#" data-goto-view="student-live" style="color:#0284c7;font-weight:800;">학생부</a> · <a href="#" data-goto-view="adult-live" style="color:#0284c7;font-weight:800;">일반부</a>)
+    <strong>대회일:</strong> 2026. 12. 20(일) &nbsp;|&nbsp; <strong>접수:</strong> 마감 (12. 6 17:00) &nbsp;|&nbsp; <strong>대진표:</strong> 12. 18 연맹 최종 대진표 — <a href="#" data-goto-view="bracket" style="color:#0284c7;font-weight:800;">대회요강 &gt; 대진표</a>
   </p>
 </div>
 
@@ -188,11 +190,22 @@ export const PROSPECTUS_BY_COMP = {
   <li>제출 방법·기한은 양식에 적혀 있지 않음 — 연맹 안내 확인</li>
 </ul>
 
-<h3 class="rules-section-title">12. 서식 내려받기 · 문의</h3>
+<h3 class="rules-section-title">12. 세부운영지침 · 감독자 회의 · 자리안내 <span style="font-size:11px; background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:4px; vertical-align:middle;">12. 18</span></h3>
+<ul class="rules-list">
+  <li>당일 06:00 입장 · 07:00 감독자 회의 · 08:05 워밍업 끝 · <strong>08:30 경기 시작</strong> · 10:00 단체전 오더지 마감 · <strong>11:30 개회식</strong></li>
+  <li>워밍업 레인·스타트, 소집, 출입 유의사항(그림 포함 원문) — <a href="#" data-goto-view="ops-guide" style="color:#0284c7;font-weight:800;">대회요강 &gt; 세부운영지침</a></li>
+  <li>경기 주의 사항·이의 신청·기념품 배부 — <a href="#" data-goto-view="coach-meeting" style="color:#0284c7;font-weight:800;">대회요강 &gt; 감독자회의</a></li>
+  <li>대진표(학생부·일반부 한 순서) — <a href="#" data-goto-view="bracket" style="color:#0284c7;font-weight:800;">대회요강 &gt; 대진표</a></li>
+  <li>관중석 자리 배정(2층, 일반부·학생부 따로 추첨) — <a href="#" data-goto-view="seat-guide" style="color:#0284c7;font-weight:800;">대회요강 &gt; 자리안내</a></li>
+</ul>
+
+<h3 class="rules-section-title">13. 서식 내려받기 · 문의</h3>
 <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
   <a class="btn btn-secondary" style="font-size:12.5px;text-decoration:none;" href="${GN_FORMS}/참가요강.hwp" download>참가요강 (hwp)</a>
   <a class="btn btn-secondary" style="font-size:12.5px;text-decoration:none;" href="${GN_FORMS}/참가신청서.xlsx" download>참가신청서 양식 (xlsx)</a>
   <a class="btn btn-secondary" style="font-size:12.5px;text-decoration:none;" href="${GN_FORMS}/심판실습신청서.hwp" download>심판 실습신청서 (hwp)</a>
+  <a class="btn btn-secondary" style="font-size:12.5px;text-decoration:none;" href="${GN_FORMS}/세부운영지침.pdf" target="_blank" rel="noopener">세부운영지침 12.18 (pdf)</a>
+  <a class="btn btn-secondary" style="font-size:12.5px;text-decoration:none;" href="${GN_FORMS}/감독자회의자료.pdf" target="_blank" rel="noopener">감독자 회의 자료 (pdf)</a>
 </div>
 <ul class="rules-list">
   <li><strong>대회 문의:</strong> 경상남도수영연맹 전무이사 010-3139-6081</li>

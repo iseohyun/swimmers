@@ -1,5 +1,6 @@
 // ==========================================================================
 // 대진표 JSON(private/brackets/<대회>_<부>.json) → Firestore competition_brackets/<대회>_<부>
+//   부: student | adult | all (한 줄 순서 대회의 대회 전체 문서)
 //
 // 이 PC 의 Firebase CLI 로그인(프로젝트 소유자)으로 올린다. 소유자 권한 요청이라 보안 규칙과 상관없이 써지고,
 // 앱 쪽은 규칙(read: 누구나, write: 막음)에 따라 읽기만 한다.
@@ -42,7 +43,7 @@ function validate(payload, file) {
   for (const k of ["comp_id", "division", "rev", "status", "races"]) {
     if (payload[k] === undefined) throw new Error(`${file}: '${k}' 없음`);
   }
-  if (!["student", "adult"].includes(payload.division)) throw new Error(`${file}: division 이상`);
+  if (!["student", "adult", "all"].includes(payload.division)) throw new Error(`${file}: division 이상`);
   if (!["preview", "final"].includes(payload.status)) throw new Error(`${file}: status 는 preview 또는 final`);
   if (!Array.isArray(payload.races) || payload.races.length === 0) throw new Error(`${file}: 경기 없음`);
 }

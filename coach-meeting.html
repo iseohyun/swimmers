@@ -84,20 +84,39 @@
   </main>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261208v2";
-    import { COACH_MEETING_BY_COMP } from "./coach-meeting-content.js?v=20261129v22";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261218v3";
+    import { COACH_MEETING_BY_COMP, OPS_GUIDE_BY_COMP, SEAT_GUIDE_BY_COMP } from "./coach-meeting-content.js?v=20261218v3";
 
+    // 같은 화면으로 대회요강의 안내 문서 여러 개를 보여 준다: ?doc=ops (세부운영지침), ?doc=seats (자리안내), 없으면 감독자회의
+    const DOCS = {
+      ops: { map: OPS_GUIDE_BY_COMP, title: "세부운영지침" },
+      seats: { map: SEAT_GUIDE_BY_COMP, title: "자리안내" },
+      coach: { map: COACH_MEETING_BY_COMP, title: "감독자회의" }
+    };
+    const docKey = new URLSearchParams(location.search).get("doc");
+    const docDef = DOCS[docKey] || DOCS.coach;
+    // 원문 PDF(그림 포함)를 화면 아래에 보여 준다. 휴대폰 브라우저는 PDF 를 화면 안에 못 띄우는 경우가 있어 '새 창에서 열기'를 함께 둔다.
+    function pdfViewerHtml(url) {
+      const safe = encodeURI(url);
+      return `<h3 class="rules-section-title">원문 (그림 포함)</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin:0 0 8px;">
+          <a class="btn btn-secondary" style="font-size:12.5px;text-decoration:none;" href="${safe}" target="_blank" rel="noopener">원문 PDF 새 창에서 열기</a>
+        </div>
+        <object data="${safe}" type="application/pdf" style="width:100%; height:80vh; min-height:480px; border:1px solid #e2e8f0; border-radius:10px;">
+          <p style="font-size:13px; color:#64748b;">이 브라우저는 PDF 를 화면 안에 보여 주지 못합니다. 위의 '원문 PDF 새 창에서 열기'를 눌러 주세요.</p>
+        </object>`;
+    }
     const compId = getActiveCompetitionIdFromUrlOrStorage();
     const comp = getCompetitionById(compId);
-    const data = COACH_MEETING_BY_COMP[comp.id];
+    const data = docDef.map[comp.id];
 
-    document.title = `감독자회의 - ${comp.shortTitle}`;
+    document.title = `${docDef.title} - ${comp.shortTitle}`;
     const metaEl = document.getElementById("coachMetaBar");
     const bodyEl = document.getElementById("coachMeetingBody");
 
     if (data && data.html) {
       if (metaEl) metaEl.textContent = data.metaBar || `${comp.dateRange} · ${comp.venue}`;
-      if (bodyEl) bodyEl.innerHTML = data.html;
+      if (bodyEl) bodyEl.innerHTML = data.html + (data.pdf ? pdfViewerHtml(data.pdf) : "");
     } else {
       if (metaEl) metaEl.textContent = `${comp.dateRange} · ${comp.venue}`;
       if (bodyEl) {
@@ -105,7 +124,7 @@
           <div class="no-data-card">
             <div class="no-data-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></div>
             <h3>자료 없음</h3>
-            <p>${comp.shortTitle} 감독자회의 자료가 아직 등록되지 않았습니다.</p>
+            <p>${comp.shortTitle} ${docDef.title} 자료가 아직 등록되지 않았습니다.</p>
           </div>`;
       }
     }

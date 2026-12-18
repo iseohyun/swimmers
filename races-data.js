@@ -6,8 +6,8 @@
 //  - 어느 대회가 어디서 받는지, 자료 파일의 주소·판은 competitions.js 가 정한다
 // ==========================================================================
 
-import { DEFAULT_COMPETITION_ID, getActiveCompetitionIdFromUrlOrStorage, getCompetitionById, getRacesDataUrl } from "./competitions.js?v=20261208v2";
-import { loadBracket } from "./bracket-store.js?v=20261208v2";
+import { DEFAULT_COMPETITION_ID, getActiveCompetitionIdFromUrlOrStorage, getCompetitionById, getRacesDataUrl } from "./competitions.js?v=20261218v3";
+import { loadBracket } from "./bracket-store.js?v=20261218v3";
 
 export const RACES_BY_COMPETITION = {};
 // 대진표 DB 에서 받은 부별 정보 (판·확정 여부·시작 시각·예정 휴식)
@@ -15,6 +15,17 @@ export const BRACKET_META_BY_COMPETITION = {};
 
 async function loadFromBracketDb(comp) {
   const cfg = comp.bracketDb || {};
+  // 한 줄 순서 대회: 대회 전체 문서 1개(<대회>_all)를 두 부가 함께 쓴다 (같은 배열 · 같은 정보)
+  if (comp.singleSequence) {
+    const all = await loadBracket({
+      compId: comp.id,
+      division: "all",
+      collection: cfg.collection || "competition_brackets",
+      expectedRev: cfg.revs ? cfg.revs.all : null
+    });
+    BRACKET_META_BY_COMPETITION[comp.id] = { student: all.meta, adult: all.meta, all: all.meta, from: { all: all.from } };
+    return { student: all.races, adult: all.races };
+  }
   const [student, adult] = await Promise.all(["student", "adult"].map(division =>
     loadBracket({
       compId: comp.id,
