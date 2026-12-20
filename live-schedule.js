@@ -4,9 +4,9 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261220v6";
+import { getRacesData } from "./races-data.js?v=20261220v10";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v6";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v10";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -53,7 +53,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261220v6";
+} from "./live-service.js?v=20261220v10";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -457,6 +457,27 @@ function canControlLive() {
 function applyLiveControlLock() {
   document.body.classList.toggle('live-control-locked', !canControlLive());
   updateAudioAssistVisibility();
+  updateDataUsageVisibility();
+}
+
+// 데이터 사용량 모니터 (로그인 사용자). 마이크 자동 진행 패널 바로 위에 뜬다. 모듈은 로그인했을 때만 불러온다.
+let dataUsageMonitor = null;
+let dataUsageLoading = null;
+function updateDataUsageVisibility() {
+  const loggedIn = Boolean(liveAuthMod && typeof liveAuthMod.isLoggedIn === 'function' && liveAuthMod.isLoggedIn());
+  if (!loggedIn) { if (dataUsageMonitor) dataUsageMonitor.setVisible(false); return; }
+  if (dataUsageMonitor) { dataUsageMonitor.setVisible(true); return; }
+  if (dataUsageLoading) return;
+  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v10").then(mod => {
+    dataUsageMonitor = mod.createDataUsageMonitor({
+      compId: ACTIVE_COMP_ID,
+      miniHost: document.querySelector('.ctrl-sync-group')   // 작게 표시할 때 아이콘이 들어갈 상단 헤더
+    });
+    dataUsageMonitor.setVisible(Boolean(liveAuthMod && liveAuthMod.isLoggedIn && liveAuthMod.isLoggedIn()));
+  }).catch(err => {
+    console.warn('[DataUsage] 불러오기 실패:', err);
+    dataUsageLoading = null;
+  });
 }
 
 /**
@@ -498,7 +519,7 @@ function updateAudioAssistVisibility() {
   if (!allowed) { if (audioAssist) audioAssist.setVisible(false); return; }
   if (audioAssist) { audioAssist.setVisible(true); return; }
   if (audioAssistLoading) return;
-  audioAssistLoading = import("./live-audio-assist.js?v=20261220v6").then(mod => {
+  audioAssistLoading = import("./live-audio-assist.js?v=20261220v10").then(mod => {
     audioAssist = mod.createAudioAssist({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group'),   // 작게 표시할 때 마이크 아이콘이 들어갈 상단 헤더
