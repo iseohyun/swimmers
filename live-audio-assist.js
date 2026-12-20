@@ -14,10 +14,16 @@
 //      (tools/live-asr-worker)에 보낸다(Firestore competition_live_status 의 asr_ 문서). 결과가 다른 경기를
 //      분명히 가리키면 바로잡는다. [whisper로 확인] 버튼으로 손으로도 보낼 수 있다.
 //
-// 의존: 없음 (Firestore 는 REST 로 쓴다). live-schedule.js 가 createAudioAssist() 로 만들고 콜백을 넘긴다.
+//   5) 부저 가르치기·녹음 모으기(buzzer-teacher.js): [방금 소리가 부저]·[🔔 부저 울림 표시]를 누를 때마다 그 녹음에서
+//      부저를 찾아 예시로 쌓고(덮어쓰지 않음), 예시 5개부터는 예시들의 공통 음(부저 지문)으로 감지한다.
+//      누른 부저·자동 감지 부저마다 [45초 전~3초 뒤] 녹음과 정답 라벨(경기)을 저장한다 → tools/audio-lab
+//
+// 의존: buzzer-teacher.js · buzzer-model.js (Firestore 는 REST 로 쓴다). live-schedule.js 가 createAudioAssist() 로 만들고 콜백을 넘긴다.
 // 내보내기: createAudioAssist, parseAnnouncements, scoreAnnouncement, raceFeatures, koreanToInt (시험용),
 //           BUZZER, frameFeatures, toneRatio, createBuzzerDetector (부저 감지 — 시험대도 같은 코드를 쓴다)
 // ==========================================================================
+import { inferRace, createVoiceTracker } from "./race-infer.js?v=20261220v20";
+import { createBuzzerTeacher } from "./buzzer-teacher.js?v=20261220v20";
 
 const PROJECT_ID = "gmdc-swim-records";
 const API_KEY = "AIzaSyBA0ykFrEfU9YS33Zp_HNf3OnBX39WCEkA";   // 공개 웹 API 키 (firebase-config.js 와 동일)
@@ -43,6 +49,8 @@ export function koreanToInt(raw) {
   const s = String(raw || "").trim();
   if (/^\d+$/.test(s)) return Number(s);
   if (s in KNUM) return KNUM[s];
+  // 한 자리씩 읽은 번호: "일일구" = 119, "이공삼" = 203 (사회자 안내 "경기번호 일일구 다시 삼")
+  if (/^[영공일이삼사오육칠팔구]{2,}$/.test(s)) return Number([...s].map(ch => KNUM[ch]).join(""));
   let total = 0, cur = 0;
   for (const ch of s) {
     if (ch in KNUM) cur = KNUM[ch];
@@ -63,8 +71,10 @@ const STROKES = [
 ];
 const STROKE_ANY = new RegExp(STROKES.map(([, p]) => `(?:${p.source})`).join("|"), "g");
 const KN = "[일이삼사오육칠팔구십백공영]";
-const NO_RE = new RegExp(`(\\d{3}|${KN}{2,4})\\s*번?\\s*(?:[-–.·]|의|다시|대시|에|번)\\s*(\\d{1,2}|${KN})\\s*조?`);
-const MAJOR_RE = new RegExp(`(?:경기\\s*번호\\s*)?(\\d{3}|백${KN}{0,3})\\s*번`);
+// 조는 두 글자까지("십이" = 12) — 단 "일 일반부"가 붙어 "일일반부"로 적힌 경우는 한 글자만
+const NO_RE = new RegExp(`(\\d{3}|${KN}{2,4})\\s*번?\\s*(?:[-–.·]|의|다시|대시|에|번)\\s*(\\d{1,2}|${KN}{1,2}(?!반))\\s*조?`);
+// "203번" 또는 "경기번호 이공삼"("번" 없이)
+const MAJOR_RE = new RegExp(`경기\\s*번호\\s*(\\d{3}|${KN}{3})|(\\d{3}|백${KN}{0,3})\\s*번`);
 const HEAT_RE = /(\d{1,2}|[일이삼사오육칠팔구십]{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉)\s*조/;
 const DIST_RE = /(50|100|200|오십|백|이백)\s*(?:m|M|미터|메터|엠)/;
 const GROUP_RE = /([1-8]|[일이삼사오육칠팔])\s*(?:그룹|G|지\b|쥐)/;
@@ -132,7 +142,7 @@ export function parseAnnouncements(pieces) {
     const nm = win.match(NO_RE);
     const mm = win.match(MAJOR_RE);
     const number = nm ? [koreanToInt(nm[1]), koreanToInt(nm[2])] : null;
-    const major = number ? number[0] : (mm ? koreanToInt(mm[1]) : null);
+    const major = number ? number[0] : (mm ? koreanToInt(mm[1] || mm[2]) : null);
     const stroke = strokeOf(text.slice(s, e)) || strokeOf(win);
     if (!number && !major && !(stroke && (hm || /결승|경기|진행|준비/.test(win)))) continue;
     const gender = genderOf(core), division = divisionOf(core), group = groupOf(core), age = ageOf(core);
@@ -555,9 +565,38 @@ export function createAudioAssist(o) {
     log: [], lastClip: null, workerSeenAt: null, genericCount: 0
   };
   if (st.tones && !st.tones.length) st.tones = null;
+  // 새 버전으로 새로고침돼도 이어 가기: 켜져 있는 동안 5초마다 '켜짐'을 적어 두고, 다시 열렸을 때 마지막 기록이
+  // 2분 안이면(새로고침·업데이트) 마이크를 바로 다시 켠다. 기록(로그)과 최근 받아 적은 글도 이어 붙인다.
+  const runKey = `swimmers_audio_assist_run_${o.compId}`;
+  const logKey = `swimmers_audio_assist_log_${o.compId}`;
+  const RESUME_WINDOW_MS = 120000;
+  const run0 = readJson(runKey);
+  let resumePending = Boolean(run0 && run0.on && Date.now() - (run0.savedAt || 0) < RESUME_WINDOW_MS);
+  if (run0 && !resumePending) { try { localStorage.removeItem(runKey); } catch (e) {} }
+  { const lg = readJson(logKey); if (Array.isArray(lg)) st.log = lg.slice(0, 40).map(x => ({ t: new Date(x.t), msg: x.msg, kind: x.kind })); }
+  if (resumePending && Array.isArray(run0.pieces)) st.pieces = run0.pieces.filter(p => p && p.t > Date.now() - RING_SEC * 1000);
+  function saveRun() {
+    if (!st.on) return;
+    try { localStorage.setItem(runKey, JSON.stringify({ on: true, savedAt: Date.now(), pieces: st.pieces.slice(-30) })); } catch (e) {}
+  }
+  function saveLog() {
+    try { localStorage.setItem(logKey, JSON.stringify(st.log.slice(0, 40).map(x => ({ t: x.t, msg: x.msg, kind: x.kind })))); } catch (e) {}
+  }
+  window.addEventListener("pagehide", () => { saveRun(); saveLog(); });
   let panel = null;
   let miniBtn = null;      // 작게 표시했을 때 대진표 헤더에 남는 마이크 아이콘
   let visible = false;
+  const voice = createVoiceTracker();   // 안내 목소리 구간 (race-infer.js)
+  // 부저 가르치기·녹음 모으기 (buzzer-teacher.js)
+  const teacher = createBuzzerTeacher({
+    compId: o.compId, sampleRate: SR,
+    binHz: () => st.srcRate / (st.analyser ? st.analyser.fftSize : 4096),
+    recent: (ms, now) => (st.det ? st.det.recent(ms, now) : []),
+    getClip: (atMs, before, after) => clipRange(atMs, before, after),
+    label: atMs => labelAt(atMs),
+    log: (m, k) => addLog(m, k),
+    dbg: (t, d) => dbg(t, d)
+  });
 
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function savePrefs() { try { localStorage.setItem(prefKey, JSON.stringify(prefs)); } catch (e) {} }
@@ -567,6 +606,7 @@ export function createAudioAssist(o) {
     const t = new Date();
     st.log.unshift({ t, msg, kind });
     st.log = st.log.slice(0, 40);
+    saveLog();
     dbg("log", { kind, msg });
     renderPanel();
   }
@@ -609,6 +649,20 @@ export function createAudioAssist(o) {
     });
     st.proc.onaudioprocess = ev => onAudio(ev.inputBuffer.getChannelData(0));
     st.on = true;
+    try { window.__swimmersMicOn = true; } catch (e) {}   // sidebar.js: 메뉴를 옮겨도 이 화면을 뒤에 살려 둔다
+    saveRun();
+    clearInterval(st.runTimer);
+    st.runTimer = setInterval(saveRun, 5000);
+    // 새로고침 뒤 손대지 않고 켜면 크롬이 소리 처리를 멈춰 둘 수 있다 → 화면을 한 번 누르면 이어서 듣는다
+    if (st.ctx.state === "suspended") {
+      try { await Promise.race([st.ctx.resume(), new Promise(r => setTimeout(r, 800))]); } catch (e) {}
+      if (st.ctx && st.ctx.state === "suspended") {
+        addLog("마이크는 켰지만 브라우저가 소리 처리를 멈춰 두었습니다 — 화면 아무 곳이나 한 번 누르면 이어서 듣습니다.", "warn");
+        const wake = () => { if (st.ctx && st.ctx.state === "suspended") st.ctx.resume().then(() => addLog("소리 처리를 다시 시작했습니다.", "ok")).catch(() => {}); };
+        document.addEventListener("pointerdown", wake, { once: true, capture: true });
+        document.addEventListener("keydown", wake, { once: true, capture: true });
+      }
+    }
     dbg("mic-start", micInfo());
     startSpeech();
     if (oldTones) {
@@ -621,8 +675,12 @@ export function createAudioAssist(o) {
     checkWorker();
   }
 
-  function stop() {
+  /** reason: "user"(끄기 단추)·"logout" 이면 다시 열 때 켜지 않는다 */
+  function stop(reason = "user") {
     st.on = false;
+    try { window.__swimmersMicOn = false; } catch (e) {}
+    clearInterval(st.runTimer);
+    if (reason === "user" || reason === "logout") { try { localStorage.removeItem(runKey); } catch (e) {} }
     try { st.proc && (st.proc.onaudioprocess = null); } catch (e) {}
     try { st.stream && st.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
     try { st.ctx && st.ctx.close(); } catch (e) {}
@@ -647,14 +705,52 @@ export function createAudioAssist(o) {
     }
     st.resampleAcc = x - (ch.length - 1);   // 다음 묶음에서 이어 읽을 자리
     st.level = st.level * 0.7 + peak * 0.3;
+    // 안내 목소리 구간 (소리 세기) — 부저를 놓쳤을 때 '그동안 안내가 몇 번 있었나'로 건너뛸 경기 수를 어림
+    try { voice.push(ch, st.srcRate, Date.now()); checkMissedBuzzer(Date.now()); } catch (e) {}
     // 2) 주파수 검사 (createBuzzerDetector — 시험대와 같은 코드)
     if (!st.analyser || !st.det) return;
     const n = st.analyser.frequencyBinCount;
     if (!freqBuf.data || freqBuf.data.length !== n) freqBuf.data = new Float32Array(n);
     st.analyser.getFloatFrequencyData(freqBuf.data);
     const ev = st.det.push(freqBuf.data, Date.now(), ch.length / st.srcRate);
+    // 부저 지문(예시 5개 이상)이 있으면 지문이 판정하고, 예전 '배운 음' 감지는 쓰지 않는다
+    const evm = teacher.push(st.det.last, ch.length / st.srcRate);
     if (prefs.debug) debugFrame(freqBuf.data);
-    if (ev) onDetect(ev);
+    if (teacher.active) { if (evm) onDetect({ ...evm, model: true }); else if (ev && ev.kind !== "learned") onDetect(ev); }
+    else if (ev) onDetect(ev);
+  }
+
+  // ---- 놓친 부저 다시 찾기 ----
+  // 안내 목소리가 끝나고 25초 안에 부저가 안 잡혔으면, 그 구간(안내 시작~끝+25초)을 조금 느슨한 지문으로 다시 훑는다.
+  // 찾으면 그 시각(실제 부저 시각)으로 경기를 넘긴다. 부저 지문(예시 5개 이상)이 있을 때만.
+  const LATE = { AFTER_ANN_MS: 25000, KEEP_MS: 120000 };
+  const buzzerTimes = [];
+  function noteBuzzer(atMs) {
+    buzzerTimes.push(atMs);
+    while (buzzerTimes.length && buzzerTimes[0] < atMs - LATE.KEEP_MS) buzzerTimes.shift();
+  }
+  const checkedAnn = new Set();
+  let lateCheckAt = 0;
+  function checkMissedBuzzer(now) {
+    if (now - lateCheckAt < 1000) return;
+    lateCheckAt = now;
+    for (const v of voice.segments) {
+      if (checkedAnn.has(v.start) || now < v.end + LATE.AFTER_ANN_MS) continue;
+      checkedAnn.add(v.start);
+      if (now - v.end > LATE.AFTER_ANN_MS + 10000) continue;   // 마이크 켜기 전·오래된 구간
+      const from = v.start, to = v.end + LATE.AFTER_ANN_MS;
+      if (buzzerTimes.some(t => t >= from && t <= to + 2000)) continue;   // 이미 부저가 있었다
+      if (!teacher.active) { dbg("late-skip", { from, to, why: "지문 없음" }); continue; }
+      const ev = teacher.rescan(from, to);
+      const cs = curStartedAtMs();
+      if (ev && cs && cs >= ev.at - 2000) { dbg("late-skip", { at: ev.at, why: "그 뒤 이미 경기 시작(손으로)" }); continue; }
+      if (!ev) { addLog(`안내 목소리(${new Date(v.start).toLocaleTimeString("ko-KR")}) 뒤 25초 안에 부저를 못 찾았습니다 — 다시 훑어도 없음.`, "warn"); continue; }
+      addLog(`놓친 부저를 늦게 찾음: ${new Date(ev.at).toLocaleTimeString("ko-KR")} · ${Math.round(ev.hz)}Hz · ${ev.dur.toFixed(2)}초 (조금 느슨한 기준으로 다시 훑음)`, "warn");
+      flashBuzzer();
+      teacher.archiveAuto(ev.at);
+      onBuzzer(ev.at, `늦게 찾은 부저 · 지문 ${teacher.describe()} · ${ev.dur.toFixed(2)}초`);
+    }
+    if (checkedAnn.size > 200) checkedAnn.clear();
   }
 
   /** 감지기가 소리 하나를 알렸을 때. 배운 음이 없으면(generic) 알리기만 하고 넘기지 않는다. */
@@ -669,13 +765,18 @@ export function createAudioAssist(o) {
       else { addLog(msg, "warn"); st.log[0].generic = true; }
       return;
     }
-    onBuzzer(ev.at, `배운 음 ${tonesText(st.tones || [ev.hz])}Hz · 가장 셀 때 ${Math.round(ev.ratio)}배 · ${ev.dur.toFixed(2)}초`);
+    flashBuzzer();
+    teacher.archiveAuto(ev.at);
+    onBuzzer(ev.at, ev.model ? `부저 지문 ${teacher.describe()} · ${ev.dur.toFixed(2)}초`
+      : `배운 음 ${tonesText(st.tones || [ev.hz])}Hz · 가장 셀 때 ${Math.round(ev.ratio)}배 · ${ev.dur.toFixed(2)}초`);
   }
 
   /** [방금 소리가 부저]: 최근 6초에서 부저 음을 배운다 (createBuzzerDetector.learn) */
   function calibrate() {
     if (!st.on || !st.det) { addLog("마이크를 켠 뒤, 부저가 울린 직후에 눌러 주세요.", "error"); return; }
     const pressedAt = Date.now();
+    noteBuzzer(pressedAt);
+    teacher.teach(pressedAt, "learn");   // 이 녹음엔 부저가 반드시 있다 → 예시로 쌓고 지문을 다시 만든다 · 녹음 저장
     const r = st.det.learn(pressedAt);
     if (r.error) {
       addLog(`부저 음을 배우지 못했습니다: ${r.error}`, "error");
@@ -700,9 +801,12 @@ export function createAudioAssist(o) {
       return;
     }
     if (st.det) st.det.mark(atMs);
+    teacher.mark(atMs);
     onBuzzer(atMs, why);
   }
   function forgetCalibration() {
+    if (teacher.count) addLog(`부저 예시 ${teacher.count}개(지문 ${teacher.describe()})도 지웠습니다.`);
+    teacher.forget();
     st.tones = null;
     if (st.det) st.det.setTones(null);
     try { localStorage.removeItem(freqKey); } catch (e) {}
@@ -888,6 +992,8 @@ export function createAudioAssist(o) {
     const now = Date.now();
     if (!st.on || !st.det) { addLog("마이크를 켠 뒤, 부저가 울릴 때 눌러 주세요.", "error"); return; }
     specMark("#ef4444");
+    noteBuzzer(now);
+    teacher.teach(now, "mark");   // 이 녹음엔 부저가 반드시 있다 → 예시로 쌓고 지문을 다시 만든다 · 녹음 저장
     const fr = st.det.recent(4000, now);
     if (!fr.length) { addLog("부저 표시 — 최근 4초에 들은 소리가 없습니다 (마이크 입력 확인).", "error"); return; }
     const thr = st.tones ? BUZZER.LEARNED_RATIO : BUZZER.GENERIC_RATIO;
@@ -971,6 +1077,49 @@ export function createAudioAssist(o) {
     return r ? `${r.primary_match_no}번 (${String(r.title || "").replace(/\s*결승$/, "")})` : `${idx}번째`;
   }
 
+  /** 보관 중인 소리에서 [at-before초, at+after초] (녹음 모으기용) */
+  function clipRange(atMs, beforeSec, afterSec) {
+    const endAgoSamples = Math.max(0, Math.round((Date.now() - (atMs + afterSec * 1000)) / 1000 * SR));
+    const len = Math.min(st.ringFilled - endAgoSamples, Math.round((beforeSec + afterSec) * SR));
+    if (len <= SR) return null;
+    const out = new Int16Array(len);
+    const endPos = (st.ringPos - endAgoSamples + st.ring.length) % st.ring.length;
+    for (let i = 0; i < len; i++) out[i] = st.ring[(endPos - len + i + st.ring.length * 2) % st.ring.length];
+    return out;
+  }
+  /** 녹음에 붙일 정답 라벨: 저장하는 때(누른 뒤 4초)의 진행 상태 = 그 부저로 시작된 경기 */
+  function labelAt(atMs) {
+    const races = o.getRaces() || [], s = o.getStatus() || {};
+    const pick = r => r ? { race_index: r.race_index, match_no: r.primary_match_no, title: r.title || "", heat: Number(String(r.primary_match_no || "").split("-")[1]) || null } : null;
+    const cur = Number(s.current_race_index) || 0;
+    return {
+      race: pick(races.find(r => r.race_index === cur)), status: s.status || null, current_race_index: cur,
+      started_at: s.started_at || s.race_started_at || null,
+      next: pick(races.find(r => r.race_index === cur + 1)),
+      auto_advance: Boolean(prefs.autoAdvance), page: location.pathname,
+      // 그때 받아 적은 글(부저 전 45초~뒤 5초)과 안내 목소리 구간 — 안내를 찾았는지 나중에 평가하려고 (t: 녹음 시작부터 초)
+      pieces: st.pieces.filter(p => p.t >= atMs - CLIP_BEFORE_SEC * 1000 && p.t <= atMs + 5000)
+        .map(p => ({ at: round1((p.t - (atMs - CLIP_BEFORE_SEC * 1000)) / 1000), text: p.text })),
+      voice: voice.segments.filter(v => v.end >= atMs - CLIP_BEFORE_SEC * 1000 && v.start <= atMs + 5000)
+        .map(v => ({ start: round1((v.start - (atMs - CLIP_BEFORE_SEC * 1000)) / 1000), end: round1((v.end - (atMs - CLIP_BEFORE_SEC * 1000)) / 1000) }))
+    };
+  }
+
+  /** 지금 경기가 시작된 시각(ms) — 진행 상태의 current_race_started_at */
+  function curStartedAtMs() {
+    const s = o.getStatus() || {};
+    const t = Date.parse(s.current_race_started_at || "");
+    return Number.isFinite(t) ? t : null;
+  }
+  /** race-infer.js inferRace 호출 (지금 경기 cur 에서 부저 atMs 가 울렸을 때) */
+  function inferAt(atMs, pieces, cur, running, startedAtMs) {
+    const s = o.getStatus() || {};
+    const r = inferRace({ races: o.getRaces() || [], cur, running, curStartedAtMs: startedAtMs, buzzerAtMs: atMs, history: s.history || [], pieces, voiceSegments: voice.segments });
+    dbg("infer", { cur, reach: r.reach, annCount: r.annCount, elapsed: r.elapsed && Math.round(r.elapsed), pick: r.index, confident: r.confident, why: r.why,
+      top: r.scores.slice(0, 4).map(x => ({ no: x.match_no, total: Math.round(x.total * 100) / 100, text: x.text, num: x.num, prior: x.prior, time: x.time })) });
+    return r;
+  }
+
   function clipAround(atMs) {
     // 지금 보관 중인 소리에서 [at-45초, at+1.5초]
     const endAgoSamples = Math.max(0, Math.round((Date.now() - (atMs + CLIP_AFTER_SEC * 1000)) / 1000 * SR));
@@ -982,31 +1131,40 @@ export function createAudioAssist(o) {
     return out;
   }
 
+  /** 부저를 감지했을 때 패널과 헤더 마이크 아이콘을 3번 반짝인다 */
+  function flashBuzzer() {
+    for (const el of [panel, miniBtn]) {
+      if (!el) continue;
+      el.classList.remove("is-buzz-flash");
+      void el.offsetWidth;   // 같은 클래스를 다시 붙여도 애니메이션이 처음부터 돌게
+      el.classList.add("is-buzz-flash");
+      clearTimeout(el.__aaFlashT);
+      el.__aaFlashT = setTimeout(() => el.classList.remove("is-buzz-flash"), 1900);
+    }
+  }
+
   async function onBuzzer(atMs, why) {
+    noteBuzzer(atMs);
     if (!o.canControl()) { addLog("부저를 들었지만 관리자 로그인이 아니라 진행하지 않습니다.", "error"); return; }
     const exp = expectedNext();
     if (!exp) { addLog("모든 경기가 끝난 상태라 부저를 무시합니다."); return; }
     addLog(`부저 감지 (${why}) — 예상 다음 경기 ${raceLabel(exp.next)}`);
     await new Promise(r => setTimeout(r, SPEECH_SETTLE_MS));
     const pieces = st.pieces.filter(p => p.t >= atMs - CLIP_BEFORE_SEC * 1000 && p.t <= atMs + SPEECH_SETTLE_MS);
-    const anns = parseAnnouncements(pieces);
-    const cands = candidatesAround(exp.cur, exp.next);
-    const pick = pickFromAnnouncements(anns, cands);
-    let target = exp.next, how = "안내 못 찾음 (순서대로)";
-    let needWhisper = !pick || pick.index == null;
-    if (pick && pick.index != null) {
-      if (pick.index === exp.cur && exp.running) {
-        addLog(`안내 "${pick.ann.text}" 가 지금 경기를 가리킴 → 재출발로 보고 넘기지 않음`, "warn");
-        st.lastClip = { atMs, clip: clipAround(atMs), applied: exp.cur, prevCur: exp.cur };
-        return;
-      }
-      target = pick.index;
-      how = target === exp.next ? `안내 확인 "${pick.ann.text}"` : `안내 "${pick.ann.text}" 에 따라 ${raceLabel(target)}로 건너뜀`;
-    } else if (pick && pick.ambiguous) {
-      how = `안내 "${pick.ann.text}" 가 여러 경기와 비슷함 (순서대로)`;
+    // 어느 경기인가 (race-infer.js): 안내가 틀려도 비슷한 정도로 · 지난 시간이 허락하면 여러 경기 건너뜀 · 순서보다 빨리는 못 감
+    const startedAtMs = curStartedAtMs();
+    const inf = inferAt(atMs, pieces, exp.cur, exp.running, startedAtMs);
+    const annText = inf.ann ? ` "${inf.ann.text}"` : "";
+    if (inf.confident && inf.index === exp.cur && exp.running) {
+      addLog(`안내${annText} 가 지금 경기를 가리킴 → 재출발로 보고 넘기지 않음`, "warn");
+      st.lastClip = { atMs, clip: clipAround(atMs), applied: exp.cur, prevCur: exp.cur, prevStartedAt: startedAtMs };
+      return;
     }
+    const target = Math.max(exp.next, inf.index);
+    const how = `${inf.why}${annText}`;
+    const needWhisper = !inf.confident;
     const clip = clipAround(atMs);
-    st.lastClip = { atMs, clip, applied: target, prevCur: exp.cur };
+    st.lastClip = { atMs, clip, applied: target, prevCur: exp.cur, prevStartedAt: startedAtMs };
     if (prefs.autoAdvance) {
       try {
         await o.applyStart(target, { at: atMs, reason: how });
@@ -1055,13 +1213,12 @@ export function createAudioAssist(o) {
       // 조각 시각: 녹음 시작(부저 45초 전) + start 초
       const clipStart = job.atMs - CLIP_BEFORE_SEC * 1000;
       const pieces = segs.map(s => ({ t: clipStart + (Number(s.start) || 0) * 1000, text: s.text || "" }));
-      const anns = parseAnnouncements(pieces);
-      const pick = pickFromAnnouncements(anns, cands);
-      if (!pick || pick.index == null) {
+      const inf = inferAt(job.atMs, pieces, job.prevCur, true, job.prevStartedAt || null);
+      if (!inf.confident) {
         addLog(`whisper: 안내를 분명히 찾지 못함 ("${String(doc.text || "").slice(-60)}") — 그대로 둠`, "warn");
         return;
       }
-      applyCorrection(job, pick, "whisper");
+      applyCorrection(job, { index: inf.index, ann: { text: `${inf.why}${inf.ann ? ` · ${inf.ann.text}` : ""}` } }, "whisper");
       return;
     }
     addLog("whisper 응답이 90초 안에 오지 않았습니다 (집 PC 일꾼 확인).", "error");
@@ -1163,6 +1320,11 @@ export function createAudioAssist(o) {
       #audioAssistMiniBtn.is-shown{display:inline-flex}
       #audioAssistMiniBtn.is-on{background:#15803d;border-color:#4ade80;color:#fff}
       #audioAssistMiniBtn.is-on::after{content:'';position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 6px #4ade80;animation:aaMiniPulse 1.4s ease-in-out infinite}
+      #audioAssistPanel.is-buzz-flash{animation:aaBuzzFlash .6s ease-in-out 3}
+      #audioAssistPanel.is-buzz-flash .aa-head{animation:aaBuzzHead .6s ease-in-out 3}
+      #audioAssistMiniBtn.is-buzz-flash{animation:aaBuzzFlash .6s ease-in-out 3}
+      @keyframes aaBuzzFlash{0%,100%{box-shadow:0 8px 28px rgba(15,23,42,.18)}50%{box-shadow:0 0 0 4px #facc15,0 0 22px 6px rgba(250,204,21,.85)}}
+      @keyframes aaBuzzHead{0%,100%{background:#0f172a;color:#fff}50%{background:#facc15;color:#0f172a}}
       @keyframes aaMiniPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}`;
     document.head.appendChild(style);
     panel = document.createElement("div");
@@ -1215,7 +1377,7 @@ export function createAudioAssist(o) {
       else if (a === "toggle") { st.on ? stop() : start(); }
       else if (a === "calibrate") calibrate();
       else if (a === "forget") forgetCalibration();
-      else if (a === "manual") { const t = Date.now(); if (st.det) st.det.mark(t); onBuzzer(t, "수동"); }
+      else if (a === "manual") { const t = Date.now(); if (st.det) st.det.mark(t); teacher.mark(t); onBuzzer(t, "수동"); }
       else if (a === "whisper") {
         // 마지막 부저의 녹음을 다시 보낸다. 부저를 아직 못 들었으면 지금까지 45초를 지금 경기 확인용으로 보낸다.
         let job = st.lastClip;
@@ -1282,7 +1444,12 @@ export function createAudioAssist(o) {
     if (v) mount();
     if (panel) panel.style.display = v ? "" : "none";
     applyMinimized();
-    if (!v && st.on) stop();
+    if (!v && st.on) stop("logout");
+    if (v && resumePending && !st.on) {
+      resumePending = false;
+      addLog("새 버전으로 새로고침되어 마이크를 다시 켭니다 (기록은 이어서).", "info");
+      start();
+    }
   }
 
   return { setVisible, start, stop, calibrate, get state() { return st; } };

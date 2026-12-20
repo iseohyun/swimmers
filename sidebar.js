@@ -11,8 +11,8 @@ import {
   getCompetitionById,
   getRacesDataUrl,
   setActiveCompetitionId
-} from "./competitions.js?v=20261220v10";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261220v10";
+} from "./competitions.js?v=20261220v20";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261220v20";
 import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261208v2";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
@@ -111,7 +111,8 @@ function buildRouteInfo(compId, viewKey) {
     "settings-team":        { url: `share.html?comp=${comp.id}&tab=team&v=${v}`, title: "우리팀 설정", itemId: "settings-team", catId: "cat-settings" },
     "settings-permissions": { url: `share.html?comp=${comp.id}&tab=permissions&v=${v}`, title: "권한 설정", itemId: "settings-permissions", catId: "cat-settings" },
     "share":                { url: `share.html?comp=${comp.id}&tab=share&v=${v}`, title: "공유", itemId: "share", catId: "cat-settings" },
-    "settings-test":        { url: `share.html?comp=${comp.id}&tab=test&v=${v}`, title: "가상 테스트", itemId: "settings-test", catId: "cat-settings" }
+    "settings-test":        { url: `share.html?comp=${comp.id}&tab=test&v=${v}`, title: "가상 테스트", itemId: "settings-test", catId: "cat-settings" },
+    "settings-logs":        { url: `share.html?comp=${comp.id}&tab=logs&v=${v}`, title: "로그 확인", itemId: "settings-logs", catId: "cat-settings" }
   };
   return routes[viewKey] || routes[comp.singleSequence ? "bracket" : "adult-live"];
 }
@@ -329,6 +330,10 @@ function buildSidebarMenuHTML(comp) {
         <a href="#/${cid}/settings-test" class="sidebar-item-link" id="navItem-settings-test" data-view="settings-test">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg></span>
           <span class="item-title">가상 테스트</span>
+        </a>
+        <a href="#/${cid}/settings-logs" class="sidebar-item-link" id="navItem-settings-logs" data-view="settings-logs">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></span>
+          <span class="item-title">로그 확인</span>
         </a>
       </div>
     </div>
@@ -732,6 +737,145 @@ async function prefetchCompetitionDbWithProgress(nextCompId) {
   }
 }
 
+// ─── 마이크 자동 진행이 켜진 대진표는 메뉴를 옮겨도 닫지 않는다 ─────────────────
+// 가운데 화면(spaFrame)은 메뉴마다 새 페이지로 갈아 끼우는데, 그러면 대진표 안의 마이크·녹음이 끊긴다.
+// 마이크가 켜져 있으면 그 화면을 spaKeepFrame 으로 숨겨 두고 새 칸에 다른 페이지를 연다.
+// 같은 대진표로 돌아오면 숨겨 둔 화면을 그대로 다시 보여 준다 (다시 불러오지 않음).
+function isMicOnIn(frame) {
+  try { return Boolean(frame && frame.contentWindow && frame.contentWindow.__swimmersMicOn); } catch (e) { return false; }
+}
+
+function keepAliveSwap(cur, targetHash, route) {
+  const kept = document.getElementById("spaKeepFrame");
+  // 1) 숨겨 둔 대진표로 돌아왔다
+  if (kept && kept.getAttribute("data-current-hash") === targetHash) {
+    cur.remove();
+    kept.id = "spaFrame";
+    kept.style.display = "";
+    kept.removeAttribute("aria-hidden");
+    updateKeepBadge();
+    return kept;
+  }
+  // 다른 대진표를 열면 마이크가 둘이 되지 않게 숨겨 둔 것은 닫는다
+  if (kept && String(route.url).startsWith("live-schedule.html")) { kept.remove(); updateKeepBadge(); }
+
+  const curHash = cur.getAttribute("data-current-hash") || "";
+  const curUrl = cur.getAttribute("data-current-url") || "";
+  if (curHash === targetHash || !curUrl.startsWith("live-schedule.html") || !isMicOnIn(cur)) return null;
+  if (String(route.url).startsWith("live-schedule.html")) return null;   // 대진표 → 다른 대진표: 그냥 갈아 끼운다
+  if (document.getElementById("spaKeepFrame")) document.getElementById("spaKeepFrame").remove();
+
+  // 2) 마이크가 켜진 대진표를 떠난다 → 숨겨 두고 새 칸을 만든다
+  const fresh = document.createElement("iframe");
+  fresh.className = cur.className;
+  fresh.title = cur.title;
+  fresh.setAttribute("allow", cur.getAttribute("allow") || "");
+  fresh.src = "about:blank";
+  cur.id = "spaKeepFrame";
+  cur.style.display = "none";
+  cur.setAttribute("aria-hidden", "true");
+  cur.insertAdjacentElement("afterend", fresh);   // 숨긴 칸은 옮기지 않는다 (옮기면 다시 불러와 마이크가 끊김)
+  fresh.id = "spaFrame";
+  updateKeepBadge();
+  return fresh;
+}
+
+/** 대진표를 뒤에 살려 둔 동안 화면 아래에 '듣는 중 · 돌아가기' 표시 */
+function updateKeepBadge() {
+  const kept = document.getElementById("spaKeepFrame");
+  let badge = document.getElementById("spaKeepBadge");
+  if (!kept) { if (badge) badge.remove(); return; }
+  if (!badge) {
+    badge = document.createElement("button");
+    badge.type = "button";
+    badge.id = "spaKeepBadge";
+    badge.style.cssText = "position:fixed;right:14px;bottom:14px;max-width:calc(100vw - 28px);z-index:9500;display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;border:1px solid #4ade80;background:#15803d;color:#fff;font-size:13px;font-weight:800;box-shadow:0 6px 20px rgba(15,23,42,.28);cursor:pointer;";
+    badge.addEventListener("click", () => {
+      const k = document.getElementById("spaKeepFrame");
+      const m = k && /^#\/([^/]+)\/(.+)$/.exec(k.getAttribute("data-current-hash") || "");
+      if (m) navigateTo(m[1], m[2]);
+    });
+    document.body.appendChild(badge);
+  }
+  badge.innerHTML = `<span style="width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 6px #4ade80;"></span>🎙 대진표에서 마이크 듣는 중 · 돌아가기`;
+}
+
+// 숨겨 둔 대진표에서 마이크가 꺼지면(로그아웃 등) 더 살려 둘 까닭이 없다
+setInterval(() => {
+  const kept = document.getElementById("spaKeepFrame");
+  if (kept && !isMicOnIn(kept)) { kept.remove(); updateKeepBadge(); }
+}, 3000);
+
+// ─── 터치 화면: 오른쪽으로 밀면 사이드바 열기 · 왼쪽으로 밀면 닫기 ─────────────────
+// 가운데 화면(iframe) 안에서 민 것도 잡는다 (같은 주소라 바깥에서 iframe 문서에 바로 붙인다).
+// 좁은 화면(900px 이하)은 사이드바를 덮어 열고, 넓은 화면(터치 노트북)은 접어 둔 사이드바를 펼친다.
+const SWIPE_MIN_X = 70, SWIPE_MAX_MS = 800;
+
+function setupSidebarSwipe(sidebarEl, backdropEl, closeMobile) {
+  const isNarrow = () => window.matchMedia("(max-width: 900px)").matches;
+  const isShown = () => isNarrow() ? sidebarEl.classList.contains("mobile-open") : !document.body.classList.contains("sidebar-collapsed");
+  const show = () => {
+    if (isNarrow()) { sidebarEl.classList.add("mobile-open"); backdropEl.classList.add("active"); }
+    else { document.body.classList.remove("sidebar-collapsed"); localStorage.setItem(SIDEBAR_COLLAPSED_KEY, "false"); }
+  };
+  const hide = () => {
+    if (isNarrow()) closeMobile();
+    else { document.body.classList.add("sidebar-collapsed"); localStorage.setItem(SIDEBAR_COLLAPSED_KEY, "true"); }
+  };
+
+  // 밀기 시작한 곳이 옆으로 스크롤되는 표 안이고 아직 왼쪽으로 더 갈 수 있으면 표 스크롤로 본다
+  function blocksSwipe(target, win, dir) {
+    for (let el = target; el && el.nodeType === 1; el = el.parentElement) {
+      const tag = el.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "CANVAS") return true;
+      if (el.scrollWidth > el.clientWidth + 2) {
+        const ox = win.getComputedStyle(el).overflowX;
+        if (ox === "auto" || ox === "scroll") {
+          if (dir > 0 && el.scrollLeft > 0) return true;
+          if (dir < 0 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function attach(doc, win, isTop) {
+    if (!doc || doc.__swipeBound) return;
+    doc.__swipeBound = true;
+    let s = null;
+    doc.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1) { s = null; return; }
+      const t = e.touches[0];
+      s = { x: t.clientX, y: t.clientY, at: Date.now(), target: e.target };
+    }, { passive: true });
+    doc.addEventListener("touchend", e => {
+      if (!s) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - s.x, dy = t.clientY - s.y, ms = Date.now() - s.at;
+      const start = s; s = null;
+      if (ms > SWIPE_MAX_MS || Math.abs(dx) < SWIPE_MIN_X || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+      if (dx > 0) {
+        if (isShown()) return;
+        if (isTop && sidebarEl.contains(start.target)) return;
+        if (blocksSwipe(start.target, win, 1)) return;
+        show();
+      } else {
+        if (!isShown()) return;
+        // 닫기는 사이드바·어두운 배경 위에서 민 것만 (넓은 화면에서 본문을 밀다 접히지 않게)
+        if (!(isTop && (sidebarEl.contains(start.target) || start.target === backdropEl))) return;
+        hide();
+      }
+    }, { passive: true });
+    doc.addEventListener("touchcancel", () => { s = null; }, { passive: true });
+  }
+
+  attach(document, window, true);
+  const attachFrame = f => { try { if (f && f.contentDocument && f.contentWindow) attach(f.contentDocument, f.contentWindow, false); } catch (e) {} };
+  document.querySelectorAll("iframe").forEach(attachFrame);
+  // iframe 이 새 페이지를 불러올 때마다 (load 는 거품이 없어 잡는 단계에서 받는다)
+  document.addEventListener("load", e => { if (e.target && e.target.tagName === "IFRAME") attachFrame(e.target); }, true);
+}
+
 export function navigateTo(compId, viewKey) {
   const comp = getCompetitionById(compId);
   const compChanged = comp.id !== activeCompId;
@@ -753,7 +897,8 @@ export function navigateTo(compId, viewKey) {
     window.location.hash = targetHash;
   }
 
-  const spaFrame = document.getElementById("spaFrame");
+  let spaFrame = document.getElementById("spaFrame");
+  if (spaFrame) spaFrame = keepAliveSwap(spaFrame, targetHash, route) || spaFrame;
   if (spaFrame) {
     const prevHash = spaFrame.getAttribute("data-current-hash") || "";
     const prevComp = spaFrame.getAttribute("data-current-comp") || "";
@@ -933,6 +1078,8 @@ function notifySpaFrameAdminStatus() {
   try {
     spaFrame.contentWindow.postMessage({ type: "GMDC_AUTH_STATE", isAdmin: isUserAdmin }, window.location.origin);
   } catch (e) {}
+  const kept = document.getElementById("spaKeepFrame");   // 뒤에 살려 둔 대진표에도 알린다
+  try { if (kept && kept.contentWindow) kept.contentWindow.postMessage({ type: "GMDC_AUTH_STATE", isAdmin: isUserAdmin }, window.location.origin); } catch (e) {}
 }
 
 function updateMobileHeaderRecordsDbIcons(state) {
@@ -1023,6 +1170,7 @@ export function initSidebar() {
   };
 
   backdropEl.addEventListener("click", closeMobile);
+  setupSidebarSwipe(sidebarEl, backdropEl, closeMobile);
   document.getElementById("btnMobileCompSwitcher")?.addEventListener("click", openCompetitionModal);
 
   sidebarEl.addEventListener("click", async (e) => {

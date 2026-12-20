@@ -8,6 +8,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { handleLab } = require('./tools/audio-lab/lab-routes.cjs');   // 부저 녹음 모음 (/__lab/*)
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -107,6 +108,8 @@ const server = http.createServer((req, res) => {
     receiveDebugLog(req, res);
     return;
   }
+  // 부저 녹음 모으기·라벨링 (buzzer-teacher.js, tools/audio-lab/label.html) — 이 컴퓨터에서 연 화면만
+  if (handleLab(req, res, pathname, path.join(PUBLIC_DIR, 'recordings'))) return;
 
   if (pathname === '/') {
     pathname = '/index.html';

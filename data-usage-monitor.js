@@ -16,6 +16,8 @@
 const HISTORY_KEY = "swimmers_data_usage_history_v1";
 const PREFS_KEY = "swimmers_data_usage_prefs_v1";
 const HISTORY_MAX = 10;
+const LIVE_KEY = "swimmers_data_usage_live_v1";   // 재는 중인 값 (새 버전으로 새로고침돼도 이어서 잰다)
+const RESUME_WINDOW_MS = 120000;                  // 마지막 저장이 2분 안이면 이어 가고, 더 오래됐으면 그때까지를 기록으로 남긴다
 const SKIP_PERF_TYPES = new Set(["xmlhttprequest", "fetch", "beacon"]);   // 이것들은 XHR·fetch 감시로 센다
 
 // 쓰임새(종류): 주소로 나눈다
@@ -210,17 +212,47 @@ export function createDataUsageMonitor(o = {}) {
     return wins;
   }
 
+  // ---- 이어 재기: 재는 동안 5초마다 값을 저장해 두고, 새로고침 뒤 다시 읽어 이어 간다 ----
+  function saveLive() {
+    if (!st.on) return;
+    writeJson(LIVE_KEY, {
+      savedAt: Date.now(), startAt: st.startAt, rx: st.rx, tx: st.tx, req: st.req, unknown: st.unknown,
+      hosts: [...st.hosts.entries()], cats: st.cats, local: st.local,
+      secs: [...st.secs.entries()].slice(-4000).map(([k, v]) => [k, Array.from(v)])
+    });
+  }
+  function restoreLive(j) {
+    Object.assign(st, { startAt: j.startAt || Date.now(), rx: j.rx || 0, tx: j.tx || 0, req: j.req || 0, unknown: j.unknown || 0,
+      hosts: new Map(j.hosts || []), local: j.local || { rx: 0, tx: 0, n: 0 },
+      cats: CATS.map((c, i) => (j.cats && j.cats[i]) || { rx: 0, tx: 0, n: 0 }),
+      secs: new Map((j.secs || []).map(([k, v]) => [k, Float64Array.from(v)])) });
+  }
+  let liveTimer = null;
+  const saved = readJson(LIVE_KEY);
+  let resumePending = false;
+  if (saved && saved.startAt) {
+    restoreLive(saved);
+    if (Date.now() - (saved.savedAt || 0) < RESUME_WINDOW_MS) resumePending = true;
+    else { st.on = true; stop("페이지 닫힘", saved.savedAt); }   // 오래 닫혀 있었다: 마지막 저장까지를 기록으로
+  }
+
   // ---- 시작 · 끝 ----
-  function start() {
+  function start(resume = false) {
     if (st.on) return;
     targetWindows().forEach(hookWindow);
-    Object.assign(st, { on: true, startAt: Date.now(), endAt: 0, last: null, ...freshState() });
+    if (resume) Object.assign(st, { on: true, endAt: 0, last: null });
+    else Object.assign(st, { on: true, startAt: Date.now(), endAt: 0, last: null, ...freshState() });
+    saveLive();
+    clearInterval(liveTimer);
+    liveTimer = setInterval(saveLive, 5000);
     render();
   }
-  function stop(reason = "") {
+  function stop(reason = "", endAt = Date.now()) {
     if (!st.on) return;
     st.on = false;
-    st.endAt = Date.now();
+    clearInterval(liveTimer);
+    try { localStorage.removeItem(LIVE_KEY); } catch (e) {}
+    st.endAt = endAt;
     const durMs = st.endAt - st.startAt;
     const rec = {
       at: new Date(st.startAt).toISOString(), durMs, rx: st.rx, tx: st.tx, req: st.req, unknown: st.unknown,
@@ -237,8 +269,9 @@ export function createDataUsageMonitor(o = {}) {
     render();
     return rec;
   }
-  // 측정 중에 페이지를 닫거나 다른 화면으로 가면 거기까지를 기록으로 남긴다
-  window.addEventListener("pagehide", () => { if (st.on) stop("페이지 닫힘"); });
+  // 측정 중에 페이지를 닫거나 새로고침하면 값을 저장해 둔다 → 2분 안에 다시 열리면(새 버전 등) 이어서 재고,
+  // 그보다 늦게 열리면 저장해 둔 데까지를 기록으로 남긴다
+  window.addEventListener("pagehide", () => { if (st.on) saveLive(); });
 
   // ---- 화면 ----
   function perHour(bytes, ms) { return ms > 5000 ? bytes / ms * 3600000 : 0; }
@@ -454,6 +487,7 @@ export function createDataUsageMonitor(o = {}) {
     if (v) mount();
     if (panel) panel.style.display = v ? "" : "none";
     if (!v && st.on) stop("로그아웃");
+    if (v && resumePending && !st.on) { resumePending = false; start(true); }
     applyMinimized();
   }
 
