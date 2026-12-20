@@ -8,7 +8,7 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261220v24">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261220v33">
   <link rel="stylesheet" href="style.css?v=20261129v22">
   <link rel="stylesheet" href="sidebar.css?v=20261208v2">
   <style>
@@ -528,12 +528,14 @@
       <div id="teamPhoneSection"></div>
     </section>
 
-    <!-- 1-2. 권한 설정 섹션 -->
+    <!-- 1-2. 알림 설정 섹션 (예상 알림 · 권한 현황) -->
     <section class="settings-section-card" id="secPermissions" style="display:none;">
       <div class="settings-section-title">
-        <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg> 권한 설정 및 현재 권한 현황</h2>
+        <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg> 알림 설정</h2>
         <button type="button" id="btnRefreshPermStatus" class="btn-setting-icon is-secondary is-sm" title="상태 새로고침" aria-label="상태 새로고침"><svg class="ui-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
       </div>
+      <div id="raceAlertMount"></div>
+      <div style="margin:18px 0 8px;font-size:13px;font-weight:900;color:#334155;">알림 권한 · 소리 현황</div>
       <div id="permissionsMount"></div>
     </section>
 
@@ -570,10 +572,12 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v24";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v33";
     import { getDisplayPrefs, setDisplayPref, DISPLAY_PREF_DEFAULTS } from "./display-prefs.js?v=20261218v3";
-    import { getRacesData } from "./races-data.js?v=20261220v24";
-    import { showManagedToast, readToastLog, clearToastLog } from "./toast-log.js?v=20261220v24";
+    import { getRacesData } from "./races-data.js?v=20261220v33";
+    import { showManagedToast, readToastLog, clearToastLog } from "./toast-log.js?v=20261220v33";
+    import { getRaceAlertPrefs, saveRaceAlertPrefs, computeRaceAlerts, alertRowHtml, RACE_ALERT_DEFAULTS } from "./race-alerts.js?v=20261220v33";
+    import { getInitialLiveStatus, subscribeLiveStatus, calculateScheduleEstimates } from "./live-service.js?v=20261220v33";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -631,7 +635,7 @@
     } else if (activeTab === "permissions") {
       document.body.classList.add("is-fullbleed-settings");
       if (secPerms) secPerms.style.display = "block";
-      document.title = `권한 설정 - ${comp.shortTitle}`;
+      document.title = `알림 설정 - ${comp.shortTitle}`;
     } else if (activeTab === "logs") {
       document.body.classList.add("is-fullbleed-settings");
       const secLogs = document.getElementById("secToastLogs");
@@ -684,6 +688,119 @@
     if (activeTab === "permissions") {
       const mount = document.getElementById("permissionsMount");
 
+      // ── 예상 알림 (맨 위): 운영진 호출 N경기 전 · 이동시간 · 대기시간 · 알림 대상 · 가까운 경기부터 알림 시각
+      const raMount = document.getElementById("raceAlertMount");
+      const raStatus = {};
+      function scheduledRaces() {
+        // 한 줄 순서 대회는 성인부 문서 하나에 모든 경기가 있다. 아니면 학생부 → 성인부 차례로 이어 붙인다.
+        const divs = comp.singleSequence ? ["adult"] : ["student", "adult"];
+        const out = [];
+        let notBefore = null;
+        for (const div of divs) {
+          const races = getRacesData(comp.id, div) || [];
+          if (!races.length) continue;
+          if (!raStatus[div]) raStatus[div] = getInitialLiveStatus(div);
+          const sch = calculateScheduleEstimates(races, raStatus[div], new Date(), notBefore ? { notBefore } : {});
+          out.push(...sch.races);
+          notBefore = sch.estimated_end_at;
+        }
+        return out;
+      }
+      function renderRaceAlerts(rerenderForm = true) {
+        if (!raMount) return;
+        const p = getRaceAlertPrefs();
+        const cfg = getUserTeamConfig(comp.id, comp.ourTeams || []);
+        const teamEntries = cfg.entries.length ? cfg.entries : (comp.ourTeams || []);
+        const myName = getMySwimmerName(comp.id);
+        const alerts = computeRaceAlerts({ races: scheduledRaces(), myName, teamEntries, prefs: p });
+        const now = new Date();
+        const numField = (key, label, unit, max) => `
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid #e2e8f0;">
+            <span style="min-width:0;font-size:14px;font-weight:800;color:#0f172a;">${label}
+              <span style="display:block;font-size:11.5px;font-weight:700;color:#64748b;">기본 ${RACE_ALERT_DEFAULTS[key]}${unit}</span></span>
+            <span style="display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;">
+              <button type="button" data-ra-step="${key}" data-d="-1" aria-label="${label} 줄이기" style="width:32px;height:32px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:16px;font-weight:900;cursor:pointer;">−</button>
+              <input type="number" inputmode="numeric" min="0" max="${max}" data-ra-key="${key}" value="${p[key]}" style="width:52px;height:32px;border:1.5px solid #cbd5e1;border-radius:8px;text-align:center;font-size:15px;font-weight:800;">
+              <button type="button" data-ra-step="${key}" data-d="1" aria-label="${label} 늘리기" style="width:32px;height:32px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:16px;font-weight:900;cursor:pointer;">＋</button>
+              <span style="font-size:13px;font-weight:800;color:#334155;min-width:44px;white-space:nowrap;">${unit}</span>
+            </span>
+          </label>`;
+        const chk = (key, label, desc) => `
+          <label style="display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:10px;border:1.5px solid ${p[key] ? "#7dd3fc" : "#cbd5e1"};background:${p[key] ? "#f0f9ff" : "#fff"};cursor:pointer;">
+            <input type="checkbox" data-ra-key="${key}" ${p[key] ? "checked" : ""} style="width:17px;height:17px;accent-color:#0284c7;">
+            <span style="font-size:13.5px;font-weight:800;color:#0f172a;">${label}</span>
+            <span style="font-size:11.5px;color:#64748b;font-weight:700;">${desc}</span>
+          </label>`;
+        const noTarget = !p.personal && !p.team;
+        const missing = [];
+        if (p.personal && !myName) missing.push('내 이름');
+        if (p.team && !teamEntries.length) missing.push('우리 팀');
+        const listHtml = noTarget
+          ? '<div style="padding:12px;color:#64748b;font-size:13px;">알림 대상을 하나 이상 골라 주세요.</div>'
+          : alerts.length
+            ? alerts.slice(0, 30).map(a => alertRowHtml(a, now)).join("")
+            : `<div style="padding:12px;color:#64748b;font-size:13px;">앞으로 남은 알림이 없습니다.${missing.length ? ` ${missing.join("·")}을(를) 먼저 등록해 주세요.` : ""}</div>`;
+        const listBox = `
+          <div id="raList" style="margin-top:14px;">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;">
+              <strong style="font-size:14.5px;color:#0f172a;">🔔 예상 알림 시각 <span style="font-size:12px;color:#64748b;">(가까운 경기부터 · ${alerts.length}건)</span></strong>
+              ${missing.length ? `<button type="button" id="btnRaGoTeam" class="btn-setting-secondary" style="height:30px;padding:0 10px;font-size:12px;">${missing.join("·")} 등록</button>` : ""}
+            </div>
+            <div style="font-size:11.5px;color:#64748b;font-weight:600;margin-bottom:4px;">알림 시각 = 호출 예상 시각 − 대기 ${p.waitMin}분 − 이동 ${p.travelMin}분. 경기 진행에 따라 계속 바뀝니다. 대진표를 열어 두면 이 시각에 소리·진동으로 알려 드립니다.</div>
+            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:2px 12px;max-height:420px;overflow-y:auto;">${listHtml}</div>
+          </div>`;
+        if (!rerenderForm && raMount.querySelector("#raList")) {
+          raMount.querySelector("#raList").outerHTML = listBox;
+          return;
+        }
+        raMount.innerHTML = `
+          <div style="background:#f8fafc;border:1.5px solid #bae6fd;border-radius:14px;padding:12px 16px 14px;">
+            ${numField("callBefore", "운영진 호출", "경기 전", 40)}
+            ${numField("travelMin", "호출지까지 이동시간", "분", 120)}
+            ${numField("waitMin", "호출지 대기시간", "분", 120)}
+            <div style="padding-top:12px;">
+              <div style="font-size:12.5px;font-weight:800;color:#334155;margin-bottom:6px;">알림 대상 (여러 개 고를 수 있어요)</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${chk("team", "팀 알림", "우리 팀 선수 경기")}
+                ${chk("personal", "개인 알림", myName ? `내 경기 (${escapeHtml(myName)})` : "내 경기")}
+              </div>
+            </div>
+          </div>
+          ${listBox}`;
+      }
+      if (raMount) {
+        const save = (key, val) => {
+          saveRaceAlertPrefs({ [key]: val });
+          renderRaceAlerts();
+        };
+        raMount.addEventListener("click", (e) => {
+          const step = e.target.closest("[data-ra-step]");
+          if (step) {
+            const key = step.getAttribute("data-ra-step");
+            save(key, getRaceAlertPrefs()[key] + Number(step.getAttribute("data-d")));
+            return;
+          }
+          if (e.target.closest("#btnRaGoTeam")) {
+            const targetHash = `#/${comp.id}/settings-team`;
+            try { if (window.top && window.top !== window) window.top.location.hash = targetHash; else window.location.href = `index.html${targetHash}`; }
+            catch (err) { window.location.href = `index.html${targetHash}`; }
+          }
+        });
+        raMount.addEventListener("change", (e) => {
+          const key = e.target.getAttribute && e.target.getAttribute("data-ra-key");
+          if (!key) return;
+          save(key, e.target.type === "checkbox" ? e.target.checked : Number(e.target.value));
+          showToast("알림 설정을 저장했습니다. 대진표에도 바로 적용됩니다.");
+        });
+        renderRaceAlerts();
+        // 경기 진행이 바뀌면 알림 시각도 다시 (목록만)
+        for (const div of (comp.singleSequence ? ["adult"] : ["student", "adult"])) {
+          if (!(getRacesData(comp.id, div) || []).length) continue;
+          subscribeLiveStatus(div, (st) => { raStatus[div] = st; renderRaceAlerts(false); });
+        }
+        setInterval(() => renderRaceAlerts(false), 30000);
+      }
+
       function getBadgeHtml(state, label) {
         const styles = {
           ok:   "background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;",
@@ -731,18 +848,6 @@
         const contactBadge = contactSupported
           ? getBadgeHtml("ok", "지원됨 (전화 시 요청)")
           : getBadgeHtml("muted", "미지원 (직접 입력)");
-
-        // 4. PWA Standalone 설치 여부
-        let isStandalone = false;
-        try {
-          isStandalone = window.matchMedia("(display-mode: standalone)").matches ||
-            Boolean(window.navigator.standalone) ||
-            (window.top && window.top.matchMedia && window.top.matchMedia("(display-mode: standalone)").matches);
-        } catch (e) {}
-        const canTriggerInstall = Boolean(window.top && window.top.__swimmersInstallPrompt);
-        const pwaBadge = isStandalone
-          ? getBadgeHtml("ok", "독립 앱 실행 중")
-          : getBadgeHtml("warn", "브라우저/바로가기 모드");
 
         // 5. 내 이름 / 호출 수신 준비 상태 & 백그라운드 푸시 등록 상태
         const myName = getMySwimmerName(comp.id);
@@ -841,18 +946,6 @@
               </p>
             </div>
 
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
-                <strong style="font-size:14.5px;color:#0f172a;">5. 독립 앱(PWA) 실행 상태</strong>
-                ${pwaBadge}
-              </div>
-              <p style="margin:0 0 10px;font-size:12.5px;color:#475569;font-weight:600;line-height:1.5;">
-                ${isStandalone
-                  ? '독립 앱 모드로 정상 실행 중입니다. 상단 주소창 없이 전체 화면으로 사용할 수 있습니다.'
-                  : '상단에 주소창(swimmers.iseohyun.com)이 보인다면 기존 홈 화면 바로가기를 삭제한 뒤, Chrome 메뉴(⋮)에서 <strong>앱 설치</strong>로 다시 설치해 주세요.'}
-              </p>
-              ${canTriggerInstall ? `<button type="button" id="btnPermInstallPwa" class="btn-setting-primary" style="height:34px;padding:0 14px;font-size:12.5px;">Swimmers 앱 설치하기</button>` : ''}
-            </div>
           </div>
         `;
       }
@@ -1034,6 +1127,80 @@
         renderGeneralSettings();
         showToast("기본값으로 되돌렸습니다.");
       });
+
+      // 마이크 자동 진행: 기기 안에서 안내를 연속 N번 확인 못 하면 서버(작업 PC whisper)로 확인 (live-audio-assist.js 와 같은 키)
+      {
+        const KEY = "swimmers_audio_server_after", DEF = 5;
+        const raw = localStorage.getItem(KEY);
+        const cur = raw !== null && Number.isFinite(Number(raw)) ? Number(raw) : DEF;
+        const box = document.createElement("div");
+        box.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 4px;border-top:1px solid #e2e8f0;margin-top:12px;";
+        box.innerHTML = `
+          <span style="min-width:0;">
+            <span style="display:block;font-size:15px;font-weight:800;color:#0f172a;">마이크 자동 진행: 서버 확인 시작
+              <span style="font-size:11.5px;font-weight:700;color:#64748b;margin-left:6px;">기본 ${DEF}번</span></span>
+            <span style="display:block;font-size:13px;color:#475569;font-weight:600;line-height:1.5;margin-top:2px;">이 기기에서 사회자 안내를 연속으로 이 횟수만큼 확인하지 못하면, 그때부터 부저 전 녹음을 서버(작업 PC whisper)로 보내 확인합니다(한 번에 약 1MB). 0 이면 서버를 쓰지 않습니다.</span>
+          </span>
+          <input type="number" id="prefServerAfter" min="0" max="50" step="1" value="${cur}" style="width:64px;flex:0 0 auto;font-size:15px;font-weight:800;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;text-align:center;">`;
+        mount.appendChild(box);
+        box.querySelector("#prefServerAfter").addEventListener("change", ev => {
+          const n = Math.max(0, Math.min(50, Math.round(Number(ev.target.value) || 0)));
+          ev.target.value = n;
+          localStorage.setItem(KEY, String(n));
+          showToast(n ? `안내를 연속 ${n}번 확인하지 못하면 서버로 확인합니다.` : "서버 확인을 쓰지 않습니다.");
+        });
+      }
+
+      // 독립 앱(PWA) 실행 상태 — 알림 설정에서 옮겨 왔다
+      {
+        const getBadgeHtml = (state, label) => {
+          const styles = {
+            ok:   "background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;",
+            warn: "background:#fffbeb;color:#b45309;border:1px solid #fde68a;"
+          };
+          return `<span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;white-space:nowrap;${styles[state] || styles.warn}">${label}</span>`;
+        };
+        // 4. PWA Standalone 설치 여부
+          let isStandalone = false;
+          try {
+            isStandalone = window.matchMedia("(display-mode: standalone)").matches ||
+              Boolean(window.navigator.standalone) ||
+              (window.top && window.top.matchMedia && window.top.matchMedia("(display-mode: standalone)").matches);
+          } catch (e) {}
+          const canTriggerInstall = Boolean(window.top && window.top.__swimmersInstallPrompt);
+          const pwaBadge = isStandalone
+            ? getBadgeHtml("ok", "독립 앱 실행 중")
+            : getBadgeHtml("warn", "브라우저/바로가기 모드");
+
+        const pwaBox = document.createElement("div");
+        pwaBox.style.marginTop = "16px";
+        pwaBox.innerHTML = `
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+                <strong style="font-size:14.5px;color:#0f172a;">독립 앱(PWA) 실행 상태</strong>
+                ${pwaBadge}
+              </div>
+              <p style="margin:0 0 10px;font-size:12.5px;color:#475569;font-weight:600;line-height:1.5;">
+                ${isStandalone
+                  ? '독립 앱 모드로 정상 실행 중입니다. 상단 주소창 없이 전체 화면으로 사용할 수 있습니다.'
+                  : '상단에 주소창(swimmers.iseohyun.com)이 보인다면 기존 홈 화면 바로가기를 삭제한 뒤, Chrome 메뉴(⋮)에서 <strong>앱 설치</strong>로 다시 설치해 주세요.'}
+              </p>
+              ${canTriggerInstall ? `<button type="button" id="btnPermInstallPwa" class="btn-setting-primary" style="height:34px;padding:0 14px;font-size:12.5px;">Swimmers 앱 설치하기</button>` : ''}
+            </div>
+        `;
+        mount.appendChild(pwaBox);
+        pwaBox.querySelector("#btnPermInstallPwa")?.addEventListener("click", async () => {
+          try {
+            const promptEvt = window.top && window.top.__swimmersInstallPrompt;
+            if (promptEvt) {
+              promptEvt.prompt();
+              await promptEvt.userChoice;
+              window.top.__swimmersInstallPrompt = null;
+              renderGeneralSettings();
+            }
+          } catch (err) {}
+        });
+      }
     }
 
     // ─── 3. 가상모드 ON/OFF 및 가상 링크 / 단독모드 제어 페이지 ────────────────
@@ -1230,7 +1397,7 @@
       btnReqNotif.classList.toggle("is-alert-on", isOn);
       btnReqNotif.classList.toggle("is-secondary", !isOn);
       btnReqNotif.title = !hasPerm
-        ? "알람 권한 설정으로 이동"
+        ? "알림 설정으로 이동"
         : (isOn ? "호출 알람 켜짐 (클릭하여 끄기)" : "호출 알람 꺼짐 (클릭하여 켜기)");
       btnReqNotif.setAttribute("aria-label", btnReqNotif.title);
       const svg = btnReqNotif.querySelector("svg");

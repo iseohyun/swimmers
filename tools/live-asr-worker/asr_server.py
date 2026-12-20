@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import re
 import wave
 
 import numpy as np
@@ -32,7 +33,8 @@ def is_prompt_echo(text: str) -> bool:
     """글이 모두 프롬프트 낱말뿐이면 소리를 들은 게 아니라 프롬프트를 따라 쓴 것.
     진짜 안내에는 '일일구'·'삼' 같은 번호 읽기가 들어 있어 이 낱말들만으로는 이뤄지지 않는다."""
     words = [w for w in text.replace(".", " ").replace(",", " ").split() if w]
-    return len(words) >= 1 and all(w in VOCAB_WORDS for w in words)
+    # "2조 1그룹 5그룹 … 10그룹" 처럼 숫자만 바꿔 늘어놓은 것도 따라 쓴 것
+    return len(words) >= 1 and all(w in VOCAB_WORDS or re.fullmatch(r"\d+(그룹|조|m)", w) for w in words)
 
 
 MIN_LOGPROB = -1.0   # 이보다 자신 없는 조각은 버린다

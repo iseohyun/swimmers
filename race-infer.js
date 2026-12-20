@@ -11,7 +11,7 @@
 // 3) 고르기: 점수 = 안내 비슷함 + 번호·조 + 건너뛰기 비용(건너뛸수록 감점, 시간이 그만큼 지났으면 덜 감점).
 //    1등이 2등보다 충분히 앞설 때만 그 경기, 아니면 다음 경기(순서대로).
 // ==========================================================================
-import { parseAnnouncements, raceFeatures } from "./live-audio-assist.js?v=20261220v24";
+import { parseAnnouncements, raceFeatures } from "./live-audio-assist.js?v=20261220v33";
 
 export const INFER = {
   MAX_AHEAD: 8,               // 한 번에 최대 몇 경기까지 건너뛰나 (시간이 허락해도)
@@ -57,7 +57,8 @@ export function isJunkText(text) {
   if (!t) return true;
   if (HALLUCINATIONS.some(h => t.includes(h))) return true;
   const words = t.replace(/[.,!?]/g, " ").split(/\s+/).filter(Boolean);
-  return words.length > 0 && words.every(w => PROMPT_WORDS.has(w));   // 프롬프트만 따라 씀
+  // 프롬프트만 따라 씀 ("2조 1그룹 5그룹 6그룹 … 10그룹" 처럼 숫자만 바꿔 늘어놓은 것 포함)
+  return words.length > 0 && words.every(w => PROMPT_WORDS.has(w) || /^\d+(그룹|조|m)$/.test(w));
 }
 
 // ---- 안내 목소리 구간 (소리 세기) ----

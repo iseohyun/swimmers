@@ -11,8 +11,8 @@ import {
   getCompetitionById,
   getRacesDataUrl,
   setActiveCompetitionId
-} from "./competitions.js?v=20261220v24";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261220v24";
+} from "./competitions.js?v=20261220v33";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261220v33";
 import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261208v2";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
@@ -109,7 +109,7 @@ function buildRouteInfo(compId, viewKey) {
     "adult-records":    { url: `competition-result.html?comp=${comp.id}&div=adult&tab=records&v=${v}`, title: "성인부 기록지DB", itemId: "adult-records", catId: "cat-adult", div: "adult", tab: "records" },
     "settings-general":     { url: `share.html?comp=${comp.id}&tab=general&v=${v}`, title: "기본 설정", itemId: "settings-general", catId: "cat-settings" },
     "settings-team":        { url: `share.html?comp=${comp.id}&tab=team&v=${v}`, title: "우리팀 설정", itemId: "settings-team", catId: "cat-settings" },
-    "settings-permissions": { url: `share.html?comp=${comp.id}&tab=permissions&v=${v}`, title: "권한 설정", itemId: "settings-permissions", catId: "cat-settings" },
+    "settings-permissions": { url: `share.html?comp=${comp.id}&tab=permissions&v=${v}`, title: "알림 설정", itemId: "settings-permissions", catId: "cat-settings" },
     "share":                { url: `share.html?comp=${comp.id}&tab=share&v=${v}`, title: "공유", itemId: "share", catId: "cat-settings" },
     "settings-test":        { url: `share.html?comp=${comp.id}&tab=test&v=${v}`, title: "가상 테스트", itemId: "settings-test", catId: "cat-settings" },
     "settings-logs":        { url: `share.html?comp=${comp.id}&tab=logs&v=${v}`, title: "로그 확인", itemId: "settings-logs", catId: "cat-settings" }
@@ -321,7 +321,7 @@ function buildSidebarMenuHTML(comp) {
         </a>
         <a href="#/${cid}/settings-permissions" class="sidebar-item-link" id="navItem-settings-permissions" data-view="settings-permissions">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
-          <span class="item-title">권한 설정</span>
+          <span class="item-title">알림 설정</span>
         </a>
         <a href="#/${cid}/share" class="sidebar-item-link" id="navItem-share" data-view="share">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>
@@ -801,10 +801,45 @@ function updateKeepBadge() {
 }
 
 // 숨겨 둔 대진표에서 마이크가 꺼지면(로그아웃 등) 더 살려 둘 까닭이 없다
+//   (새로고침 뒤 마이크를 이어 켜려고 막 연 대진표는 로그인·마이크가 켜질 때까지 40초 기다린다)
 setInterval(() => {
   const kept = document.getElementById("spaKeepFrame");
-  if (kept && !isMicOnIn(kept)) { kept.remove(); updateKeepBadge(); }
+  const born = kept ? Number(kept.getAttribute("data-keep-born") || 0) : 0;
+  if (kept && !isMicOnIn(kept) && Date.now() - born > 40000) { kept.remove(); updateKeepBadge(); }
 }, 3000);
+
+/**
+ * 새 버전 적용·새로고침 때 다른 화면(설정·진행요약 등)을 보고 있었으면 대진표가 열리지 않아 마이크가 꺼진 채 남았다.
+ * 마이크가 켜져 있던 기록(2분 안)이 있으면 대진표를 뒤에 숨겨 열어 마이크를 이어 켠다 (live-audio-assist.js 의 이어 켜기).
+ */
+function resumeMicFrameAfterReload(compId, viewKey) {
+  try {
+    const run = JSON.parse(localStorage.getItem(`swimmers_audio_assist_run_${compId}`) || "null");
+    if (!run || !run.on || Date.now() - (run.savedAt || 0) > 110000) return;
+    const route = buildRouteInfo(compId, viewKey);
+    if (String(route.url).startsWith("live-schedule.html")) return;   // 대진표를 보고 있으면 거기서 이어 켠다
+    if (document.getElementById("spaKeepFrame")) return;
+    const cur = document.getElementById("spaFrame");
+    if (!cur) return;
+    const bracket = buildRouteInfo(compId, "bracket");
+    const kept = document.createElement("iframe");
+    kept.className = cur.className;
+    kept.title = "대진표 (마이크 듣는 중)";
+    kept.setAttribute("allow", cur.getAttribute("allow") || "microphone");
+    kept.id = "spaKeepFrame";
+    kept.style.display = "none";
+    kept.setAttribute("aria-hidden", "true");
+    kept.setAttribute("data-current-hash", `#/${compId}/bracket`);
+    kept.setAttribute("data-current-url", bracket.url);
+    kept.setAttribute("data-keep-born", String(Date.now()));
+    kept.src = bracket.url;
+    kept.addEventListener("load", () => { try { notifySpaFrameAdminStatus(); } catch (e) {} });
+    cur.insertAdjacentElement("afterend", kept);
+    updateKeepBadge();
+  } catch (e) {
+    console.warn("[mic-resume]", e);
+  }
+}
 
 // ─── 터치 화면: 오른쪽으로 밀면 사이드바 열기 · 왼쪽으로 밀면 닫기 ─────────────────
 // 가운데 화면(iframe) 안에서 민 것도 잡는다 (같은 주소라 바깥에서 iframe 문서에 바로 붙인다).
@@ -1266,6 +1301,7 @@ export function initSidebar() {
   // 최초 방문 시 기본 대회의 첫 화면으로 이동 + 실시간 호출 알람 구독
   markCompDbCached(activeCompId);
   navigateTo(activeCompId, activeViewKey);
+  resumeMicFrameAfterReload(activeCompId, activeViewKey);
   attachCallAlertListener(activeCompId);
   startAppUpdateWatcher();
 

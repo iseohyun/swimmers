@@ -22,8 +22,8 @@
 // 내보내기: createAudioAssist, parseAnnouncements, scoreAnnouncement, raceFeatures, koreanToInt (시험용),
 //           BUZZER, frameFeatures, toneRatio, createBuzzerDetector (부저 감지 — 시험대도 같은 코드를 쓴다)
 // ==========================================================================
-import { inferRace, createVoiceTracker, isJunkText, INFER, spokenAnnouncement } from "./race-infer.js?v=20261220v24";
-import { createBuzzerTeacher } from "./buzzer-teacher.js?v=20261220v24";
+import { inferRace, createVoiceTracker, isJunkText, INFER, spokenAnnouncement } from "./race-infer.js?v=20261220v33";
+import { createBuzzerTeacher } from "./buzzer-teacher.js?v=20261220v33";
 
 const PROJECT_ID = "gmdc-swim-records";
 const API_KEY = "AIzaSyBA0ykFrEfU9YS33Zp_HNf3OnBX39WCEkA";   // 공개 웹 API 키 (firebase-config.js 와 동일)
@@ -32,6 +32,14 @@ const ASR_COLLECTION = "competition_live_status";   // 규칙: get·create·upda
 
 const SR = 16000;                 // 녹음 보관 표본율 (whisper 입력)
 const RING_SEC = 70;              // 녹음 보관 길이
+// 서버(작업 PC whisper) 확인은 기기 안에서 안내를 연속 N번 확인하지 못했을 때부터 쓴다 (데이터 아끼기).
+// N 은 설정 > 기본 설정에서 바꾼다 (이 기기에만 저장, 0 = 서버 안 씀). 기기 안에서 한 번이라도 확인되면 다시 0부터 센다.
+export const SERVER_AFTER_KEY = "swimmers_audio_server_after";
+export const SERVER_AFTER_DEFAULT = 5;
+export function getServerAfter() {
+  try { const v = localStorage.getItem(SERVER_AFTER_KEY); const n = Number(v); if (v !== null && Number.isFinite(n) && n >= 0) return Math.round(n); } catch (e) {}
+  return SERVER_AFTER_DEFAULT;
+}
 const CLIP_BEFORE_SEC = 45;       // 부저 전 몇 초를 확인하나 (부산 녹음 시험에서 45초가 가장 잘 맞음)
 const CLIP_AFTER_SEC = 1.5;
 const SPEECH_SETTLE_MS = 1800;    // 부저 뒤 음성 인식 마지막 문장이 들어올 때까지 기다림
@@ -739,6 +747,7 @@ export function createAudioAssist(o) {
     job.annChecked = true;
     const swimming = x.race_index - 1;   // 안내된 경기 바로 앞 경기가 지금 헤엄치는 경기
     dbg("next-ann", { text: ann.text, announced: x.primary_match_no, swimming, applied: job.applied, prevCur: job.prevCur });
+    st.localMiss = 0;   // 기기 안에서 안내를 알아들었다
     if (swimming === job.applied) { addLog(`다음 안내 "${ann.text}" → ${raceLabel(job.applied)} 맞음 ✓`, "ok"); return; }
     if (swimming < job.prevCur) { addLog(`다음 안내 "${ann.text}" 가 이미 지난 경기를 가리킴 — 그대로 둠`, "warn"); return; }
     if (swimming > job.prevCur + INFER.MAX_AHEAD) { addLog(`다음 안내 "${ann.text}" 가 너무 먼 경기라 그대로 둠`, "warn"); return; }
@@ -1197,7 +1206,7 @@ export function createAudioAssist(o) {
     st.lastClip = { atMs, clip, applied: target, prevCur: exp.cur, prevStartedAt: startedAtMs };
     if (prefs.autoAdvance) {
       try {
-        await o.applyStart(target, { at: atMs, reason: how });
+        await o.applyStart(target, { at: atMs, reason: how, source: "buzzer" });
         addLog(`▶ ${raceLabel(target)} 시작 · ${how}`, target === exp.next && !needWhisper ? "ok" : "warn");
       } catch (e) {
         addLog(`경기 시작 실패: ${e.message || e}`, "error");
@@ -1206,7 +1215,15 @@ export function createAudioAssist(o) {
     } else {
       addLog(`(자동 넘기기 꺼짐) 넘긴다면 ${raceLabel(target)} · ${how}`);
     }
-    if (needWhisper && prefs.autoWhisper && clip) sendWhisper(st.lastClip, "자동");
+    // 기기 안 확인 실패 세기 → 연속 N번이면 서버로 확인
+    st.localMiss = needWhisper ? (st.localMiss || 0) + 1 : 0;
+    const n = getServerAfter();
+    if (needWhisper && prefs.autoWhisper && clip && n > 0 && st.localMiss >= n) {
+      if (st.localMiss === n) addLog(`기기 안에서 안내를 ${n}번 연속 확인하지 못했습니다 → 이제부터 서버(작업 PC whisper)로 확인합니다 (설정 > 기본 설정에서 바꿈).`, "warn");
+      if (workerAlive()) sendWhisper(st.lastClip, `자동 · 기기 안 ${st.localMiss}번 연속 실패`);
+      else addLog("서버(작업 PC) 응답 기록이 없어 보내지 않았습니다 — 작업 PC 일꾼이 켜져 있는지 확인하세요.", "warn");
+    }
+    renderPanel();
   }
 
   // ---- whisper (집 PC) ----
@@ -1267,7 +1284,7 @@ export function createAudioAssist(o) {
     if (!prefs.autoAdvance) { addLog(`${src}: ${raceLabel(pick.index)} 로 보임 ("${pick.ann.text}") — 자동 넘기기가 꺼져 있어 그대로 둠`, "warn"); return; }
     try {
       if (pick.index > job.applied) {
-        await o.applyStart(pick.index, { at: job.atMs, reason: `${src} 보정` });
+        await o.applyStart(pick.index, { at: job.atMs, reason: `${src} 보정`, source: "correction" });
       } else if (pick.index >= job.prevCur && pick.index < job.applied) {
         // 넘긴 것이 틀림 (재출발 등) → 한 경기씩 되돌린다
         for (let i = job.applied; i > pick.index; i--) await o.applyCancel(i);
@@ -1307,7 +1324,7 @@ export function createAudioAssist(o) {
       <div class="aa-row aa-small">whisper(집 PC): ${esc(worker)} <button type="button" data-aa="whisper" class="aa-link">마지막 부저 whisper로 확인</button></div>
       <div class="aa-row aa-small">
         <label><input type="checkbox" data-aa="auto" ${prefs.autoAdvance ? "checked" : ""}> 자동으로 넘기기</label>
-        <label><input type="checkbox" data-aa="autow" ${prefs.autoWhisper ? "checked" : ""}> 안내 못 찾으면 whisper 자동</label>
+        <label title="설정 > 기본 설정에서 몇 번인지 바꿉니다"><input type="checkbox" data-aa="autow" ${prefs.autoWhisper ? "checked" : ""}> 기기 안 확인 ${getServerAfter() || "∞"}번 연속 실패 시 서버 확인 (지금 ${st.localMiss || 0}번)</label>
         <button type="button" data-aa="manual" class="aa-link">지금 부저(수동)</button>
       </div>
       <div class="aa-row aa-small"><label><input type="checkbox" data-aa="debug" ${prefs.debug ? "checked" : ""}> 디버그 보기 (파형 · 소리 그림 · 부저 표시 · 로그 저장)</label></div>
