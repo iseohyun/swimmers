@@ -31,6 +31,17 @@ body.is-virtual-mode .live-controller-card {
   top: 40px;
 }
 
+/* 아래로 스크롤하면 헤더가 위로 사라지고, 위로 스크롤하면 내려온다 (live-schedule.js setupHeaderAutoHide) */
+.live-controller-card {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.live-controller-card.is-scroll-hidden {
+  transform: translateY(calc(-100% - 60px));
+  -webkit-transform: translateY(calc(-100% - 60px));
+  box-shadow: none;
+}
+
 .virtual-mode-abs-header {
   position: absolute;
   bottom: calc(100% + 4px);
@@ -188,6 +199,80 @@ body.is-virtual-mode .live-controller-card {
   transition: all 0.15s;
 }
 
+/* [요약] 토글: 켜면 우리 팀·내 경기만 보인다 (우리 팀 강조색 주황) */
+.ctrl-btn-summary {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #e2e8f0;
+}
+
+.ctrl-btn-summary:hover {
+  border-color: #fb923c;
+  color: #ffffff;
+}
+
+.ctrl-btn-summary.is-active {
+  background: #f97316;
+  border-color: #fdba74;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35);
+}
+
+/* 요약 보기 안내 띠 */
+.summary-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border: 1px solid #fdba74;
+  border-radius: 10px;
+  background: #fff7ed;
+  font-size: 12px;
+  color: #9a3412;
+  font-weight: 700;
+}
+
+.summary-filter-bar.is-empty {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+}
+
+/* 요약 보기: 숨긴 경기 자리의 물결무늬 '생략' 구분선 */
+.summary-skip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 4px 10px;
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.summary-skip::before,
+.summary-skip::after {
+  content: '';
+  flex: 1;
+  height: 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 4 Q4 0 8 4 T16 4' fill='none' stroke='%2394a3b8' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x center / 16px 8px;
+}
+
+.summary-filter-bar .sfb-off {
+  margin-left: auto;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid #fdba74;
+  background: #ffffff;
+  color: #c2410c;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
 .ctrl-btn-goto {
   background: rgba(2, 132, 199, 0.28);
   border: 1px solid rgba(56, 189, 248, 0.5);
@@ -289,8 +374,17 @@ body.is-virtual-mode .live-controller-card {
 }
 
 /* 2행: [검색창] + 우리 선수 추천 드롭다운 */
+/* 검색 줄: [검색창][요약][현재 경기] · 추천 목록은 줄 전체 폭으로 아래에 펼친다 */
 .ctrl-row-search {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ctrl-row-search > .ctrl-action-btn {
+  flex-shrink: 0;
+  height: 34px;
 }
 
 .ctrl-search-box {
@@ -298,6 +392,8 @@ body.is-virtual-mode .live-controller-card {
   display: flex;
   align-items: center;
   width: 100%;
+  flex: 1;
+  min-width: 0;
 }
 
 .ctrl-search-icon {

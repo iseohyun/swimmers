@@ -33,6 +33,53 @@ const MIME_TYPES = {
   '.pdf': 'application/pdf'
 };
 
+const DEBUG_LOG_PATH = '/__debug/audio';
+const DEBUG_LOG_DIR = path.join(PUBLIC_DIR, 'recordings', 'audio-debug');
+const DEBUG_LOG_MAX_BYTES = 2 * 1024 * 1024;   // 한 번에 받는 크기 한도
+
+function receiveDebugLog(req, res) {
+  if (req.method !== 'POST') {
+    sendText(res, 405, '405 Method Not Allowed');
+    return;
+  }
+  const chunks = [];
+  let size = 0;
+  let aborted = false;
+  req.on('data', chunk => {
+    if (aborted) return;
+    size += chunk.length;
+    if (size > DEBUG_LOG_MAX_BYTES) {
+      aborted = true;
+      sendText(res, 413, '413 Payload Too Large');
+      req.destroy();
+      return;
+    }
+    chunks.push(chunk);
+  });
+  req.on('end', () => {
+    if (aborted) return;
+    let items;
+    try {
+      const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      items = Array.isArray(parsed) ? parsed : [parsed];
+    } catch (e) {
+      sendText(res, 400, '400 Bad JSON');
+      return;
+    }
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const lines = items.map(it => JSON.stringify(it)).join('\n') + '\n';
+    fs.mkdir(DEBUG_LOG_DIR, { recursive: true }, mkErr => {
+      if (mkErr) { sendText(res, 500, '500 mkdir failed'); return; }
+      fs.appendFile(path.join(DEBUG_LOG_DIR, `${day}.jsonl`), lines, err => {
+        if (err) { sendText(res, 500, '500 write failed'); return; }
+        res.writeHead(204);
+        res.end();
+      });
+    });
+  });
+}
+
 function sendText(res, status, text) {
   res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end(text);
@@ -51,6 +98,13 @@ const server = http.createServer((req, res) => {
   if (pathname.includes('\0')) {
     sendText(res, 400, '400 Bad Request');
     console.log(`[400] ${req.method} (null byte)`);
+    return;
+  }
+
+  // 마이크 자동 진행 디버그 로그 받기 (live-audio-assist.js 의 디버그 보기).
+  // recordings/audio-debug/YYYY-MM-DD.jsonl 에 한 줄씩 붙인다 (recordings 는 저장소에 안 올리고 제공도 안 한다).
+  if (pathname === DEBUG_LOG_PATH) {
+    receiveDebugLog(req, res);
     return;
   }
 

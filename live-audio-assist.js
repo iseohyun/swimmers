@@ -339,8 +339,13 @@ export function toneRatio(db, binHz, medDb, fz) {
  *   kind "generic" = 배운 음이 없는 상태에서 들은 '부저 비슷한 소리' (넘기지 않고 알리기만 할 것)
  * learn(시각ms) = [방금 소리가 부저], meter(시각ms) = 화면에 보일 지금 소리 수치.
  */
-export function createBuzzerDetector(binHz, tones = null) {
+export function createBuzzerDetector(binHz, tones = null, onDebug = null) {
   const d = { tones: normTones(tones), hist: [], tone: null, lastAt: -Infinity };
+  // 디버그: 이어진 소리 하나가 끝날 때마다 결과(감지·버림과 까닭)를 알린다
+  const report = (t, dur, outcome) => {
+    if (!onDebug) return;
+    try { onDebug({ type: "tone-end", kind: t.kind, start: t.start, dur: Math.round(dur * 100) / 100, frames: t.n, hz: Math.round(t.fsum / t.n), spreadHz: Math.round(t.fmax - t.fmin), maxRatio: Math.round(t.maxR), outcome }); } catch (e) {}
+  };
 
   function push(db, nowMs, frameSec) {
     const f = frameFeatures(db, binHz);
@@ -361,7 +366,7 @@ export function createBuzzerDetector(binHz, tones = null) {
       r = f.ratio;
       on = r > BUZZER.GENERIC_RATIO && (!d.tone || Math.abs(f.peakHz - d.tone.freq) < BUZZER.GENERIC_DRIFT_HZ);
     }
-    d.hist.push({ t: nowMs, ratio: f.ratio, peakHz: f.peakHz, fint: f.fint, rel: f.rel, plo: f.plo, toneRatios });
+    d.hist.push({ t: nowMs, ratio: f.ratio, peakHz: f.peakHz, fint: f.fint, rel: f.rel, plo: f.plo, toneRatios, medDb: f.medDb, on, r });
     while (d.hist.length && d.hist[0].t < nowMs - BUZZER.CAL_WINDOW_MS - 1000) d.hist.shift();
 
     if (on) {
@@ -377,8 +382,10 @@ export function createBuzzerDetector(binHz, tones = null) {
     const t = d.tone;
     d.tone = null;
     const dur = (nowMs - t.start) / 1000 - t.gap * frameSec;
-    if (dur < BUZZER.MIN_SEC || dur > BUZZER.MAX_SEC) return null;
-    if (t.start - d.lastAt <= BUZZER.REFRACTORY_MS) return null;
+    if (dur < BUZZER.MIN_SEC) { report(t, dur, `버림: 너무 짧음(${BUZZER.MIN_SEC}초 미만)`); return null; }
+    if (dur > BUZZER.MAX_SEC) { report(t, dur, `버림: 너무 김(${BUZZER.MAX_SEC}초 초과)`); return null; }
+    if (t.start - d.lastAt <= BUZZER.REFRACTORY_MS) { report(t, dur, `버림: 직전 부저 ${BUZZER.REFRACTORY_MS / 1000}초 안`); return null; }
+    report(t, dur, t.kind === "learned" ? "감지: 배운 음" : "감지: 부저 비슷한 소리(알리기만)");
     d.lastAt = t.start;
     return { at: t.start, dur, kind: t.kind, hz: t.fsum / t.n, spread: t.fmax - t.fmin, ratio: t.maxR };
   }
@@ -488,7 +495,7 @@ export function createBuzzerDetector(binHz, tones = null) {
       tones.push(hzOf(p.j));
       break;
     }
-    return { ...dbg, tones, frames: run.length, durSec: Math.round(best.durSec * 100) / 100, strength: Math.round(mainV),
+    return { ...dbg, tones, at: run[0].t, frames: run.length, durSec: Math.round(best.durSec * 100) / 100, strength: Math.round(mainV),
       steadyPct: Math.round(best.steadyShare * 100), spreadHz: Math.round(best.spreadHz * 10) / 10, levelStdDb: Math.round(best.levelStdDb * 10) / 10 };
   }
 
@@ -506,6 +513,10 @@ export function createBuzzerDetector(binHz, tones = null) {
   return {
     push, learn, meter,
     get tones() { return d.tones; },
+    /** 디버그: 가장 최근 프레임 · 지금 소리가 이어지는 중인가 · 최근 ms 동안의 프레임 */
+    get last() { return d.hist[d.hist.length - 1] || null; },
+    get inTone() { return Boolean(d.tone); },
+    recent(ms, nowMs = Date.now()) { return d.hist.filter(h => h.t >= nowMs - ms); },
     setTones(t) { d.tones = normTones(t); d.tone = null; },
     /** 손으로 부저를 알렸을 때: 그 앞뒤로 울린 같은 부저를 다시 알리지 않게 */
     mark(atMs) { d.lastAt = Math.max(d.lastAt, atMs); },
@@ -545,6 +556,8 @@ export function createAudioAssist(o) {
   };
   if (st.tones && !st.tones.length) st.tones = null;
   let panel = null;
+  let miniBtn = null;      // 작게 표시했을 때 대진표 헤더에 남는 마이크 아이콘
+  let visible = false;
 
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function savePrefs() { try { localStorage.setItem(prefKey, JSON.stringify(prefs)); } catch (e) {} }
@@ -554,6 +567,7 @@ export function createAudioAssist(o) {
     const t = new Date();
     st.log.unshift({ t, msg, kind });
     st.log = st.log.slice(0, 40);
+    dbg("log", { kind, msg });
     renderPanel();
   }
 
@@ -586,9 +600,16 @@ export function createAudioAssist(o) {
     src.connect(st.proc);
     st.proc.connect(mute);
     mute.connect(st.ctx.destination);
-    st.det = createBuzzerDetector(st.srcRate / st.analyser.fftSize, st.tones);
+    st.det = createBuzzerDetector(st.srcRate / st.analyser.fftSize, st.tones, ev => {
+      dbg("tone-end", ev);
+      const detected = ev.outcome.startsWith("감지");
+      specMark(detected ? "#facc15" : "#fb923c");
+      // 디버그 보기 중에는 0.15초 넘게 이어지다 버려진 소리를 기록에도 보여 준다
+      if (prefs.debug && !detected && ev.dur >= 0.15) addLog(`(디버그) ${ev.outcome} · ${ev.hz}Hz · ${ev.dur}초 · 최고 ${ev.maxRatio}배`, "info");
+    });
     st.proc.onaudioprocess = ev => onAudio(ev.inputBuffer.getChannelData(0));
     st.on = true;
+    dbg("mic-start", micInfo());
     startSpeech();
     if (oldTones) {
       addLog(`예전 방식으로 배운 부저 음(${tonesText(oldTones)}Hz)은 목소리에도 걸려 지웠습니다. 첫 부저 직후 [방금 소리가 부저]로 다시 배워 주세요.`, "warn");
@@ -632,6 +653,7 @@ export function createAudioAssist(o) {
     if (!freqBuf.data || freqBuf.data.length !== n) freqBuf.data = new Float32Array(n);
     st.analyser.getFloatFrequencyData(freqBuf.data);
     const ev = st.det.push(freqBuf.data, Date.now(), ch.length / st.srcRate);
+    if (prefs.debug) debugFrame(freqBuf.data);
     if (ev) onDetect(ev);
   }
 
@@ -653,15 +675,32 @@ export function createAudioAssist(o) {
   /** [방금 소리가 부저]: 최근 6초에서 부저 음을 배운다 (createBuzzerDetector.learn) */
   function calibrate() {
     if (!st.on || !st.det) { addLog("마이크를 켠 뒤, 부저가 울린 직후에 눌러 주세요.", "error"); return; }
-    const r = st.det.learn(Date.now());
-    if (r.error) { addLog(`부저 음을 배우지 못했습니다: ${r.error}`, "error"); return; }
+    const pressedAt = Date.now();
+    const r = st.det.learn(pressedAt);
+    if (r.error) {
+      addLog(`부저 음을 배우지 못했습니다: ${r.error}`, "error");
+      // 사람이 '방금 소리가 부저'라고 알렸으니 음을 못 배워도 다음 경기로 넘긴다 (출발 시각은 누른 시각)
+      advanceAfterCalibrate(pressedAt, "방금 소리가 부저(음은 못 배움 · 누른 시각)");
+      return;
+    }
     st.tones = r.tones;
     st.det.setTones(r.tones);
     st.det.mark(Date.now());   // 배운 그 부저의 끝자락을 새 음으로 다시 '부저 감지'하지 않게
     try { localStorage.setItem(freqKey, JSON.stringify({ v: 2, tones: r.tones, at: new Date().toISOString(), durSec: r.durSec, steadyPct: r.steadyPct })); } catch (e) {}
     const how = r.tones.length >= 2 ? "이제 두 음이 함께 울릴 때만 부저로 봅니다."
       : "한 음만 배웠습니다 — 그 음이 가장 센 음이고 ±6Hz 안에 고정일 때만 부저로 봅니다. 다음 부저 때 '부저 감지'가 뜨는지 확인하세요.";
-    addLog(`부저 음을 배웠습니다: ${tonesText(r.tones)}Hz (${r.durSec}초 · 고른 프레임 ${r.steadyPct}%). ${how} 목소리를 잘못 배웠다면 [지우기]. 방금 부저로는 넘기지 않았으니 필요하면 [지금 부저(수동)].`, "ok");
+    addLog(`부저 음을 배웠습니다: ${tonesText(r.tones)}Hz (${r.durSec}초 · 고른 프레임 ${r.steadyPct}%). ${how} 목소리를 잘못 배웠다면 [지우기].`, "ok");
+    advanceAfterCalibrate(Number.isFinite(r.at) ? r.at : pressedAt, `방금 소리가 부저(배움 ${tonesText(r.tones)}Hz)`);
+  }
+
+  /** [방금 소리가 부저] 뒤 다음 경기로 넘기기. 같은 부저를 이미 감지해 넘겼으면(10초 안) 두 번 넘기지 않는다. */
+  function advanceAfterCalibrate(atMs, why) {
+    if (st.lastClip && Math.abs(st.lastClip.atMs - atMs) < 10000) {
+      addLog("방금 부저는 이미 감지해 처리했으므로 다시 넘기지 않습니다.");
+      return;
+    }
+    if (st.det) st.det.mark(atMs);
+    onBuzzer(atMs, why);
   }
   function forgetCalibration() {
     st.tones = null;
@@ -681,6 +720,203 @@ export function createAudioAssist(o) {
       return `지금 소리: ${top} │ 배운 음 ${each} (부저 기준: ${st.tones.length >= 2 ? "두 음 모두" : "가장 센 음 ±6Hz ·"} ${BUZZER.LEARNED_RATIO}배 넘게 ${BUZZER.MIN_SEC}초 이상)`;
     }
     return `지금 소리: ${top} (부저 비슷한 소리 기준: ${BUZZER.GENERIC_RATIO}배 넘게 ${BUZZER.MIN_SEC}~${BUZZER.MAX_SEC}초)`;
+  }
+
+  // ---- 디버그 보기: 파형 · 최근 10초 소리 그림 · [부저 울림 표시] · 로그 보내기 ----
+  // 로그는 콘솔([AA-DEBUG])에 찍고, node server.js 로 연 화면이면 /__debug/audio 로 보내
+  // recordings/audio-debug/날짜.jsonl 파일에도 남긴다 (Claude 가 이 파일을 실시간으로 읽는다).
+  const DEBUG_SINK = "/__debug/audio";
+  const SPEC = { H: 140, STRIP: 16, COL: 3, LO: 200, HI: 4000, RANGE_DB: 40 };
+  const dbgQ = [];
+  let sinkState = "unknown";   // ok · off(서버 없음 → 콘솔에만)
+  let flushing = false;
+  let secAcc = null;
+  const round1 = v => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
+
+  function dbg(type, data = {}) {
+    if (!prefs.debug) return;
+    const e = { t: new Date().toISOString(), comp: o.compId, type, ...data };
+    try { console.log("[AA-DEBUG]", type, JSON.stringify(data)); } catch (err) {}
+    if (sinkState !== "off") dbgQ.push(e);
+  }
+  async function flushDbg() {
+    if (!dbgQ.length || sinkState === "off" || flushing) return;
+    const batch = dbgQ.splice(0, 500);
+    flushing = true;
+    try {
+      const r = await fetch(DEBUG_SINK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(batch) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      sinkState = "ok";
+    } catch (e) {
+      sinkState = "off";
+      dbgQ.length = 0;
+      addLog(`디버그 로그를 서버 파일로 보내지 못해(${e.message || e}) 브라우저 콘솔에만 남깁니다. 파일로 남기려면 node server.js 로 연 화면에서 쓰세요.`, "warn");
+    } finally {
+      flushing = false;
+    }
+    updateDebugInfo();
+  }
+
+  // 마이크 입력 정보 (자동 음량 조절·잡음 제거가 켜져 있으면 부저가 깎일 수 있다)
+  function micInfo() {
+    const tr = st.stream && st.stream.getAudioTracks ? st.stream.getAudioTracks()[0] : null;
+    let settings = null;
+    try { settings = tr && tr.getSettings ? tr.getSettings() : null; } catch (e) {}
+    return { label: tr ? tr.label : "", settings, sampleRate: st.srcRate, fftSize: st.analyser ? st.analyser.fftSize : null,
+      binHz: st.analyser ? round1(st.srcRate / st.analyser.fftSize) : null, tones: st.tones };
+  }
+
+  // 오디오 묶음마다(약 0.085초): 1초 요약 쌓기 + 소리 그림 한 줄
+  function debugFrame(db) {
+    const h = st.det && st.det.last;
+    if (!h) return;
+    const now = h.t;
+    if (!secAcc) secAcc = { t0: now, n: 0, onN: 0, maxR: 0, hzAtMaxR: 0, maxRatio: 0, hzAtMaxRatio: 0, medSum: 0, level: 0, toneMax: null };
+    const a = secAcc;
+    a.n++; if (h.on) a.onN++;
+    if (h.r > a.maxR) { a.maxR = h.r; a.hzAtMaxR = h.fint; }
+    if (h.ratio > a.maxRatio) { a.maxRatio = h.ratio; a.hzAtMaxRatio = h.fint; }
+    if (Number.isFinite(h.medDb)) a.medSum += h.medDb;
+    a.level = Math.max(a.level, st.level);
+    if (h.toneRatios) a.toneMax = h.toneRatios.map((x, k) => Math.max(x, a.toneMax ? a.toneMax[k] : 0));
+    if (now - a.t0 >= 1000) {
+      dbg("sec", { frames: a.n, onFrames: a.onN, maxR: round1(a.maxR), hzAtMaxR: Math.round(a.hzAtMaxR), threshold: st.tones ? BUZZER.LEARNED_RATIO : BUZZER.GENERIC_RATIO,
+        maxRatio: round1(a.maxRatio), hzAtMaxRatio: Math.round(a.hzAtMaxRatio), medDb: round1(a.medSum / a.n), level: round1(a.level),
+        toneMax: a.toneMax ? a.toneMax.map(round1) : null, tones: st.tones });
+      secAcc = null;
+    }
+    if (panelShowsDebug()) specColumn(db, h);
+  }
+
+  function panelShowsDebug() {
+    return panel && prefs.debug && !panel.classList.contains("is-collapsed") && !panel.classList.contains("is-minimized") && panel.style.display !== "none";
+  }
+  const heat = v => `hsl(${Math.round(240 - 240 * v)},90%,${Math.round(14 + 46 * v)}%)`;
+  const specY = hz => Math.round((SPEC.HI - hz) / (SPEC.HI - SPEC.LO) * SPEC.H);
+
+  function specColumn(db, h) {
+    const cv = panel.querySelector(".aa-spec");
+    if (!cv || !st.analyser) return;
+    const g = cv.getContext("2d");
+    const W = cv.width, C = SPEC.COL;
+    g.drawImage(cv, -C, 0);
+    const x = W - C;
+    g.fillStyle = "#0b1220";
+    g.fillRect(x, 0, C, cv.height);
+    const binHz = st.srcRate / st.analyser.fftSize;
+    const med = h.medDb;
+    for (let y = 0; y < SPEC.H; y++) {
+      const fHi = SPEC.HI - (SPEC.HI - SPEC.LO) * (y / SPEC.H), fLo = SPEC.HI - (SPEC.HI - SPEC.LO) * ((y + 1) / SPEC.H);
+      let m = -Infinity;
+      for (let i = Math.floor(fLo / binHz); i <= Math.ceil(fHi / binHz) && i < db.length; i++) if (db[i] > m) m = db[i];
+      const v = Math.max(0, Math.min(1, (m - med) / SPEC.RANGE_DB));
+      if (v > 0.03) { g.fillStyle = heat(v); g.fillRect(x, y, C, 1); }
+    }
+    g.fillStyle = "rgba(148,163,184,.35)";
+    [1000, 2000, 3000].forEach(hz => g.fillRect(x, specY(hz), C, 1));
+    g.fillStyle = "rgba(250,204,21,.35)";   // 부저를 찾는 범위(400~2500Hz) 경계
+    [400, 2500].forEach(hz => g.fillRect(x, specY(hz), C, 1));
+    (st.tones || []).forEach(tz => { g.fillStyle = "#22d3ee"; g.fillRect(x, specY(tz), C, 1); });
+    // 아래 띠: 판정값(dB) 막대 · 빨간 선 = 기준 · 위 노란 줄 = 소리가 기준을 넘어 이어지는 중
+    const y0 = SPEC.H, sh = SPEC.STRIP;
+    const thr = st.tones ? BUZZER.LEARNED_RATIO : BUZZER.GENERIC_RATIO;
+    const rDb = h.r > 0 ? 20 * Math.log10(h.r) : 0, thrDb = 20 * Math.log10(thr);
+    const bh = Math.max(0, Math.min(sh, rDb / SPEC.RANGE_DB * sh));
+    g.fillStyle = h.on ? "#22c55e" : "#64748b";
+    g.fillRect(x, y0 + sh - bh, C, bh);
+    g.fillStyle = "#f87171";
+    g.fillRect(x, y0 + sh - Math.round(thrDb / SPEC.RANGE_DB * sh), C, 1);
+    if (st.det && st.det.inTone) { g.fillStyle = "#facc15"; g.fillRect(x, y0, C, 2); }
+  }
+  function specMark(color) {
+    const cv = panel && panel.querySelector(".aa-spec");
+    if (!cv || !panelShowsDebug()) return;
+    const g = cv.getContext("2d");
+    g.fillStyle = color;
+    g.fillRect(cv.width - 2, 0, 2, cv.height);
+  }
+
+  // 파형: 화면을 그릴 때마다 지금 0.085초 소리
+  const waveBuf = { data: null };
+  function drawWave() {
+    requestAnimationFrame(drawWave);
+    if (!panelShowsDebug()) return;
+    const cv = panel.querySelector(".aa-wave");
+    if (!cv) return;
+    const g = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    g.fillStyle = "#0b1220";
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = "rgba(148,163,184,.35)";
+    g.fillRect(0, H / 2, W, 1);
+    if (!st.analyser) {
+      g.fillStyle = "#94a3b8"; g.font = "12px sans-serif"; g.fillText("마이크 꺼짐", 8, H / 2 - 6);
+      return;
+    }
+    const n = st.analyser.fftSize;
+    if (!waveBuf.data || waveBuf.data.length !== n) waveBuf.data = new Float32Array(n);
+    st.analyser.getFloatTimeDomainData(waveBuf.data);
+    let peak = 0;
+    g.strokeStyle = "#4ade80"; g.lineWidth = 1; g.beginPath();
+    for (let x = 0; x < W; x++) {
+      const i0 = Math.floor(x * n / W), i1 = Math.floor((x + 1) * n / W);
+      let lo = 1, hi = -1;
+      for (let i = i0; i < i1; i++) { const v = waveBuf.data[i]; if (v < lo) lo = v; if (v > hi) hi = v; const av = Math.abs(v); if (av > peak) peak = av; }
+      g.moveTo(x + 0.5, H / 2 - hi * H / 2); g.lineTo(x + 0.5, H / 2 - lo * H / 2 + 1);
+    }
+    g.stroke();
+    g.fillStyle = peak > 0.98 ? "#f87171" : "#e2e8f0";
+    g.font = "11px ui-monospace,Consolas,monospace";
+    g.fillText(`최대 ${Math.round(peak * 100)}%${peak > 0.98 ? " · 소리가 잘림(너무 큼)" : ""}`, 6, 13);
+  }
+
+  function updateDebugInfo() {
+    if (!panel) return;
+    const sinkEl = panel.querySelector(".aa-dbg-sink");
+    if (sinkEl) sinkEl.textContent = sinkState === "ok" ? "로그: 서버 파일에 저장 중" : sinkState === "off" ? "로그: 브라우저 콘솔에만" : "로그: 연결 확인 중";
+    const nowEl = panel.querySelector(".aa-dbg-now");
+    if (!nowEl) return;
+    const h = st.det && st.det.last;
+    if (!st.on || !h) { nowEl.textContent = "마이크를 켜면 지금 소리 수치가 보입니다."; return; }
+    const thr = st.tones ? BUZZER.LEARNED_RATIO : BUZZER.GENERIC_RATIO;
+    const m = st.det.meter(Date.now(), 1000);
+    nowEl.textContent = `판정값 ${Math.round(h.r)}배 / 기준 ${thr}배 (${h.on ? "넘음" : "못 넘음"})${st.det.inTone ? " · 소리 이어지는 중" : ""} │ 최근 1초 가장 센 음 ${m ? Math.round(m.hz) : "-"}Hz ${m ? Math.round(m.ratio) : "-"}배 │ 배경 ${Math.round(h.medDb)}dB`;
+  }
+
+  /** [🔔 부저 울림 표시]: 넘기지 않고, 최근 4초에 감지기가 본 것을 기록·진단한다 */
+  function markBuzzer() {
+    const now = Date.now();
+    if (!st.on || !st.det) { addLog("마이크를 켠 뒤, 부저가 울릴 때 눌러 주세요.", "error"); return; }
+    specMark("#ef4444");
+    const fr = st.det.recent(4000, now);
+    if (!fr.length) { addLog("부저 표시 — 최근 4초에 들은 소리가 없습니다 (마이크 입력 확인).", "error"); return; }
+    const thr = st.tones ? BUZZER.LEARNED_RATIO : BUZZER.GENERIC_RATIO;
+    const best = fr.reduce((x, y) => (y.r > x.r ? y : x));
+    const top = fr.reduce((x, y) => (y.ratio > x.ratio ? y : x));
+    const frameSec = fr.length > 1 ? (fr[fr.length - 1].t - fr[0].t) / 1000 / (fr.length - 1) : 0.085;
+    // 기준을 넘은 프레임이 가장 길게 이어진 길이 (2프레임까지 끊김 허용 = 감지기와 같음)
+    let run = 0, bestRun = 0, gap = 0;
+    for (const h of fr) {
+      if (h.on) { run += 1 + gap; gap = 0; bestRun = Math.max(bestRun, run); }
+      else if (run && ++gap > BUZZER.GAP_FRAMES) { run = 0; gap = 0; }
+    }
+    const runSec = Math.round(bestRun * frameSec * 100) / 100;
+    // 판정값이 가장 컸던 프레임의 봉우리 5개 (400~2500Hz) — 부저 음 높이 확인용
+    const binHz = st.srcRate / st.analyser.fftSize;
+    const peaks = [];
+    const rel = top.rel;
+    for (let j = 1; j < rel.length - 1; j++) if (rel[j] > rel[j - 1] && rel[j] >= rel[j + 1]) peaks.push({ hz: Math.round((top.plo + j) * binHz), x: round1(rel[j]) });
+    peaks.sort((p, q) => q.x - p.x);
+    let why;
+    if (best.r < thr) why = `판정값이 기준보다 약해서(최고 ${Math.round(best.r)}배 < ${thr}배) 못 잡았습니다`;
+    else if (runSec < BUZZER.MIN_SEC) why = `기준은 넘었지만 ${runSec}초만 이어져(최소 ${BUZZER.MIN_SEC}초) 버렸습니다`;
+    else if (runSec > BUZZER.MAX_SEC) why = `기준을 넘은 소리가 ${runSec}초로 너무 길게(최대 ${BUZZER.MAX_SEC}초) 이어져 버렸습니다`;
+    else why = `기준을 넘어 ${runSec}초 이어졌습니다 — 감지 기록(감지/버림)을 확인하세요`;
+    const tonesTxt = st.tones ? ` · 배운 음 ${tonesText(st.tones)}Hz 세기 ${best.toneRatios ? best.toneRatios.map(x => Math.round(x)).join("/") : "-"}배` : " · 배운 음 없음";
+    addLog(`🔔 부저 표시 — ${why}. 가장 센 음 ${Math.round(top.fint)}Hz ${Math.round(top.ratio)}배${tonesTxt} · 봉우리 ${peaks.slice(0, 3).map(p => `${p.hz}Hz ${Math.round(p.x)}배`).join(", ")}`, "warn");
+    dbg("mark", { why, threshold: thr, bestR: round1(best.r), hzAtBestR: Math.round(best.fint), topRatio: round1(top.ratio), topHz: Math.round(top.fint), runSec, frameSec: round1(frameSec * 1000),
+      peaks: peaks.slice(0, 8), tones: st.tones, mic: micInfo(),
+      frames: fr.map(h => ({ dt: h.t - now, hz: Math.round(h.fint), ratio: round1(h.ratio), r: round1(h.r), on: h.on, tr: h.toneRatios ? h.toneRatios.map(round1) : null, med: round1(h.medDb) })) });
   }
 
   // ---- 크롬 음성 인식 ----
@@ -882,6 +1118,7 @@ export function createAudioAssist(o) {
         <label><input type="checkbox" data-aa="autow" ${prefs.autoWhisper ? "checked" : ""}> 안내 못 찾으면 whisper 자동</label>
         <button type="button" data-aa="manual" class="aa-link">지금 부저(수동)</button>
       </div>
+      <div class="aa-row aa-small"><label><input type="checkbox" data-aa="debug" ${prefs.debug ? "checked" : ""}> 디버그 보기 (파형 · 소리 그림 · 부저 표시 · 로그 저장)</label></div>
       <ol class="aa-log">${st.log.map(l => `<li class="aa-${l.kind}"><span>${l.t.toLocaleTimeString()}</span> ${esc(l.msg)}</li>`).join("")}</ol>`;
   }
 
@@ -905,18 +1142,76 @@ export function createAudioAssist(o) {
       #audioAssistPanel .aa-level span{display:block;height:100%;background:#22c55e}
       #audioAssistPanel .aa-log{margin:6px 0 0;padding-left:16px;font-size:11.5px;line-height:1.5}
       #audioAssistPanel .aa-log span{color:#94a3b8}
-      #audioAssistPanel .aa-ok{color:#15803d}#audioAssistPanel .aa-warn{color:#b45309}#audioAssistPanel .aa-error{color:#b91c1c}`;
+      #audioAssistPanel .aa-ok{color:#15803d}#audioAssistPanel .aa-warn{color:#b45309}#audioAssistPanel .aa-error{color:#b91c1c}
+      #audioAssistPanel{max-height:calc(100vh - 20px);overflow-y:auto}
+      #audioAssistPanel.is-debug .aa-body{max-height:26vh}
+      #audioAssistPanel .aa-debug{display:none;padding:8px 10px 4px;border-bottom:1px solid #e2e8f0;background:#f8fafc}
+      #audioAssistPanel.is-debug:not(.is-collapsed) .aa-debug{display:block}
+      #audioAssistPanel .aa-dbg-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+      #audioAssistPanel .aa-mark{border:1px solid #b91c1c;background:#dc2626;color:#fff;border-radius:8px;padding:7px 12px;font-weight:900;font-size:13px;cursor:pointer;flex:1}
+      #audioAssistPanel .aa-mark:active{transform:scale(.97);background:#991b1b}
+      #audioAssistPanel .aa-dbg-sink{font-size:11px;color:#475569;white-space:nowrap}
+      #audioAssistPanel .aa-dbg-cap{font-size:10.5px;color:#64748b;margin:2px 0}
+      #audioAssistPanel .aa-dbg-cap b{font-weight:900}
+      #audioAssistPanel canvas{display:block;width:100%;border-radius:6px;background:#0b1220;margin-bottom:4px}
+      #audioAssistPanel .aa-dbg-now{margin:2px 0 4px}
+      #audioAssistPanel .aa-head-right{display:inline-flex;align-items:center;gap:8px}
+      #audioAssistPanel .aa-min{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:6px;width:24px;height:22px;padding:0;font-weight:900;line-height:1;cursor:pointer}
+      #audioAssistPanel .aa-min:hover{background:rgba(255,255,255,.28)}
+      #audioAssistPanel.is-minimized{display:none !important}
+      #audioAssistMiniBtn{position:relative;display:none}
+      #audioAssistMiniBtn.is-shown{display:inline-flex}
+      #audioAssistMiniBtn.is-on{background:#15803d;border-color:#4ade80;color:#fff}
+      #audioAssistMiniBtn.is-on::after{content:'';position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 6px #4ade80;animation:aaMiniPulse 1.4s ease-in-out infinite}
+      @keyframes aaMiniPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}`;
     document.head.appendChild(style);
     panel = document.createElement("div");
     panel.id = "audioAssistPanel";
     panel.className = "is-collapsed";
-    panel.innerHTML = `<div class="aa-head" data-aa="collapse"><span>🎙 마이크 자동 진행</span><span class="aa-state">꺼짐</span></div><div class="aa-body"></div>`;
+    panel.innerHTML = `<div class="aa-head" data-aa="collapse"><span>🎙 마이크 자동 진행</span><span class="aa-head-right"><span class="aa-state">꺼짐</span><button type="button" class="aa-min" data-aa="minimize" title="작게 표시 (대진표 위 마이크 아이콘으로)" aria-label="마이크 패널 작게 표시">–</button></span></div>
+      <div class="aa-debug">
+        <div class="aa-dbg-top"><button type="button" class="aa-mark" data-aa="mark" title="부저가 울린 순간에 누르세요 (경기는 넘기지 않음 · 키보드 B)">🔔 부저 울림 표시 (B)</button><span class="aa-dbg-sink">로그: 연결 확인 중</span></div>
+        <div class="aa-dbg-cap">파형 (지금 0.085초)</div>
+        <canvas class="aa-wave" width="360" height="56"></canvas>
+        <div class="aa-dbg-cap">최근 10초 소리 · 위 ${SPEC.HI}Hz ~ 아래 ${SPEC.LO}Hz · 회색 선 1000/2000/3000Hz · 노란 점선 영역 = 부저 찾는 400~2500Hz · 청록 = 배운 음</div>
+        <canvas class="aa-spec" width="360" height="${SPEC.H + SPEC.STRIP}"></canvas>
+        <div class="aa-dbg-cap">아래 띠: 판정값 막대(초록 = 기준 넘음) · 빨간 선 = 기준 │ 세로줄 <b style="color:#ef4444">빨강</b> 부저 표시 · <b style="color:#ca8a04">노랑</b> 감지 · <b style="color:#ea580c">주황</b> 버림</div>
+        <div class="aa-small aa-meter aa-dbg-now">마이크를 켜면 지금 소리 수치가 보입니다.</div>
+      </div>
+      <div class="aa-body"></div>`;
     document.body.appendChild(panel);
+    panel.classList.toggle("is-debug", Boolean(prefs.debug));
+    requestAnimationFrame(drawWave);
+    setInterval(flushDbg, 1000);
+    // 키보드 B = [부저 울림 표시] (글 입력 중이 아닐 때, 디버그 보기가 켜져 있을 때)
+    document.addEventListener("keydown", ev => {
+      if (!prefs.debug || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.key !== "b" && ev.key !== "B" && ev.key !== "ㅠ") return;
+      const ae = document.activeElement;
+      if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable)) return;
+      if (!panel || panel.style.display === "none") return;
+      ev.preventDefault();
+      markBuzzer();
+    });
+
+    // 작게 표시: 패널을 숨기고 대진표 상단 헤더(o.miniHost)에 마이크 아이콘만 남긴다. 아이콘을 누르면 패널이 돌아온다.
+    miniBtn = document.createElement("button");
+    miniBtn.type = "button";
+    miniBtn.id = "audioAssistMiniBtn";
+    miniBtn.className = "ctrl-icon-btn";
+    miniBtn.innerHTML = `<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
+    miniBtn.addEventListener("click", () => setMinimized(false));
+    if (o.miniHost) o.miniHost.insertBefore(miniBtn, o.miniHost.firstChild);
+    else { miniBtn.style.cssText = "position:fixed;left:10px;bottom:10px;z-index:9000;background:#0f172a"; document.body.appendChild(miniBtn); }
+    applyMinimized();
+
     panel.addEventListener("click", ev => {
       const el = ev.target.closest("[data-aa]");
       if (!el) return;
       const a = el.getAttribute("data-aa");
-      if (a === "collapse") { panel.classList.toggle("is-collapsed"); drawPanel(); }
+      if (a === "minimize") { setMinimized(true); }
+      else if (a === "mark") { markBuzzer(); }
+      else if (a === "collapse") { panel.classList.toggle("is-collapsed"); drawPanel(); }
       else if (a === "toggle") { st.on ? stop() : start(); }
       else if (a === "calibrate") calibrate();
       else if (a === "forget") forgetCalibration();
@@ -936,6 +1231,13 @@ export function createAudioAssist(o) {
       const a = ev.target.getAttribute && ev.target.getAttribute("data-aa");
       if (a === "auto") { prefs.autoAdvance = ev.target.checked; savePrefs(); }
       if (a === "autow") { prefs.autoWhisper = ev.target.checked; savePrefs(); }
+      if (a === "debug") {
+        prefs.debug = ev.target.checked;
+        savePrefs();
+        panel.classList.toggle("is-debug", prefs.debug);
+        if (prefs.debug) { sinkState = "unknown"; dbg("debug-on", st.on ? micInfo() : { mic: "off" }); }
+        addLog(prefs.debug ? "디버그 보기 켬 — 부저가 울릴 때 [🔔 부저 울림 표시] 또는 키보드 B 를 눌러 주세요." : "디버그 보기 끔");
+      }
     });
     // 소리 크기 막대·상태 글을 1초마다 새로 그림
     setInterval(() => {
@@ -946,13 +1248,40 @@ export function createAudioAssist(o) {
       if (meterEl) meterEl.textContent = meterText();
       const bar = panel.querySelector(".aa-level span");
       if (bar) bar.style.width = `${Math.min(100, Math.round(st.level * 300))}%`;
+      updateMiniBtn();
+      if (panelShowsDebug()) updateDebugInfo();
     }, 300);
     setInterval(checkWorker, 60000);
   }
 
+  function updateMiniBtn() {
+    if (!miniBtn) return;
+    miniBtn.classList.toggle("is-on", st.on);
+    const label = st.on ? (st.recError ? "마이크 듣는 중 (음성 인식 X)" : "마이크 듣는 중") : "마이크 꺼짐";
+    miniBtn.title = `${label} · 누르면 마이크 자동 진행 패널 열기`;
+    miniBtn.setAttribute("aria-label", miniBtn.title);
+  }
+
+  function applyMinimized() {
+    if (!panel) return;
+    const min = Boolean(prefs.minimized);
+    panel.classList.toggle("is-minimized", min);
+    if (miniBtn) miniBtn.classList.toggle("is-shown", min && visible);
+    updateMiniBtn();
+    if (!min) drawPanel();
+  }
+
+  function setMinimized(v) {
+    prefs.minimized = Boolean(v);
+    savePrefs();
+    applyMinimized();
+  }
+
   function setVisible(v) {
+    visible = Boolean(v);
     if (v) mount();
     if (panel) panel.style.display = v ? "" : "none";
+    applyMinimized();
     if (!v && st.on) stop();
   }
 

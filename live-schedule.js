@@ -4,9 +4,9 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261218v5";
+import { getRacesData } from "./races-data.js?v=20261220v6";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261218v5";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v6";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -53,7 +53,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261218v5";
+} from "./live-service.js?v=20261220v6";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -195,12 +195,18 @@ let unsubscribeRoster = null;
 let toastTimeoutId = null;
 let searchQuery = '';
 
+// [요약] 보기: 우리 팀·내 경기만 보인다. 대회별로 이 기기에 기억한다.
+const SUMMARY_VIEW_KEY = `swimmers_summary_view_v1_${ACTIVE_COMP_ID}`;
+let isSummaryView = false;
+try { isSummaryView = localStorage.getItem(SUMMARY_VIEW_KEY) === '1'; } catch (e) {}
+
 // ─── DOM References ────────────────────────────────────────────────────────
 const elLiveMainContainer = document.getElementById('liveMainContainer');
 const elLiveControllerCard = document.getElementById('liveControllerCard');
 const elCtrlCurrentNo = document.getElementById('ctrlCurrentNo');
 const elCtrlCurrentEvent = document.getElementById('ctrlCurrentEvent');
 const elBtnScrollCurrentRace = document.getElementById('btnScrollCurrentRace');
+const elBtnToggleSummary = document.getElementById('btnToggleSummary');
 const elBtnDownloadScheduleImage = document.getElementById('btnDownloadScheduleImage');
 const elBtnManualRefresh = document.getElementById('btnManualRefresh');
 
@@ -386,6 +392,7 @@ function init() {
   applyLiveControlLock();
   applyDisplayPrefsToChrome();
   setupFixedControllerOffset();
+  setupHeaderAutoHide();
   setupDivisionView(currentDivision);
   bindEvents();
   startCountdownTimer();
@@ -438,10 +445,13 @@ const LIVE_CONTROL_ACTIONS = new Set([
   'finish-all-races', 'cancel-finish-all'
 ]);
 
-// 관리자이거나 가상모드(연습용 문서)일 때만 경기 진행을 조작할 수 있다.
+// 로그인한 사용자만 경기 진행 조작(▶·휴게·취소 버튼, 마이크 자동 진행)을 볼 수 있다.
+// 그 가운데 관리자이거나 가상모드(연습용 문서)일 때만 조작할 수 있다.
 function canControlLive() {
+  const loggedIn = Boolean(liveAuthMod && typeof liveAuthMod.isLoggedIn === 'function' && liveAuthMod.isLoggedIn());
+  if (!loggedIn) return false;
   if (isVirtualModeEnabled()) return true;
-  return Boolean(liveAuthMod && typeof liveAuthMod.isAdmin === 'function' && liveAuthMod.isAdmin());
+  return typeof liveAuthMod.isAdmin === 'function' && liveAuthMod.isAdmin();
 }
 
 function applyLiveControlLock() {
@@ -488,9 +498,10 @@ function updateAudioAssistVisibility() {
   if (!allowed) { if (audioAssist) audioAssist.setVisible(false); return; }
   if (audioAssist) { audioAssist.setVisible(true); return; }
   if (audioAssistLoading) return;
-  audioAssistLoading = import("./live-audio-assist.js?v=20261218v5").then(mod => {
+  audioAssistLoading = import("./live-audio-assist.js?v=20261220v6").then(mod => {
     audioAssist = mod.createAudioAssist({
       compId: ACTIVE_COMP_ID,
+      miniHost: document.querySelector('.ctrl-sync-group'),   // 작게 표시할 때 마이크 아이콘이 들어갈 상단 헤더
       getRaces: () => currentRaces,
       getStatus: () => liveStatus,
       canControl: () => canControlLive(),
@@ -573,6 +584,37 @@ function renderVirtualModeBanner() {
       window.location.reload();
     });
   }
+}
+
+// 상단 헤더(진행률·요약·현재 경기·검색) 자동 숨김: 아래로 스크롤하면 위로 사라지고, 위로 스크롤하면 내려온다.
+// 맨 위 근처, [현재 경기] 자동 이동 중, 검색창 입력 중에는 늘 보인다.
+function setupHeaderAutoHide() {
+  if (!elLiveControllerCard) return;
+  const THRESHOLD_PX = 8;
+  let lastY = window.scrollY || document.documentElement.scrollTop || 0;
+  let ticking = false;
+  const setHidden = (hidden) => elLiveControllerCard.classList.toggle('is-scroll-hidden', hidden);
+  const onScroll = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const dy = y - lastY;
+      const searchActive = document.activeElement === elInputSearch
+        || (elSwimmerSuggestDropdown && elSwimmerSuggestDropdown.style.display !== 'none');
+      if (y <= elLiveControllerCard.offsetHeight || searchActive || isProgrammaticAutoScroll) {
+        setHidden(false);
+        lastY = y;
+        return;
+      }
+      if (Math.abs(dy) < THRESHOLD_PX) return;
+      setHidden(dy > 0);
+      lastY = y;
+    });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  if (elInputSearch) elInputSearch.addEventListener('focus', () => setHidden(false));
 }
 
 function setupFixedControllerOffset() {
@@ -997,6 +1039,10 @@ function renderRacesList(races, breaks = []) {
     breaksByAfterIdx.get(idx).push(b);
   });
 
+  let summaryMatchedCount = 0;
+  let summarySkipped = 0;   // 요약 보기에서 바로 앞까지 연달아 숨긴 경기 수
+  // 요약 보기의 '현재 경기': 진행 중(또는 마지막으로 시작한) 경기, 아직 시작 전이면 첫 경기
+  const summaryNowIdx = Number(liveStatus?.current_race_index) || (races[0] ? races[0].race_index : 1);
   const html = races.map(race => {
     // 각 레인(4레인 또는 8~10레인)에 표시할 선수명(들) 및 소속팀 판별
     const laneDataByNo = {};
@@ -1014,7 +1060,7 @@ function renderRacesList(races, breaks = []) {
 
     // 해당 순번(race_index) 다음에 등록된 휴게(break-card) 렌더링 문자열 생성
     const attachedBreaks = breaksByAfterIdx.get(race.race_index) || [];
-    const breaksHtml = attachedBreaks.map(brk => {
+    const renderBreakHtml = brk => {
       const isBreakScheduled = brk.state === 'scheduled';
       const isBreakRunning = brk.state === 'running';
 
@@ -1072,12 +1118,14 @@ function renderRacesList(races, breaks = []) {
           </div>
         </article>
       `;
-    }).join('');
+    };
+    const breaksHtml = attachedBreaks.map(renderBreakHtml).join('');
 
     // 검색어 필터링 (index, 순번, 종목명, 개인전 선수명, 단체전 영자명, 우리 팀명)
     if (q) {
       if (!doesRaceMatchQuery(race, laneDataByNo, q)) {
         // 우리 팀 필터('거제몽꾸'/'거제야르'/'우리팀 전체') 시에도 휴식 카드는 함께 보여줌
+        if (isSummaryView) summarySkipped++;
         if ((ACTIVE_OUR_TEAMS.has(q) || q === '우리팀 전체' || q === '우리팀') && breaksHtml) {
           return breaksHtml;
         }
@@ -1093,6 +1141,21 @@ function renderRacesList(races, breaks = []) {
     if (ACTIVE_COMP.singleSequence && divisionView !== 'all' && !q && !isRunning
         && race.division && race.division !== divisionDataLabel(divisionView)) {
       return breaksHtml;
+    }
+
+    // 요약 보기: 우리 팀·내 경기만 남긴다. 현재 경기와 다음 2경기, 진행 중인 휴게는 흐름을 보도록 함께 보여 준다.
+    // 숨긴 경기 자리에는 물결무늬 '생략' 구분선을 넣는다.
+    let skipPrefix = '';
+    if (isSummaryView) {
+      const inNowWindow = race.race_index >= summaryNowIdx && race.race_index <= summaryNowIdx + SUMMARY_NEXT_COUNT;
+      if (isSummaryRace(laneDataByNo)) {
+        summaryMatchedCount++;
+      } else if (!isRunning && !inNowWindow) {
+        summarySkipped++;
+        return attachedBreaks.filter(b => b.state === 'running').map(renderBreakHtml).join('');
+      }
+      skipPrefix = summarySkipHtml(summarySkipped);
+      summarySkipped = 0;
     }
     const isCardPendingSync = isRunning && Boolean(liveStatus?.pending_sync);
 
@@ -1176,13 +1239,14 @@ function renderRacesList(races, breaks = []) {
       </article>
     `;
 
-    return raceCardHtml + breaksHtml;
-  }).join('');
+    return skipPrefix + raceCardHtml + breaksHtml;
+  }).join('') + (isSummaryView ? summarySkipHtml(summarySkipped) : '');
 
   // 마지막 경기 이후 [ 경기종료] 배너 카드 생성
   let finishAllCardHtml = '';
   const lastRace = races[races.length - 1];
-  if (lastRace && (!q || ACTIVE_OUR_TEAMS.has(q) || q === '우리팀 전체' || q === '우리팀' || html.includes(`id="race-card-${lastRace.race_index}"`))) {
+  const lastRaceShown = lastRace && html.includes(`id="race-card-${lastRace.race_index}"`);
+  if (lastRace && (isSummaryView ? lastRaceShown : (!q || ACTIVE_OUR_TEAMS.has(q) || q === '우리팀 전체' || q === '우리팀' || lastRaceShown))) {
     const isAllFinished = liveStatus?.status === 'finished';
     const lastHist = Array.isArray(liveStatus?.history)
       ? liveStatus.history.find(h => h.race_index === lastRace.race_index)
@@ -1225,7 +1289,8 @@ function renderRacesList(races, breaks = []) {
     elRacesContainer.innerHTML = `<div class="loading-placeholder" style="line-height:1.7;"><strong style="font-size:15px;color:#334155;">자료 없음</strong><br/>${escapeHtml(ACTIVE_COMP.shortTitle)} 대진표가 아직 발표되지 않았습니다. 연맹이 발표하면 여기에 올립니다.</div>`;
     return;
   }
-  elRacesContainer.innerHTML = schedulePreviewBannerHtml() + divisionFilterBarHtml() + ((html + finishAllCardHtml) || '<div class="loading-placeholder">검색 조건에 맞는 경기가 없습니다.</div>');
+  const emptyText = isSummaryView ? '요약 보기에 해당하는 경기가 없습니다.' : '검색 조건에 맞는 경기가 없습니다.';
+  elRacesContainer.innerHTML = schedulePreviewBannerHtml() + divisionFilterBarHtml() + summaryFilterBarHtml(summaryMatchedCount) + ((html + finishAllCardHtml) || `<div class="loading-placeholder">${emptyText}</div>`);
 }
 
 // 대진표 위 안내 띠: 공식 발표 전 예상 대진표(schedulePreview, 노란 띠) 또는 일반 안내(scheduleNotice, 파란 띠)
@@ -1397,6 +1462,60 @@ function closeStudentModal() {
 let isAutoFollowCurrentRace = false;
 let lastFollowedTargetId = '';
 let isProgrammaticAutoScroll = false;
+// 요약 보기 대상: 우리 팀 선수·팀이 있거나, 내 이름(개인전 선수 또는 계영 영자)이 있는 경기
+function isSummaryRace(laneDataByNo) {
+  const myName = String(getMySwimmerName(ACTIVE_COMP_ID) || '').trim();
+  return Object.values(laneDataByNo).flat().some(item => {
+    if (isOurEntry(item)) return true;
+    if (!myName) return false;
+    if (String(item.name || '').trim() === myName) return true;
+    return Array.isArray(item.relaySwimmers) && item.relaySwimmers.some(sw => String(sw || '').trim() === myName);
+  });
+}
+
+// 요약 보기에서 현재 경기 뒤로 함께 보여 줄 경기 수
+const SUMMARY_NEXT_COUNT = 2;
+
+function summarySkipHtml(count) {
+  if (!count) return '';
+  return `<div class="summary-skip" role="separator" aria-label="${count}경기 생략"><span>${count}경기 생략</span></div>`;
+}
+
+function summaryTargetLabel() {
+  const myName = String(getMySwimmerName(ACTIVE_COMP_ID) || '').trim();
+  const parts = [];
+  if (ACTIVE_OUR_TEAMS.size) parts.push(`우리 팀(${[...ACTIVE_OUR_TEAMS].map(displayTeamName).join('·')})`);
+  if (myName) parts.push(`내 경기(${myName})`);
+  return parts.join(' · ');
+}
+
+function summaryFilterBarHtml(matchedCount) {
+  if (!isSummaryView) return '';
+  const label = summaryTargetLabel();
+  const offBtn = '<button type="button" class="sfb-off" data-action="summary-off">전체 보기</button>';
+  if (!label) {
+    return `<div class="summary-filter-bar is-empty"><span>요약 보기 · 우리 팀이나 내 이름이 설정되어 있지 않습니다. [호출] 단추 또는 설정 &gt; 우리팀 설정에서 등록해 주세요.</span>${offBtn}</div>`;
+  }
+  return `<div class="summary-filter-bar"><span>요약 보기 · ${escapeHtml(label)} ${matchedCount}경기</span>${offBtn}</div>`;
+}
+
+function applySummaryButtonState() {
+  if (!elBtnToggleSummary) return;
+  elBtnToggleSummary.classList.toggle('is-active', isSummaryView);
+  elBtnToggleSummary.setAttribute('aria-pressed', isSummaryView ? 'true' : 'false');
+  elBtnToggleSummary.title = isSummaryView
+    ? '요약 보기 ON · 우리 팀과 내 경기만 표시 중 (누르면 전체 보기)'
+    : '우리 팀과 내 경기만 모아 보기 (다시 누르면 전체 보기)';
+}
+
+function setSummaryView(enabled) {
+  isSummaryView = Boolean(enabled);
+  try { localStorage.setItem(SUMMARY_VIEW_KEY, isSummaryView ? '1' : '0'); } catch (e) {}
+  applySummaryButtonState();
+  updateUI();
+  showToast(isSummaryView ? '요약 보기: 우리 팀·내 경기와 현재·다음 2경기만 표시합니다.' : '전체 대진표를 표시합니다.');
+}
+
 let programmaticScrollResetTimer = null;
 
 function getCurrentRaceTargetId() {
@@ -1449,6 +1568,12 @@ function scrollToCurrentRace(options = {}) {
   if (!targetId) return;
 
   let targetEl = document.getElementById(targetId);
+  // 요약 보기에서 대상 카드가 숨어 있으면(아직 시작 전 등) 그 뒤 첫 우리 경기로 간다
+  if (!targetEl && isSummaryView && elRacesContainer) {
+    const baseIdx = Number(liveStatus.current_race_index) || 1;
+    targetEl = [...elRacesContainer.querySelectorAll('.race-card[data-race-index]')]
+      .find(el => Number(el.dataset.raceIndex) >= baseIdx) || null;
+  }
   if (!targetEl && searchQuery) {
     if (elInputSearch) elInputSearch.value = '';
     if (elBtnClearSearch) elBtnClearSearch.style.display = 'none';
@@ -1513,8 +1638,10 @@ async function downloadScheduleImage() {
 
   const rawQ = (searchQuery || '').trim();
   const q = rawQ.toLowerCase();
-  const isTeamFilter = !q || ACTIVE_OUR_TEAMS.has(q) || q === '우리팀 전체' || q === '우리팀';
-  const modeLabel = rawQ ? `${rawQ} 대진표` : '전체 대진표';
+  const isTeamFilter = !isSummaryView && (!q || ACTIVE_OUR_TEAMS.has(q) || q === '우리팀 전체' || q === '우리팀');
+  const modeLabel = isSummaryView
+    ? `요약${rawQ ? ` ${rawQ}` : ''} 대진표`
+    : (rawQ ? `${rawQ} 대진표` : '전체 대진표');
   showToast(`${modeLabel} 이미지를 생성하고 있습니다...`);
 
   const allRaces = calculatedSchedule.races;
@@ -1544,7 +1671,7 @@ async function downloadScheduleImage() {
       }
     });
 
-    const isMatched = doesRaceMatchQuery(race, laneDataByNo, q);
+    const isMatched = doesRaceMatchQuery(race, laneDataByNo, q) && (!isSummaryView || isSummaryRace(laneDataByNo));
     if (isMatched) {
       renderItems.push({ type: 'race', race });
       targetRaceCount++;
@@ -1922,6 +2049,17 @@ function bindEvents() {
     elBtnScrollCurrentRace.addEventListener('click', handleClickCurrentRaceFollow);
   }
 
+  // [요약] 토글: 우리 팀·내 경기만 보기 ↔ 전체 보기
+  applySummaryButtonState();
+  if (elBtnToggleSummary) {
+    elBtnToggleSummary.addEventListener('click', () => setSummaryView(!isSummaryView));
+  }
+  if (elRacesContainer) {
+    elRacesContainer.addEventListener('click', (e) => {
+      if (e.target.closest && e.target.closest('[data-action="summary-off"]')) setSummaryView(false);
+    });
+  }
+
   // 사용자가 직접 스크롤(휠·터치·스크롤바 드래그·방향키)하면 현재 경기 자동 따라가기 즉시 해제
   const cancelAutoFollowOnUserScroll = (e) => {
     if (!isAutoFollowCurrentRace) return;
@@ -2275,7 +2413,9 @@ function bindEvents() {
 
   // 검색창 외부 클릭 시 추천 드롭다운 닫기
   document.addEventListener('click', (e) => {
-    if (elCtrlSearchBox && !elCtrlSearchBox.contains(e.target)) {
+    // 추천 목록은 검색 줄 전체 폭으로 검색창 밖(같은 줄)에 있으므로 함께 안쪽으로 본다
+    if (elCtrlSearchBox && !elCtrlSearchBox.contains(e.target)
+        && !(elSwimmerSuggestDropdown && elSwimmerSuggestDropdown.contains(e.target))) {
       if (elSwimmerSuggestDropdown) elSwimmerSuggestDropdown.style.display = 'none';
     }
   });
