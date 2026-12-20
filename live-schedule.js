@@ -4,10 +4,10 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261220v36";
-import { showManagedToast } from "./toast-log.js?v=20261220v36";
+import { getRacesData } from "./races-data.js?v=20261220v37";
+import { showManagedToast } from "./toast-log.js?v=20261220v37";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v36";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v37";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -24,7 +24,7 @@ import {
   playAlertBeep,
   showSystemNotification
 } from "./user-team-store.js?v=20261208v2";
-import { getRaceAlertPrefs, computeRaceAlerts, createAlertDrawer, fireDueAlerts, fmtHM, RACE_ALERT_PREFS_KEY } from "./race-alerts.js?v=20261220v36";
+import { getRaceAlertPrefs, computeRaceAlerts, createAlertDrawer, fireDueAlerts, fmtHM, RACE_ALERT_PREFS_KEY } from "./race-alerts.js?v=20261220v37";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -57,7 +57,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261220v36";
+} from "./live-service.js?v=20261220v37";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -482,7 +482,7 @@ function updateDataUsageVisibility() {
   if (!loggedIn) { if (dataUsageMonitor) dataUsageMonitor.setVisible(false); return; }
   if (dataUsageMonitor) { dataUsageMonitor.setVisible(true); return; }
   if (dataUsageLoading) return;
-  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v36").then(mod => {
+  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v37").then(mod => {
     dataUsageMonitor = mod.createDataUsageMonitor({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group')   // 작게 표시할 때 아이콘이 들어갈 상단 헤더
@@ -576,7 +576,7 @@ function updateAudioAssistVisibility() {
   if (!allowed) { if (audioAssist) audioAssist.setVisible(false); return; }
   if (audioAssist) { audioAssist.setVisible(true); return; }
   if (audioAssistLoading) return;
-  audioAssistLoading = import("./live-audio-assist.js?v=20261220v36").then(mod => {
+  audioAssistLoading = import("./live-audio-assist.js?v=20261220v37").then(mod => {
     audioAssist = mod.createAudioAssist({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group'),   // 작게 표시할 때 마이크 아이콘이 들어갈 상단 헤더

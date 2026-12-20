@@ -11,7 +11,7 @@
 // 3) 고르기: 점수 = 안내 비슷함 + 번호·조 + 건너뛰기 비용(건너뛸수록 감점, 시간이 그만큼 지났으면 덜 감점).
 //    1등이 2등보다 충분히 앞설 때만 그 경기, 아니면 다음 경기(순서대로).
 // ==========================================================================
-import { parseAnnouncements, raceFeatures } from "./live-audio-assist.js?v=20261220v36";
+import { parseAnnouncements, raceFeatures } from "./live-audio-assist.js?v=20261220v37";
 
 export const INFER = {
   MAX_AHEAD: 8,               // 한 번에 최대 몇 경기까지 건너뛰나 (시간이 허락해도)
@@ -32,7 +32,14 @@ export const INFER = {
   ACOUSTIC_W: 1.0,            // 작업 PC 소리 맞춰 보기 점수(평균 로그 확률) 차이의 무게
   ACOUSTIC_MIN_GAP: 0.3,      // 1등 후보가 2등보다 이만큼 높아야 근거로 본다 (경남 12-20 녹음: 0.15 면 평소 경기를 1번 틀림)
   MIN_TEXT: 0.35,             // 안내 비슷함이 이보다 낮고 번호·조 근거도 없으면 '안내 없음'
-  MARGIN: 0.06                // 1등이 2등보다 이만큼 앞서야 고른다
+  MARGIN: 0.06,               // 1등이 2등보다 이만큼 앞서야 고른다
+  // 최소한 여기까지는 왔다 (못 들은 동안의 시간 + 들었지만 넘기지 않은 부저)
+  MAX_RATIO_DEFAULT: 1.8,     // 오늘 기록이 없을 때 한 경기 최대 소요 = 예정 × 1.8 (+ 여유)
+  MAX_RATIO_CLAMP: [1.4, 3.0],
+  MAX_CYCLE_SLACK_SEC: 30,    // 경기마다 더 주는 여유 (출발 대기·재출발)
+  FLOOR_TIME_MAX_SEC: 1200,   // 못 들은 시간이 20분을 넘으면 쉬는 시간이었을 수 있어 시간 하한은 20분까지만 센다
+  FLOOR_COST: 0.2,            // 하한보다 앞선 경기 감점 (경기마다 · 안내 번호가 정확히 맞으면(0.6) 2~3경기 앞까지 넘을 수 있게)
+  HEARD_BUZZER_GAP_MS: 20000  // 들은 부저 사이가 이보다 가까우면 한 번으로 (재출발·울림 겹침)
 };
 
 // ---- 숫자 읽기 ----
@@ -160,6 +167,58 @@ export function minRatioFrom(history, races) {
   return Math.max(INFER.MIN_RATIO_CLAMP[0], Math.min(INFER.MIN_RATIO_CLAMP[1], q));
 }
 
+/** 한 경기 최대 소요 비율: 오늘 실제/예정 의 90% 지점 × 1.2 (느린 쪽 · 기록 5개 미만이면 기본값) */
+export function maxRatioFrom(history, races) {
+  const byIdx = new Map((races || []).map(r => [r.race_index, r]));
+  const rs = (history || []).filter(h => h && !h.is_interpolated && h.duration_sec > 0 && byIdx.has(h.race_index))
+    .map(h => h.duration_sec / baseSec(byIdx.get(h.race_index))).sort((a, b) => a - b);
+  if (rs.length < 5) return INFER.MAX_RATIO_DEFAULT;
+  const q = rs[Math.min(rs.length - 1, Math.floor(rs.length * 0.9))] * 1.2;
+  return Math.max(INFER.MAX_RATIO_CLAMP[0], Math.min(INFER.MAX_RATIO_CLAMP[1], q));
+}
+
+/** [from, to] 가운데 들은(마이크가 소리를 받은) 시간 (초) */
+export function coveredSec(spans, from, to) {
+  let s = 0;
+  for (const sp of spans || []) { const a = Math.max(from, sp.from), b = Math.min(to, sp.to); if (b > a) s += b - a; }
+  return s / 1000;
+}
+
+/**
+ * 최소한 여기까지는 왔다: 지금 경기 cur 시작 뒤 [curStartedAtMs, buzzerAtMs] 사이에
+ *  · 들었지만 넘기지 않은 부저 h 번 (관리자 아님·자동 넘기기 꺼짐·넘기기 실패 — 부저는 거의 놓치지 않는다)
+ *  · 마이크가 듣지 못한 시간 U 초 동안 적어도 m 경기 (한 경기가 아무리 길어도 최대 소요를 넘지 않는다)
+ * → 하한 = next + h + m. 들은 시간 동안 부저가 없었다면 그동안은 경기가 시작되지 않은 것으로 본다.
+ */
+export function progressFloor(o) {
+  const races = o.races || [];
+  const byIdx = new Map(races.map(r => [r.race_index, r]));
+  const cur = Number(o.cur) || 0;
+  const next = cur >= 1 && o.running ? cur + 1 : Math.max(1, cur);
+  const out = { floor: next, heard: 0, unheardSec: 0, byTime: 0 };
+  if (!o.running || !o.curStartedAtMs || !o.buzzerAtMs || o.buzzerAtMs <= o.curStartedAtMs) return out;
+  const t0 = o.curStartedAtMs, t1 = o.buzzerAtMs;
+  let lastB = -Infinity;
+  for (const b of (o.heardBuzzers || []).slice().sort((a, c) => a - c)) {
+    if (b <= t0 + INFER.HEARD_BUZZER_GAP_MS || b >= t1 - INFER.HEARD_BUZZER_GAP_MS) continue;
+    if (b - lastB > INFER.HEARD_BUZZER_GAP_MS) out.heard++;
+    lastB = b;
+  }
+  if (Array.isArray(o.listenSpans) && !o.paused) {
+    out.unheardSec = Math.max(0, (t1 - t0) / 1000 - coveredSec(o.listenSpans, t0, t1));
+    const U = Math.min(out.unheardSec, INFER.FLOOR_TIME_MAX_SEC);
+    const mr = maxRatioFrom(o.history, races);
+    let need = 0;
+    for (let i = cur + out.heard; byIdx.has(i + 1); i++) {
+      need += baseSec(byIdx.get(i)) * mr + INFER.MAX_CYCLE_SLACK_SEC;
+      if (need <= U) out.byTime++; else break;
+    }
+  }
+  const last = races.length ? races[races.length - 1].race_index : next;
+  out.floor = Math.min(last, next + out.heard + out.byTime);
+  return out;
+}
+
 /** 오늘 실제 소요 / 예정 소요 의 가운데 값 (보통 걸리는 시간) — 기록이 5개 미만이면 1 */
 export function typicalRatioFrom(history, races) {
   const byIdx = new Map((races || []).map(r => [r.race_index, r]));
@@ -172,6 +231,7 @@ export function typicalRatioFrom(history, races) {
  * 부저 → 시작된 경기 추론
  * @param o races(race_index 순), cur(지금 경기 index, 0=시작 전), running, curStartedAtMs, buzzerAtMs, history,
  *          pieces([{t, text}] 부저 전 45초 받아 적은 글)
+ *          listenSpans([{from,to}] 마이크가 소리를 받은 때), heardBuzzers([ms] 들은 부저), paused — 하한 progressFloor
  * @returns { index, confident, why, reach, scores:[{index, total, text, num, prior}] , ann }
  */
 export function inferRace(o) {
@@ -183,7 +243,9 @@ export function inferRace(o) {
   // 1) 시간으로 갈 수 있는 끝
   const elapsed = o.running && o.curStartedAtMs && o.buzzerAtMs ? (o.buzzerAtMs - o.curStartedAtMs) / 1000 : null;
   const ratio = minRatioFrom(o.history, races);
-  let reach = Math.min(last, next + 3);
+  const fl = progressFloor(o);
+  const floor = fl.floor;
+  let reach = Math.min(last, Math.max(next + 3, floor + 3));
   const mu = typicalRatioFrom(o.history, races);
   const expectSum = k => { let s = 0; for (let i = cur; i < k; i++) s += baseSec(byIdx.get(i)) * mu; return s; };
   if (elapsed != null) {
@@ -191,11 +253,17 @@ export function inferRace(o) {
     // k 로 가려면 cur..k-1 이 모두 지나야 한다 (지금 경기 + 건너뛴 경기들의 최소 소요 합)
     const minCycle = i => Math.max(INFER.MIN_CYCLE_SEC, baseSec(byIdx.get(i)) * ratio);
     let need = minCycle(cur);
-    for (let k = next + 1; k <= Math.min(last, next + INFER.MAX_AHEAD); k++) {
+    for (let k = next + 1; k <= Math.min(last, Math.max(next + INFER.MAX_AHEAD, floor + 3)); k++) {
       need += minCycle(k - 1);
       if (elapsed >= need) reach = k; else break;
     }
+    reach = Math.max(reach, floor);
   }
+  // 들은 기록이 있으면: 들은 동안은 들은 부저만큼 진행한 것으로 보고(부저는 거의 놓치지 않는다),
+  // 시간으로 가늠하는 건 못 들은 시간뿐이다. 놓친 부저는 안내 번호·안내 목소리 횟수로만 되찾는다.
+  const ears = elapsed != null && Array.isArray(o.listenSpans);
+  const heardNext = next + fl.heard;
+  const fullyHeard = ears && fl.unheardSec <= 0.1 * elapsed;
   // 2) 안내
   const pieces = (o.pieces || []).filter(p => !isJunkText(p.text));
   const heard = normalizeSpoken(pieces.map(p => p.text).join(" "));
@@ -224,12 +292,20 @@ export function inferRace(o) {
     else {
       prior = -(k - next) * INFER.SKIP_COST;
       // 시간 맞음: ln(지난 시간 / 그 경기까지 보통 걸리는 시간) 이 0 에 가까울수록 높다
-      if (elapsed != null && elapsed > 0) {
+      if (ears) {
+        // 들은 부저 뒤로 r 경기 더: 못 들은 시간 U 에 보통 들어가는 경기 수 U/B 에 가까울수록 높다 (B = 그 둘레 경기 보통 소요)
+        const r = k - heardNext, B = Math.max(INFER.MIN_CYCLE_SEC, baseSec(byIdx.get(Math.max(cur, heardNext - 1))) * mu);
+        const rExp = fl.unheardSec / B, sg = 1 + 0.3 * rExp;
+        time = -INFER.TIME_W * ((r - rExp) ** 2) / (2 * sg * sg);
+      } else if (elapsed != null && elapsed > 0) {
         const z = Math.log(elapsed / Math.max(1, expectSum(k))), sg = z < 0 ? INFER.TIME_SIGMA_SHORT : INFER.TIME_SIGMA_LONG;
         time = -INFER.TIME_W * (z * z) / (2 * sg * sg);
       }
     }
     const ac = acoustic && acoustic.has(r.primary_match_no) ? INFER.ACOUSTIC_W * (acoustic.get(r.primary_match_no) - acMax) : 0;
+    // 하한보다 앞선 경기는 감점 (건너뛰기 비용은 하한부터 센다 — 하한까지는 이미 지난 것으로 본다)
+    const below = Math.max(0, floor - k);
+    if (k >= next && floor > next) { prior = -Math.max(0, k - floor) * INFER.SKIP_COST - below * INFER.FLOOR_COST; if (below) time = 0; }   // 하한 아래는 하한 감점만
     return { index: k, match_no: r.primary_match_no, total: text + num + prior + time + ac, ac: Math.round(ac * 100) / 100, base: prior + time, text: Math.round(text * 100) / 100, num, prior: Math.round(prior * 100) / 100, time: Math.round(time * 100) / 100 };
   }).sort((a, b) => b.total - a.total);
   const textEvidence = scores.some(x => x.text >= INFER.MIN_TEXT || x.num > 0) || acClear;
@@ -250,19 +326,23 @@ export function inferRace(o) {
   }
   const best = scores[0], second = scores[1];
   const evidence = best && (best.text >= INFER.MIN_TEXT || best.num > 0 || (acClear && best.ac === 0));
-  const res = { reach, elapsed, ratio, ann, annCount, scores };
+  const res = { reach, elapsed, ratio, ann, annCount, scores, floor, floorWhy: fl };
+  const floorTxt = floor > next ? ` · 최소 ${floor - next}경기 지남(${[fl.heard ? `넘기지 않은 부저 ${fl.heard}번` : "", fl.byTime ? `못 들은 ${Math.round(fl.unheardSec / 60)}분` : ""].filter(Boolean).join(" · ")})` : "";
   if (!best || !evidence) {
     // 안내가 없으면 시간으로만: 다음 경기부터 갈 수 있는 끝까지 중 '건너뛰기 비용 + 시간 맞음'이 가장 좋은 경기
-    const byTime = scores.filter(s => s.index >= next).map(s => ({ ...s, base: s.time - (s.index - next) * INFER.NOTEXT_SKIP_COST + (s.ann || 0) })).sort((a, b) => b.base - a.base)[0];
-    const pick = byTime ? byTime.index : next;
+    // 하한(최소한 여기까지는 왔다)부터 센다
+    // 다 들었는데 부저가 없었다면 안내 목소리 횟수가 유일한 근거 → 그 경기까지의 건너뛰기 감점을 지운다
+    const annLift = s => (fullyHeard && s.ann ? (s.index - floor) * INFER.NOTEXT_SKIP_COST : 0);
+    const byTime = scores.filter(s => s.index >= floor).map(s => ({ ...s, base: s.time - (s.index - floor) * INFER.NOTEXT_SKIP_COST + (s.ann || 0) + annLift(s) })).sort((a, b) => b.base - a.base)[0];
+    const pick = byTime ? byTime.index : floor;
     return { ...res, index: pick, confident: false, why: pick > next
-      ? `안내 글 없음 · 지난 ${Math.round(elapsed)}초${annCount >= 2 ? ` · 안내 목소리 ${annCount}번` : ""} → ${pick - next}경기 건너뜀` : "안내 못 찾음 (순서대로)" };
+      ? `안내 글 없음 · 지난 ${Math.round(elapsed)}초${annCount >= 2 ? ` · 안내 목소리 ${annCount}번` : ""}${floorTxt} → ${pick - next}경기 건너뜀` : "안내 못 찾음 (순서대로)" };
   }
   if (second && best.total - second.total < INFER.MARGIN) {
     // 비슷한 후보끼리면 순서상 가까운 쪽 (다음 경기가 그 안에 있으면 다음 경기)
     const tie = scores.filter(s => best.total - s.total < INFER.MARGIN).map(s => s.index);
-    const pick = tie.includes(next) ? next : Math.min(...tie.filter(i => i >= next).concat([next]));
-    return { ...res, index: pick, confident: false, why: `안내가 여러 경기와 비슷함 (${tie.map(i => byIdx.get(i).primary_match_no).join("·")}) → ${byIdx.get(pick) ? byIdx.get(pick).primary_match_no : pick}` };
+    const pick = tie.includes(floor) ? floor : Math.min(...tie.filter(i => i >= floor).concat([floor]));
+    return { ...res, index: pick, confident: false, why: `안내가 여러 경기와 비슷함 (${tie.map(i => byIdx.get(i).primary_match_no).join("·")})${floorTxt} → ${byIdx.get(pick) ? byIdx.get(pick).primary_match_no : pick}` };
   }
-  return { ...res, index: best.index, confident: true, why: `안내 비슷함 ${Math.round(best.text * 100)}%${best.num ? ` · 번호/조 ${best.num > 0 ? "맞음" : "다름"}` : ""}${best.index > next ? ` · ${best.index - next}경기 건너뜀(시간상 ${reach - next}경기까지 가능)` : ""}` };
+  return { ...res, index: best.index, confident: true, why: `안내 비슷함 ${Math.round(best.text * 100)}%${best.num ? ` · 번호/조 ${best.num > 0 ? "맞음" : "다름"}` : ""}${best.index > next ? ` · ${best.index - next}경기 건너뜀(시간상 ${reach - next}경기까지 가능)` : ""}${floorTxt}` };
 }

@@ -10,7 +10,7 @@
 //      (온라인 사이트로 열었으면 저장하지 않는다 — 녹음은 이 노트북에만 둔다)
 //   저장한 녹음은 tools/audio-lab/label.html 에서 부저·음성·안내 구간을 사람이 고쳐 정답지로 만든다.
 // ==========================================================================
-import { exampleFromFrames, buildModel, createModelDetector, describeModel, BZM } from "./buzzer-model.js?v=20261220v36";
+import { exampleFromFrames, buildModel, createModelDetector, describeModel, BZM } from "./buzzer-model.js?v=20261220v37";
 
 export const TEACH = {
   WINDOW_MS: 6500,         // 누르기 전 몇 초에서 부저를 찾나

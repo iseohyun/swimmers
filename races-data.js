@@ -6,7 +6,7 @@
 //  - 어느 대회가 어디서 받는지, 자료 파일의 주소·판은 competitions.js 가 정한다
 // ==========================================================================
 
-import { DEFAULT_COMPETITION_ID, getActiveCompetitionIdFromUrlOrStorage, getCompetitionById, getRacesDataUrl } from "./competitions.js?v=20261220v36";
+import { DEFAULT_COMPETITION_ID, getActiveCompetitionIdFromUrlOrStorage, getCompetitionById, getRacesDataUrl } from "./competitions.js?v=20261220v37";
 import { loadBracket } from "./bracket-store.js?v=20261218v3";
 
 export const RACES_BY_COMPETITION = {};
