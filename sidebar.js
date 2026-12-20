@@ -11,13 +11,13 @@ import {
   getCompetitionById,
   getRacesDataUrl,
   setActiveCompetitionId
-} from "./competitions.js?v=20261220v39";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261220v39";
+} from "./competitions.js?v=20261220v52";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261220v52";
 import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261208v2";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
 const SIDEBAR_CAT_STATES_KEY = "swimmers_sidebar_cat_states_v1";
-const ALL_CATEGORY_IDS = ["cat-recruit", "cat-guide", "cat-student", "cat-adult", "cat-settings"];
+const ALL_CATEGORY_IDS = ["cat-recruit", "cat-guide", "cat-student", "cat-adult", "cat-settings", "cat-admin"];
 
 function loadCategoryCollapsedStates() {
   try {
@@ -33,7 +33,8 @@ function loadCategoryCollapsedStates() {
     "cat-guide": true,
     "cat-student": true,
     "cat-adult": false,
-    "cat-settings": true
+    "cat-settings": true,
+    "cat-admin": true
   };
 }
 
@@ -108,10 +109,12 @@ function buildRouteInfo(compId, viewKey) {
     "adult-result":     { url: `competition-result.html?comp=${comp.id}&div=adult&tab=result&v=${v}`, title: "성인부 결과분석", itemId: "adult-result", catId: "cat-adult", div: "adult", tab: "result" },
     "adult-records":    { url: `competition-result.html?comp=${comp.id}&div=adult&tab=records&v=${v}`, title: "성인부 기록지DB", itemId: "adult-records", catId: "cat-adult", div: "adult", tab: "records" },
     "settings-general":     { url: `share.html?comp=${comp.id}&tab=general&v=${v}`, title: "기본 설정", itemId: "settings-general", catId: "cat-settings" },
-    "settings-team":        { url: `share.html?comp=${comp.id}&tab=team&v=${v}`, title: "우리팀 설정", itemId: "settings-team", catId: "cat-settings" },
+    // 우리팀 설정은 알림 설정 안으로, 공유는 기본 설정 안으로 합쳤다 — 예전 주소는 그 자리로 이어 준다
+    "settings-team":        { url: `share.html?comp=${comp.id}&tab=contacts&v=${v}`, title: "팀 설정", itemId: "settings-contacts", catId: "cat-settings" },
+    "settings-contacts":    { url: `share.html?comp=${comp.id}&tab=contacts&v=${v}`, title: "팀 설정", itemId: "settings-contacts", catId: "cat-settings" },
     "settings-permissions": { url: `share.html?comp=${comp.id}&tab=permissions&v=${v}`, title: "알림 설정", itemId: "settings-permissions", catId: "cat-settings" },
-    "share":                { url: `share.html?comp=${comp.id}&tab=share&v=${v}`, title: "공유", itemId: "share", catId: "cat-settings" },
-    "settings-test":        { url: `share.html?comp=${comp.id}&tab=test&v=${v}`, title: "가상 테스트", itemId: "settings-test", catId: "cat-settings" },
+    "share":                { url: `share.html?comp=${comp.id}&tab=general&focus=share&v=${v}`, title: "기본 설정", itemId: "settings-general", catId: "cat-settings" },
+    "settings-test":        { url: `share.html?comp=${comp.id}&tab=test&v=${v}`, title: "가상 테스트", itemId: "settings-test", catId: "cat-admin" },
     "settings-logs":        { url: `share.html?comp=${comp.id}&tab=logs&v=${v}`, title: "로그 확인", itemId: "settings-logs", catId: "cat-settings" }
   };
   return routes[viewKey] || routes[comp.singleSequence ? "bracket" : "adult-live"];
@@ -315,25 +318,34 @@ function buildSidebarMenuHTML(comp) {
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span>
           <span class="item-title">기본 설정</span>
         </a>
-        <a href="#/${cid}/settings-team" class="sidebar-item-link" id="navItem-settings-team" data-view="settings-team">
-          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
-          <span class="item-title">우리팀 설정</span>
-        </a>
         <a href="#/${cid}/settings-permissions" class="sidebar-item-link" id="navItem-settings-permissions" data-view="settings-permissions">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
           <span class="item-title">알림 설정</span>
         </a>
-        <a href="#/${cid}/share" class="sidebar-item-link" id="navItem-share" data-view="share">
-          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>
-          <span class="item-title">공유</span>
-        </a>
-        <a href="#/${cid}/settings-test" class="sidebar-item-link" id="navItem-settings-test" data-view="settings-test">
-          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg></span>
-          <span class="item-title">가상 테스트</span>
+        <a href="#/${cid}/settings-contacts" class="sidebar-item-link" id="navItem-settings-contacts" data-view="settings-contacts">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>
+          <span class="item-title">팀 설정</span>
         </a>
         <a href="#/${cid}/settings-logs" class="sidebar-item-link" id="navItem-settings-logs" data-view="settings-logs">
           <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></span>
           <span class="item-title">로그 확인</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- 관리자 모드: 관리자로 로그인했을 때만 보인다 (updateAdminMenuVisibility) -->
+    <div class="sidebar-category" id="cat-admin" style="display:none;">
+      <div class="sidebar-cat-header" data-cat-id="cat-admin">
+        <div class="cat-title-wrap">
+          <span class="cat-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+          <span>관리자 모드</span>
+        </div>
+        <span class="cat-arrow">▼</span>
+      </div>
+      <div class="sidebar-submenu">
+        <a href="#/${cid}/settings-test" class="sidebar-item-link" id="navItem-settings-test" data-view="settings-test">
+          <span class="item-icon"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg></span>
+          <span class="item-title">가상 테스트</span>
         </a>
       </div>
     </div>
@@ -972,9 +984,10 @@ export function navigateTo(compId, viewKey) {
   }
 
   highlightActiveItem(route.itemId, route.catId);
+  updateAdminMenuVisibility();
 
   // 모바일 PWA는 새로고침이 어려우므로, 이름이 비어 있고 미해제 상태라면 다른 페이지 이동 시 웰컴 모달 표시
-  if (activeViewKey !== "settings-team" && activeViewKey !== "settings-permissions") {
+  if (!["settings-team", "settings-contacts", "settings-permissions", "share"].includes(activeViewKey)) {
     maybeShowFirstVisitNameModal(activeCompId);
   }
 }
@@ -1106,7 +1119,15 @@ export function updateSidebarUserProfile(user) {
   }
 }
 
+function updateAdminMenuVisibility() {
+  const cat = document.getElementById("cat-admin");
+  if (!cat) return;
+  const isUserAdmin = authModRef ? Boolean(authModRef.isAdmin()) : false;
+  cat.style.display = isUserAdmin ? "" : "none";
+}
+
 function notifySpaFrameAdminStatus() {
+  updateAdminMenuVisibility();
   const spaFrame = document.getElementById("spaFrame");
   if (!spaFrame || !spaFrame.contentWindow) return;
   const isUserAdmin = authModRef ? Boolean(authModRef.isAdmin()) : false;
@@ -1292,6 +1313,7 @@ export function initSidebar() {
       const spaFrame = document.getElementById("spaFrame");
       if (spaFrame) spaFrame.setAttribute("data-current-hash", e.data.hash);
       highlightActiveItem(route.itemId, route.catId);
+  updateAdminMenuVisibility();
       notifySpaFrameAdminStatus();
     } else if (e.data.type === "GMDC_RECORDS_DB_HEADER_STATE") {
       updateMobileHeaderRecordsDbIcons(e.data);

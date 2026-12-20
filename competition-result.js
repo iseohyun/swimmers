@@ -6,11 +6,11 @@
 //    ('거제 외 대회 …' 구획: 기록 DB ocr_results_*, 실시간 진행 문서 live_status_*)이 따로 있고 renderAll() 이 고른다
 // ==========================================================================
 
-import { getRacesData, getBracketMeta } from "./races-data.js?v=20261220v39";
+import { getRacesData, getBracketMeta } from "./races-data.js?v=20261220v52";
 import { getDisplayPrefs, shortenFullTitle, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v39";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v52";
 import { getUserTeamConfig, getMySwimmerName, isIndividualTeam } from "./user-team-store.js?v=20261208v2";
-import { getRaceAlertPrefs } from "./race-alerts.js?v=20261220v39";
+import { getRaceAlertPrefs } from "./race-alerts.js?v=20261220v52";
 import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261208v2";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
@@ -6366,10 +6366,10 @@ function buildSequenceProgressChartHtml() {
         // 레이블은 점 왼쪽 위로 (오른쪽 끝에 가까우면 왼쪽으로 붙인다)
         const anchor = cx > W * 0.62 ? "end" : "start";
         const lx = anchor === "end" ? cx - 9 : cx + 9;
-        // 세 줄: "정서현, 배영," / "변경전 12:50" / "변경 후 14:03" — 점 위쪽에 쌓되 그래프 위로 넘치지 않게
+        // 세 줄: "정서현, 배영," / "변경 전 12:50" / "변경 후 14:03" — 점 위쪽에 쌓되 그래프 위로 넘치지 않게
         const lines = [
           `${m.first}${m.stroke ? `, ${m.stroke}` : ""},`,
-          `변경전 ${m.planned ? fmtClock(new Date(m.planned), false) : "-"}`,
+          `변경 전 ${m.planned ? fmtClock(new Date(m.planned), false) : "-"}`,
           `변경 후 ${fmtClock(new Date(m.t), false)}`
         ];
         const LH = 15;
@@ -6402,7 +6402,7 @@ function buildSequenceProgressChartHtml() {
     ${marks.slice(0, 12).map(m => {
       const diff = m.planned ? Math.round((m.t - m.planned) / 60000) : null;
       const col = m.personal ? "#be123c" : "#6d28d9";
-      return `<div style="color:${col};"><b>● ${escapeHtml(m.first)}${m.stroke ? `, ${escapeHtml(m.stroke)}` : ""}</b> <span style="color:#64748b;">(${escapeHtml(m.no)})</span> · 변경전 ${m.planned ? fmtClock(new Date(m.planned), false) : "-"} → 변경 후 <b>${fmtClock(new Date(m.t), false)}</b>${diff == null ? "" : ` <span style="color:#64748b;">(${diff >= 0 ? "+" : ""}${diff}분)</span>`}</div>`;
+      return `<div style="color:${col};"><b>● ${escapeHtml(m.first)}${m.stroke ? `, ${escapeHtml(m.stroke)}` : ""}</b> <span style="color:#64748b;">(${escapeHtml(m.no)})</span> · 변경 전 ${m.planned ? fmtClock(new Date(m.planned), false) : "-"} → 변경 후 <b>${fmtClock(new Date(m.t), false)}</b>${diff == null ? "" : ` <span style="color:#64748b;">(${diff >= 0 ? "+" : ""}${diff}분)</span>`}</div>`;
     }).join("")}${marks.length > 12 ? `<div style="color:#64748b;">외 ${marks.length - 12}경기</div>` : ""}
   </div></div>` : ""}`;
   const breakNote = metaBreaks.map(b => `${shortBreakLabel(b.label)} ${Math.round((Number(b.sec) || 0) / 60)}분 휴식`).join(", ");

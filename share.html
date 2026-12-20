@@ -8,7 +8,7 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261220v39">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261220v52">
   <link rel="stylesheet" href="style.css?v=20261129v22">
   <link rel="stylesheet" href="sidebar.css?v=20261208v2">
   <style>
@@ -66,6 +66,14 @@
       padding: 0;
       gap: 0;
     }
+    /* 한 화면에 카드가 여러 개 이어지면(알림 설정·팀 설정·기본 설정) 사이를 선으로만 나누고,
+       화면 높이 채우기는 컨테이너에 준다 — 카드마다 100dvh 를 주면 짧은 카드 아래가 빈칸이 된다 */
+    body.is-fullbleed-settings .settings-container { min-height: 100dvh; }
+    body.is-fullbleed-settings .settings-container > section + section { border-top: 8px solid #f1f5f9 !important; }
+    /* 이어지는 카드가 있을 때는 아래 여백을 줄인다 (마지막 카드만 40px) */
+    body.is-fullbleed-settings .settings-container > section.settings-section-card { padding-bottom: 16px; }
+    body.is-fullbleed-settings .settings-container > section.settings-section-card:last-of-type { padding-bottom: 40px; }
+    body.is-fullbleed-settings #secTeamSettings .team-input-row:last-of-type { margin-bottom: 0; }
     body.is-fullbleed-settings .settings-page-header {
       display: none !important;
     }
@@ -73,7 +81,6 @@
       border: none;
       border-radius: 0;
       box-shadow: none;
-      min-height: 100dvh;
       padding: 18px 16px 40px;
       box-sizing: border-box;
     }
@@ -205,6 +212,15 @@
       border-radius: 999px;
     }
 
+    /* 우리팀 입력 아래로 열리는 선택 서랍 */
+    #participatingTeamsWrap .team-chip-list { display:flex; flex-wrap:wrap; gap:6px; max-height:min(60vh, 520px); overflow-y:auto; padding:2px 0; }
+    #participatingTeamsWrap .team-chip { padding:5px 10px; border-radius:999px; font-size:12.5px; font-weight:700; cursor:pointer; white-space:normal; text-align:left; line-height:1.3; max-width:100%; }
+    #participatingTeamsWrap .team-sort { display:inline-flex; border:1px solid #cbd5e1; border-radius:7px; overflow:hidden; }
+    #participatingTeamsWrap .team-sort button { border:0; background:#fff; color:#475569; font-size:11px; font-weight:800; padding:3px 8px; cursor:pointer; }
+    #participatingTeamsWrap .team-sort button.is-on { background:#0284c7; color:#fff; }
+    #participatingTeamsWrap.team-drawer { display:none; margin:-4px 0 12px; padding:10px; border:1.5px solid #bae6fd; border-radius:12px; background:#fff; box-shadow:0 10px 24px rgba(15,23,42,.12); }
+    #participatingTeamsWrap.team-drawer.is-open { display:block; animation: teamDrawerIn .18s ease-out; }
+    @keyframes teamDrawerIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
     .team-input-row {
       display: flex;
       gap: 8px;
@@ -499,43 +515,49 @@
 
     <!-- 1. 우리팀 설정 (로컬 브라우저 전용) -->
     <section class="settings-section-card" id="secTeamSettings" style="display:none;">
+      <div id="myNameBlock">
       <div class="settings-section-title">
         <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> 내 이름 설정 &amp; 호출 알람 테스트</h2>
         <span class="local-only-pill" id="myAccountMatchBadge">로그인 미연결</span>
       </div>
-      <div class="team-input-row">
-        <input type="text" id="inputMySwimmerName" class="team-input-field" placeholder="내 이름을 넣으세요 (예: 장정은)" autocomplete="off" />
+      <div class="team-input-row" style="flex-wrap:nowrap;margin-bottom:16px;padding-bottom:16px;border-bottom:1px dashed #e2e8f0;">
+        <input type="text" id="inputMySwimmerName" class="team-input-field" placeholder="내 이름 (예: 장정은)" autocomplete="off" style="min-width:0;" />
         <button type="button" id="btnSaveMyName" class="btn-setting-icon is-primary" title="내 이름 저장" aria-label="내 이름 저장"><svg class="ui-svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:18px;border-bottom:1px dashed #e2e8f0;">
-        <button type="button" id="btnReqNotifPerm" class="btn-setting-icon is-secondary is-sm" title="알람 수신 켜기/끄기" aria-label="알람 수신 켜기/끄기"><svg class="ui-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>
-        <button type="button" id="btnSendTestAlert" class="btn-setting-secondary" style="border-color:#0284c7;color:#0284c7;">나에게 테스트 알람 보내기</button>
+        <button type="button" id="btnReqNotifPerm" class="btn-setting-icon is-secondary" title="알람 수신 켜기/끄기" aria-label="알람 수신 켜기/끄기"><svg class="ui-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>
+        <button type="button" id="btnSendTestAlert" class="btn-setting-icon is-secondary" title="나에게 테스트 알람 보내기" aria-label="나에게 테스트 알람 보내기"><svg class="ui-svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
       </div>
 
+
+      </div>
       <div class="settings-section-title">
         <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> 우리팀 설정</h2>
       </div>
       <div class="team-input-row">
-        <input type="text" id="inputMyTeamOrName" class="team-input-field" placeholder="팀이름이나 이름을 넣으세요 (예: 파닥 또는 홍길동, 김철수)" autocomplete="off" />
+        <input type="text" id="inputMyTeamOrName" class="team-input-field" placeholder="팀·선수 이름 (누르면 목록이 열림, 쉼표로 여러 개)" autocomplete="off" />
         <button type="button" id="btnSaveTeamConfig" class="btn-setting-icon is-primary" title="우리팀 설정 저장" aria-label="우리팀 설정 저장"><svg class="ui-svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
       </div>
-      <div id="participatingTeamsWrap" style="margin: 10px 0 14px;"></div>
-      <p class="team-hint-text">
-        • 위 출전 팀 이름을 클릭하거나 여러 팀·선수 이름을 쉼표(<code>,</code>)로 구분해 입력할 수 있습니다.<br/>
-        • 팀 이름을 입력하면 해당 팀 소속 선수 목록이 표시되며, 전화번호를 브라우저에만 보관해 대진표 <strong>호출 선수</strong> 목록에서 바로 전화 연결할 수 있습니다.
-      </p>
+      <div id="participatingTeamsWrap" class="team-drawer" role="listbox" aria-label="출전 팀 선택"></div>
+
 
       <div id="teamPhoneSection"></div>
     </section>
 
-    <!-- 1-2. 알림 설정 섹션 (예상 알림 · 권한 현황) -->
+    <!-- 팀 설정: 예상 알림 시각 -->
+    <section class="settings-section-card" id="secRaceAlerts" style="display:none;">
+      <div class="settings-section-title">
+        <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg> 예상 알림 시각</h2>
+        <span class="local-only-pill">이 기기에만 저장</span>
+      </div>
+      <div id="raceAlertMount"></div>
+    </section>
+
+    <!-- 1-2. 알림 설정 섹션 (권한 현황) -->
     <section class="settings-section-card" id="secPermissions" style="display:none;">
       <div class="settings-section-title">
         <h2><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg> 알림 설정</h2>
         <button type="button" id="btnRefreshPermStatus" class="btn-setting-icon is-secondary is-sm" title="상태 새로고침" aria-label="상태 새로고침"><svg class="ui-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
       </div>
-      <div id="raceAlertMount"></div>
-      <div style="margin:18px 0 8px;font-size:13px;font-weight:900;color:#334155;">알림 권한 · 소리 현황</div>
+      <div style="margin:4px 0 8px;font-size:13px;font-weight:900;color:#334155;">알림 권한 · 소리 현황</div>
       <div id="permissionsMount"></div>
     </section>
 
@@ -572,12 +594,12 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v39";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v52";
     import { getDisplayPrefs, setDisplayPref, DISPLAY_PREF_DEFAULTS } from "./display-prefs.js?v=20261218v3";
-    import { getRacesData } from "./races-data.js?v=20261220v39";
-    import { showManagedToast, readToastLog, clearToastLog } from "./toast-log.js?v=20261220v39";
-    import { getRaceAlertPrefs, saveRaceAlertPrefs, computeRaceAlerts, alertRowHtml, RACE_ALERT_DEFAULTS } from "./race-alerts.js?v=20261220v39";
-    import { getInitialLiveStatus, subscribeLiveStatus, calculateScheduleEstimates } from "./live-service.js?v=20261220v39";
+    import { getRacesData } from "./races-data.js?v=20261220v52";
+    import { showManagedToast, readToastLog, clearToastLog } from "./toast-log.js?v=20261220v52";
+    import { getRaceAlertPrefs, saveRaceAlertPrefs, computeRaceAlerts, alertRowHtml, computePhotoAlerts, photoRowHtml, getTracedNames, RACE_ALERT_DEFAULTS } from "./race-alerts.js?v=20261220v52";
+    import { getInitialLiveStatus, subscribeLiveStatus, calculateScheduleEstimates } from "./live-service.js?v=20261220v52";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -615,7 +637,14 @@
     ];
 
     const urlParams = new URLSearchParams(window.location.search);
-    const activeTab = ["general", "team", "permissions", "share", "test", "logs"].includes(urlParams.get("tab")) ? urlParams.get("tab") : "share";
+    // 우리팀 설정 → 알림 설정 안으로, 공유 → 기본 설정 안으로 합쳤다. 예전 tab=team / tab=share 주소는 그 자리로 이어 준다.
+    const rawTab = urlParams.get("tab");
+    const focusSection = urlParams.get("focus") || (rawTab === "team" ? "team" : rawTab === "share" ? "share" : "");
+    const activeTab = rawTab === "team" ? "permissions"
+      : (rawTab === "share" || !rawTab) ? "general"
+      : (["general", "permissions", "contacts", "test", "logs"].includes(rawTab) ? rawTab : "general");
+    // 우리팀 설정은 알림 설정과 팀 설정 두 곳에서 할 수 있다 (같은 저장값)
+    const showTeam = activeTab === "permissions" || activeTab === "contacts";
 
     const secTeam = document.getElementById("secTeamSettings");
     const secPerms = document.getElementById("secPermissions");
@@ -626,16 +655,28 @@
       document.body.classList.add("is-fullbleed-settings");
       const secGeneral = document.getElementById("secGeneralSettings");
       if (secGeneral) secGeneral.style.display = "block";
+      // 공유(포털·사진·앱 설치)는 기본 설정 맨 아래
+      if (secShare && secGeneral) { secGeneral.after(secShare); secShare.style.display = "block"; }
       document.title = `기본 설정 - ${comp.shortTitle}`;
       renderGeneralSettings();
-    } else if (activeTab === "team") {
-      document.body.classList.add("is-fullbleed-settings");
-      if (secTeam) secTeam.style.display = "block";
-      document.title = `우리팀 설정 - ${comp.shortTitle}`;
     } else if (activeTab === "permissions") {
       document.body.classList.add("is-fullbleed-settings");
       if (secPerms) secPerms.style.display = "block";
+      // 우리팀 설정(내 이름·우리 팀·전화번호)이 맨 위 — 알림 대상(개인·팀)이 여기서 정해지므로 먼저 채운다
+      if (secTeam && secPerms) { secPerms.before(secTeam); secTeam.style.display = "block"; }
       document.title = `알림 설정 - ${comp.shortTitle}`;
+      // 알림 설정에서는 연락처(전화번호) 목록은 빼고 팀만 정한다
+      const ph = document.getElementById("teamPhoneSection"); if (ph) ph.style.display = "none";
+    } else if (activeTab === "contacts") {
+      document.body.classList.add("is-fullbleed-settings");
+      // 팀 설정: 우리팀 설정 + 예상 알림 시각 + 팀 선수 연락처 (내 이름 칸은 알림 설정에서)
+      if (secTeam) secTeam.style.display = "block";
+      const nb = document.getElementById("myNameBlock"); if (nb) nb.style.display = "none";
+      // 우리팀 설정 → 예상 알림 시각 → 팀 선수 연락처 순서
+      const secRA = document.getElementById("secRaceAlerts");
+      const ph2 = document.getElementById("teamPhoneSection");
+      if (secRA && secTeam) { secTeam.after(secRA); secRA.style.display = "block"; if (ph2) { secRA.after(ph2); ph2.classList.add("settings-section-card"); } }
+      document.title = `팀 설정 - ${comp.shortTitle}`;
     } else if (activeTab === "logs") {
       document.body.classList.add("is-fullbleed-settings");
       const secLogs = document.getElementById("secToastLogs");
@@ -646,12 +687,14 @@
       document.body.classList.add("is-fullbleed-settings");
       if (secTest) secTest.style.display = "block";
       document.title = `가상 테스트 - ${comp.shortTitle}`;
-    } else {
-      if (secShare) secShare.style.display = "block";
-      document.title = `공유 - ${comp.shortTitle}`;
-      document.getElementById("settingsHeading").textContent = `${comp.shortTitle} 공유`;
-      document.getElementById("settingsSubheading").textContent = `${comp.fullTitle} 포털 및 사진 공유`;
     }
+    // 예전 주소(우리팀 설정·공유)로 왔으면 그 부분으로 내려 준다
+    const scrollToSection = (sec) => {
+      if (!sec) return;
+      setTimeout(() => { try { sec.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { sec.scrollIntoView(); } }, 350);
+    };
+    if (focusSection === "team") scrollToSection(secTeam);
+    else if (focusSection === "share") scrollToSection(secShare);
 
     const btnShareInstall = document.getElementById("btnShareInstallApp");
     const isInStandaloneMode = () => {
@@ -684,10 +727,8 @@
       }
     });
 
-    // ─── 1-2. 권한 설정 및 현재 획득 권한 현황 페이지 ────────────────────────
-    if (activeTab === "permissions") {
-      const mount = document.getElementById("permissionsMount");
-
+    // ─── 팀 설정: 예상 알림 시각 (호출 N경기 전 · 이동 · 대기 · 알림 대상 · 사진 알림) ───
+    if (activeTab === "contacts") {
       // ── 예상 알림 (맨 위): 운영진 호출 N경기 전 · 이동시간 · 대기시간 · 알림 대상 · 가까운 경기부터 알림 시각
       const raMount = document.getElementById("raceAlertMount");
       const raStatus = {};
@@ -712,7 +753,10 @@
         const cfg = getUserTeamConfig(comp.id, comp.ourTeams || []);
         const teamEntries = cfg.entries.length ? cfg.entries : (comp.ourTeams || []);
         const myName = getMySwimmerName(comp.id);
-        const alerts = computeRaceAlerts({ races: scheduledRaces(), myName, teamEntries, prefs: p });
+        const allRaces = scheduledRaces();
+        const alerts = computeRaceAlerts({ races: allRaces, myName, teamEntries, prefs: p });
+        const traced = getTracedNames(comp.id);
+        const photos = p.photo ? computePhotoAlerts({ races: allRaces, tracedNames: traced, myName }) : [];
         const now = new Date();
         const numField = (key, label, unit, max) => `
           <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid #e2e8f0;">
@@ -748,6 +792,17 @@
             </div>
             <div style="font-size:11.5px;color:#64748b;font-weight:600;margin-bottom:4px;">알림 시각 = 호출 예상 시각 − 대기 ${p.waitMin}분 − 이동 ${p.travelMin}분. 경기 진행에 따라 계속 바뀝니다. 대진표를 열어 두면 이 시각에 소리·진동으로 알려 드립니다.</div>
             <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:2px 12px;max-height:420px;overflow-y:auto;">${listHtml}</div>
+            <hr style="border:0;border-top:1.5px dashed #cbd5e1;margin:16px 0 12px;">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;">
+              <strong style="font-size:14.5px;color:#0f172a;">📸 사진 찍어 주기 <span style="font-size:12px;color:#64748b;">(트레이스한 선수 · ${photos.length}건)</span></strong>
+            </div>
+            <div style="font-size:11.5px;color:#64748b;font-weight:600;margin-bottom:4px;">관람 중 트레이스한 선수 경기의 바로 앞 경기가 시작되면 "사진 찍을 준비"를 알려 드립니다. 내 경기는 빠집니다. 트레이스는 대진표에서 선수 이름을 검색하면 추가됩니다.</div>
+            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:2px 12px;max-height:320px;overflow-y:auto;">${
+              !p.photo ? '<div style="padding:12px;color:#64748b;font-size:13px;">사진 알림이 꺼져 있습니다. 위 알림 대상에서 켜 주세요.</div>'
+              : !traced.length ? '<div style="padding:12px;color:#64748b;font-size:13px;">트레이스한 선수가 없습니다. 대진표 검색에서 선수 이름을 검색하면 추가됩니다.</div>'
+              : photos.length ? photos.slice(0, 30).map(a => photoRowHtml(a, now)).join("")
+              : `<div style="padding:12px;color:#64748b;font-size:13px;">트레이스한 선수(${traced.map(escapeHtml).join(", ")})의 남은 경기가 없습니다.</div>`
+            }</div>
           </div>`;
         if (!rerenderForm && raMount.querySelector("#raList")) {
           raMount.querySelector("#raList").outerHTML = listBox;
@@ -763,6 +818,7 @@
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 ${chk("team", "팀 알림", "우리 팀 선수 경기")}
                 ${chk("personal", "개인 알림", myName ? `내 경기 (${escapeHtml(myName)})` : "내 경기")}
+                ${chk("photo", "사진 알림", "트레이스한 선수 앞 경기 시작 때")}
               </div>
             </div>
           </div>
@@ -781,7 +837,10 @@
             return;
           }
           if (e.target.closest("#btnRaGoTeam")) {
-            const targetHash = `#/${comp.id}/settings-team`;
+            // 내 이름은 알림 설정에서, 우리 팀은 이 화면 위에서 정한다
+            const needName = !getMySwimmerName(comp.id);
+            if (!needName && secTeam && secTeam.style.display !== "none") { scrollToSection(secTeam); return; }
+            const targetHash = needName ? `#/${comp.id}/settings-permissions` : `#/${comp.id}/settings-team`;
             try { if (window.top && window.top !== window) window.top.location.hash = targetHash; else window.location.href = `index.html${targetHash}`; }
             catch (err) { window.location.href = `index.html${targetHash}`; }
           }
@@ -799,7 +858,16 @@
           subscribeLiveStatus(div, (st) => { raStatus[div] = st; renderRaceAlerts(false); });
         }
         setInterval(() => renderRaceAlerts(false), 30000);
+        // 같은 화면에서 내 이름·우리 팀을 바꾸면 알림 목록도 바로 다시
+        const secTeamEl = document.getElementById("secTeamSettings");
+        ["click", "change", "keyup"].forEach(ev => secTeamEl?.addEventListener(ev, () => setTimeout(() => renderRaceAlerts(false), 400)));
       }
+    }
+
+    // ─── 1-2. 권한 설정 및 현재 획득 권한 현황 페이지 ────────────────────────
+    if (activeTab === "permissions") {
+      const mount = document.getElementById("permissionsMount");
+
 
       function getBadgeHtml(state, label) {
         const styles = {
@@ -1035,7 +1103,8 @@
         }
 
         if (e.target.closest("#btnPermGoTeam")) {
-          const targetHash = `#/${comp.id}/settings-team`;
+          if (secTeam && secTeam.style.display !== "none") { scrollToSection(secTeam); return; }
+            const targetHash = `#/${comp.id}/settings-team`;
           try {
             if (window.top && window.top !== window) window.top.location.hash = targetHash;
             else window.location.href = `index.html${targetHash}`;
@@ -1326,12 +1395,31 @@
     }
 
     // ─── 로그 확인: 화면 아래에 잠깐 떴던 알림(토스트)을 최근 300개까지 보여 준다 ───
+    // 종류는 글 내용으로 나눈다 (기록에 종류가 따로 없음). 위에서부터 처음 맞는 종류 하나.
+    function logKinds() { return [
+      { key: "voice",  label: "🗣 안내 음성", color: "#0d9488", re: /^🗣|마이크: [^)]*(안내|whisper|보정)/ },
+      { key: "error",  label: "⚠ 오류·실패", color: "#dc2626", re: /실패|오류|에러|못했|못 했|안 됩|되지 않|끊|오프라인|연결.*(안|없)|거부|denied|error/i },
+      { key: "photo",  label: "📸 사진",      color: "#7c3aed", re: /📸|사진/ },
+      { key: "alert",  label: "🔔 알림·호출", color: "#ea580c", re: /🔔|호출|알림|출발/ },
+      { key: "mic",    label: "🎙 마이크·데이터", color: "#0891b2", re: /마이크|부저|whisper|음성|데이터 사용|측정/ },
+      { key: "race",   label: "🏊 경기 진행", color: "#0284c7", re: /경기가 시작|시작되었|시작 취소|취소했|휴게|경기 종료|대회.*(종료|끝)|넘김|되돌|진행/ },
+      { key: "trace",  label: "🔎 검색·트레이스", color: "#9333ea", re: /🔎|트레이스|검색/ },
+      { key: "view",   label: "👀 보기·설정", color: "#475569", re: /요약 보기|대진표를 표시|보여 줍|보고 있습니다|학생부|일반부|등록|저장|설정|버전/ }
+    ]; }
+    function logKindOf(msg) { return (logKinds().find(k => k.re.test(String(msg || ""))) || { key: "etc" }).key; }
+
     function renderToastLogs() {
       const mount = document.getElementById("toastLogMount");
       if (!mount) return;
       const log = readToastLog();
       const filter = mount.dataset.filter || "";
-      const shown = filter ? log.filter(e => (e.page || "") === filter) : log;
+      let kindSel = [];
+      try { kindSel = JSON.parse(mount.dataset.kinds || "[]"); } catch (e) {}
+      const byPage = filter ? log.filter(e => (e.page || "") === filter) : log;
+      const kindsAll = [...logKinds(), { key: "etc", label: "기타", color: "#94a3b8" }];
+      const countOf = k => byPage.filter(e => logKindOf(e.msg) === k).length;
+      const shown = kindSel.length ? byPage.filter(e => kindSel.includes(logKindOf(e.msg))) : byPage;
+      const kindMeta = k => kindsAll.find(x => x.key === k) || kindsAll[kindsAll.length - 1];
       const pages = [...new Set(log.map(e => e.page || "").filter(Boolean))];
       const fmt = t => {
         const d = new Date(t);
@@ -1348,20 +1436,34 @@
           <button type="button" id="btnToastLogRefresh" class="btn-setting-secondary">새로고침</button>
           <button type="button" id="btnToastLogClear" class="btn-setting-secondary" style="border-color:#dc2626;color:#dc2626;" ${log.length ? "" : "disabled"}>초기화</button>
         </div>
-        <p class="team-hint-text" style="margin:0 0 10px;">화면 아래에 잠깐 떴다 사라진 알림을 이 브라우저에 최근 300개까지 보관합니다. 최신이 위에 옵니다. 알림을 누르면 그 자리에 고정됩니다.</p>
+        <div id="toastLogKinds" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <button type="button" data-log-kind="" style="height:30px;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:800;cursor:pointer;border:1.5px solid ${kindSel.length ? "#cbd5e1" : "#0f172a"};background:${kindSel.length ? "#fff" : "#0f172a"};color:${kindSel.length ? "#334155" : "#fff"};">전체 ${byPage.length}</button>
+          ${kindsAll.map(k => { const n = countOf(k.key); const on = kindSel.includes(k.key); return n || on ? `<button type="button" data-log-kind="${k.key}" aria-pressed="${on}" style="height:30px;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:800;cursor:pointer;border:1.5px solid ${on ? k.color : "#cbd5e1"};background:${on ? k.color : "#fff"};color:${on ? "#fff" : "#334155"};">${k.label} ${n}</button>` : ""; }).join("")}
+        </div>
+        <p class="team-hint-text" style="margin:0 0 10px;">화면 아래에 잠깐 떴다 사라진 알림을 이 브라우저에 최근 300개까지 보관합니다. 최신이 위에 옵니다. 종류를 눌러 골라 볼 수 있고, 여러 개를 함께 고를 수 있습니다.</p>
         ${shown.length ? `<ol style="list-style:none;margin:0;padding:0;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
           ${shown.map((e, i) => `<li style="display:flex;flex-wrap:wrap;gap:2px 10px;padding:8px 12px;font-size:13px;line-height:1.5;${i ? "border-top:1px solid #f1f5f9;" : ""}">
             <span style="flex-shrink:0;width:104px;color:#64748b;font-variant-numeric:tabular-nums;">${fmt(e.t)}</span>
             <span style="flex-shrink:0;min-width:72px;color:#0369a1;font-weight:700;font-size:12px;">${escapeHtml(e.page || "")}</span>
+            <span style="flex-shrink:0;color:${kindMeta(logKindOf(e.msg)).color};font-weight:800;font-size:11.5px;">${kindMeta(logKindOf(e.msg)).label}</span>
             <span style="flex:1 1 220px;word-break:break-all;color:#0f172a;">${escapeHtml(e.msg)}${e.n > 1 ? ` <b style="color:#64748b;">×${e.n}</b>` : ""}</span>
           </li>`).join("")}
-        </ol>` : `<div style="padding:28px 0;text-align:center;color:#94a3b8;font-size:13px;">보관된 알림이 없습니다.</div>`}`;
+        </ol>` : `<div style="padding:28px 0;text-align:center;color:#94a3b8;font-size:13px;">${log.length ? "고른 종류의 알림이 없습니다." : "보관된 알림이 없습니다."}</div>`}`;
+      mount.querySelector("#toastLogKinds").addEventListener("click", ev => {
+        const b = ev.target.closest("[data-log-kind]");
+        if (!b) return;
+        const k = b.getAttribute("data-log-kind");
+        const next = !k ? [] : (kindSel.includes(k) ? kindSel.filter(x => x !== k) : [...kindSel, k]);
+        mount.dataset.kinds = JSON.stringify(next);
+        renderToastLogs();
+      });
       mount.querySelector("#toastLogFilter").addEventListener("change", ev => { mount.dataset.filter = ev.target.value; renderToastLogs(); });
       mount.querySelector("#btnToastLogRefresh").addEventListener("click", () => renderToastLogs());
       mount.querySelector("#btnToastLogClear").addEventListener("click", () => {
         if (!confirm(`보관된 알림 ${log.length}개를 모두 지울까요? 되돌릴 수 없습니다.`)) return;
         clearToastLog();
         mount.dataset.filter = "";
+        mount.dataset.kinds = "[]";
         renderToastLogs();
         showManagedToast(document.getElementById("shareToast"), "알림 기록을 초기화했습니다.", { record: false, show: el => el.classList.add("show"), hide: el => el.classList.remove("show") });
       });
@@ -1405,7 +1507,7 @@
     }
     refreshNotifToggleButton();
 
-    if (activeTab === "team") {
+    if (showTeam) {
       import("./auth.js?v=20261208v2").then(authMod => {
         const applyLoggedInAccountUI = (u) => {
           const isLoggedIn = Boolean(u && (u.uid || u.email));
@@ -1622,22 +1724,49 @@
     inputTeam.value = initCfg.rawInput;
     let candidateTeamsForMyName = [];
     let showAllTeamsOverride = false;
+    const TEAM_SORT_KEY = "swimmers_team_sort_v1";
+    let teamSortMode = (() => { try { return localStorage.getItem(TEAM_SORT_KEY) === "name" ? "name" : "count"; } catch (e) { return "count"; } })();
+
+    // 쉼표 뒤 지금 치는 글자 (그 글자가 이미 고른 팀 이름 그대로면 빈 글자)
+    function teamQuery() {
+      if (!inputTeam || !participatingTeamsWrap?.classList.contains("is-open")) return "";
+      const parts = inputTeam.value.split(/[,\n]/);
+      const last = (parts[parts.length - 1] || "").trim();
+      if (!last) return "";
+      return allParticipatingTeams.some(t => t.team === last) ? "" : last;
+    }
+    function openTeamDrawer() {
+      if (!participatingTeamsWrap) return;
+      participatingTeamsWrap.classList.add("is-open");
+      renderParticipatingTeamChips(inputTeam.value.split(/[,\n]+/).map(x => x.trim()).filter(Boolean));
+    }
+    function closeTeamDrawer() { participatingTeamsWrap?.classList.remove("is-open"); }
 
     function renderParticipatingTeamChips(selectedEntries) {
       if (!participatingTeamsWrap) return;
       const selSet = new Set(selectedEntries || []);
       const typedName = (inputMyName?.value || getMySwimmerName(comp.id) || "").trim();
       const useCandidates = !showAllTeamsOverride && candidateTeamsForMyName.length >= 2;
-      const displayTeams = useCandidates ? candidateTeamsForMyName : allParticipatingTeams;
+      // 입력 중인 마지막 글자(쉼표 뒤)로 거른다 — 이미 고른 팀 이름 그대로면 거르지 않는다
+      const q = teamQuery();
+      const baseTeams = useCandidates ? candidateTeamsForMyName : allParticipatingTeams;
+      const filtered = q ? baseTeams.filter(t => t.team.toLowerCase().includes(q.toLowerCase())) : baseTeams;
+      // 정렬: 인원수(많은 순) · 가나다 — 고른 팀은 늘 앞에
+      const sorted = filtered.slice().sort(teamSortMode === "name"
+        ? (a, b) => a.team.localeCompare(b.team, "ko")
+        : (a, b) => b.count - a.count || a.team.localeCompare(b.team, "ko"));
+      const displayTeams = [...sorted.filter(t => selSet.has(t.team)), ...sorted.filter(t => !selSet.has(t.team))];
 
-      if (displayTeams.length === 0) {
+      if (baseTeams.length === 0) {
         participatingTeamsWrap.innerHTML = "";
+        participatingTeamsWrap.classList.remove("is-open");
         return;
       }
 
       const headerLeft = useCandidates
         ? `'${escapeHtml(typedName)}' 후보 팀 (${displayTeams.length}팀 · 본인 팀을 선택해 주세요)`
-        : `출전 팀 목록 (${displayTeams.length}팀 · 클릭하여 선택/해제)`;
+        : q ? `'${escapeHtml(q)}' 이(가) 들어간 팀 ${displayTeams.length}곳 · 눌러서 선택/해제`
+        : `출전 팀 ${displayTeams.length}곳 · 눌러서 선택/해제 (선택 ${selSet.size})`;
       const toggleBtnHtml = candidateTeamsForMyName.length >= 2
         ? `<button type="button" id="btnToggleAllTeamsView" style="border:1px solid #cbd5e1;background:#ffffff;color:#475569;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;">${useCandidates ? '전체 팀 보기' : '후보 팀만 보기'}</button>`
         : "";
@@ -1645,12 +1774,16 @@
       participatingTeamsWrap.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
           <span style="font-size:12px;font-weight:800;color:${useCandidates ? '#0369a1' : '#475569'};">${headerLeft}</span>
-          ${toggleBtnHtml}
+          <span style="display:inline-flex;gap:6px;align-items:center;">
+            <span class="team-sort" role="group" aria-label="팀 정렬"><button type="button" data-team-sort="count" class="${teamSortMode === "name" ? "" : "is-on"}">인원수</button><button type="button" data-team-sort="name" class="${teamSortMode === "name" ? "is-on" : ""}">가나다</button></span>
+            ${toggleBtnHtml}<button type="button" data-team-drawer-close style="border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:800;cursor:pointer;">닫기 ▲</button></span>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow-y:auto;padding:2px 0;">
+        ${displayTeams.length ? "" : `<div style="padding:8px 2px;font-size:12.5px;color:#64748b;">'${escapeHtml(q)}' 이(가) 들어간 팀이 없습니다. 선수 이름이면 그대로 저장하면 됩니다.</div>`}
+        <div class="team-chip-list">
+          <button type="button" class="team-chip team-chip-none" data-team-none style="border:1px solid ${selSet.size ? '#cbd5e1' : '#475569'};background:${selSet.size ? '#fff' : '#475569'};color:${selSet.size ? '#475569' : '#fff'};" title="고른 팀을 모두 지웁니다 (팀 알림 대상 없음)">팀 없음</button>
           ${displayTeams.map(t => {
             const active = selSet.has(t.team);
-            return `<button type="button" data-pick-team="${escapeHtml(t.team)}" style="padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${active ? '#0284c7' : '#cbd5e1'};background:${active ? '#0284c7' : '#f8fafc'};color:${active ? '#ffffff' : '#334155'};">${escapeHtml(t.team)} <span style="opacity:0.78;font-size:11px;">(${t.count})</span></button>`;
+            return `<button type="button" class="team-chip" data-pick-team="${escapeHtml(t.team)}" style="border:1px solid ${active ? '#0284c7' : '#cbd5e1'};background:${active ? '#0284c7' : '#f8fafc'};color:${active ? '#ffffff' : '#334155'};">${escapeHtml(t.team)} <span style="opacity:0.78;font-size:11px;">(${t.count})</span></button>`;
           }).join("")}
         </div>
       `;
@@ -1684,6 +1817,7 @@
       }
 
       const curEntries = inputTeam.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
+      if (matched.length >= 2) participatingTeamsWrap?.classList.add("is-open");   // 동명이인: 후보 팀 서랍을 열어 고르게
       renderParticipatingTeamChips(curEntries);
       if (!silent && matched.length >= 2) {
         showToast(`'${cleanName}' 동명이인 후보 팀 ${matched.length}곳 중 본인 팀을 선택해 주세요.`);
@@ -1708,14 +1842,30 @@
         renderParticipatingTeamChips(curEntries);
         return;
       }
-      const btn = e.target.closest("[data-pick-team]");
+      if (e.target.closest("[data-team-drawer-close]")) { closeTeamDrawer(); return; }
+      const sortBtn = e.target.closest("[data-team-sort]");
+      if (sortBtn) {
+        teamSortMode = sortBtn.getAttribute("data-team-sort") === "name" ? "name" : "count";
+        try { localStorage.setItem(TEAM_SORT_KEY, teamSortMode); } catch (err) {}
+        renderParticipatingTeamChips(inputTeam.value.split(/[,\n]+/).map(x => x.trim()).filter(Boolean));
+        return;
+      }
+      const noneBtn = e.target.closest("[data-team-none]");
+      const btn = noneBtn || e.target.closest("[data-pick-team]");
       if (!btn) return;
+      if (noneBtn) {
+        // [팀 없음]: 고른 팀·선수 이름을 모두 지운다 (빈 값으로 저장 → 대회 기본 팀으로 돌아가지 않음)
+        inputTeam.value = "";
+      } else {
       const teamName = btn.getAttribute("data-pick-team");
-      const curEntries = inputTeam.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
+      const partial = teamQuery();
+      let curEntries = inputTeam.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
+      if (partial && curEntries[curEntries.length - 1] === partial) curEntries.pop();   // 치던 글자는 고른 팀으로 바꾼다
       const idx = curEntries.indexOf(teamName);
       if (idx >= 0) curEntries.splice(idx, 1);
       else curEntries.push(teamName);
       inputTeam.value = curEntries.join(", ");
+      }
       const saved = saveUserTeamConfig(comp.id, inputTeam.value);
       if (loggedInUserRef) {
         saveUserAccountProfile(loggedInUserRef, {
@@ -1727,7 +1877,7 @@
       renderParticipatingTeamChips(saved.entries);
       renderPhoneSection(saved.entries);
       const pfx = loggedInUserRef ? `${getLoginProviderLabel(loggedInUserRef)} 계정에 ` : "";
-      showToast(`${pfx}우리팀 설정이 '${saved.rawInput || "비어있음"}'으로 저장되었습니다.`);
+      showToast(noneBtn ? `${pfx}우리팀 설정을 비웠습니다 (팀 없음).` : `${pfx}우리팀 설정이 '${saved.rawInput || "비어있음"}'으로 저장되었습니다.`);
     });
 
     function renderPhoneSection(entries) {
@@ -1777,7 +1927,7 @@
     }
 
     renderPhoneSection(initCfg.entries);
-    if (activeTab === "team") {
+    if (showTeam) {
       subscribeOnlineSwimmerNames(comp.id, (set) => {
         onlineSwimmerSet = set;
         const curEntries = inputTeam.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
@@ -1801,7 +1951,19 @@
     });
 
     inputTeam.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") btnSaveTeam.click();
+      if (e.key === "Enter") { closeTeamDrawer(); btnSaveTeam.click(); }
+      else if (e.key === "Escape") closeTeamDrawer();
+    });
+    // 누르면 아래로 서랍이 열리고, 치는 글자로 걸러진다
+    inputTeam.addEventListener("focus", openTeamDrawer);
+    inputTeam.addEventListener("click", openTeamDrawer);
+    inputTeam.addEventListener("input", openTeamDrawer);
+    // 서랍 안을 누를 때 입력칸 포커스를 잃지 않게 (휴대폰 자판이 내려갔다 올라오지 않게)
+    participatingTeamsWrap?.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
+    document.addEventListener("pointerdown", (e) => {
+      if (!participatingTeamsWrap?.classList.contains("is-open")) return;
+      if (e.target.closest("#participatingTeamsWrap") || e.target === inputTeam) return;
+      closeTeamDrawer();
     });
 
     phoneSection.addEventListener("change", (e) => {

@@ -3,8 +3,8 @@
 // 대회 당일 실시간 경기 순서, 시간 추론, 로컬 우선(Offline-First) & 스마트 병합 서비스
 // ==========================================================================
 
-import { getRacesData, getBracketMeta } from "./races-data.js?v=20261220v39";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v39";
+import { getRacesData, getBracketMeta } from "./races-data.js?v=20261220v52";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v52";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -200,6 +200,29 @@ function announceLiveSyncError(division, err) {
   } catch (e) {
     console.warn("[LiveSync] 오류 알림 실패:", e);
   }
+}
+
+// 다른 기기가 경기 번호·상태를 바꾼 것을 받았을 때 화면에 알린다 (window 'swimmers:live-remote-change' 이벤트)
+const lastAnnouncedAction = {};
+function announceRemoteChange(division, localData, remoteData) {
+  try {
+    const la = remoteData && remoteData.last_action;
+    if (!la || la.device_id === getDeviceId()) return;
+    const key = `${la.device_id}|${la.at}`;
+    if (lastAnnouncedAction[division] === key) return;
+    const first = lastAnnouncedAction[division] === undefined;
+    lastAnnouncedAction[division] = key;
+    const prevIdx = Number(localData && localData.current_race_index) || 0;
+    const detail = {
+      division, lastAction: la, who: describeLastAction(la),
+      fromRaceIndex: prevIdx, toRaceIndex: Number(remoteData.current_race_index) || 0,
+      status: remoteData.status, initial: first
+    };
+    const targets = new Set([window]);
+    try { if (window.top) targets.add(window.top); } catch (e) {}
+    targets.forEach(w => { try { w.dispatchEvent(new CustomEvent('swimmers:live-remote-change', { detail })); } catch (e) {} });
+    logLiveSync(`[LiveSync] 다른 기기 변경 ← ${detail.who}`, { from: prevIdx, to: detail.toRaceIndex, action: la.action, at: la.at });
+  } catch (e) {}
 }
 
 function notifyStatusListeners(division, statusObj) {
@@ -655,6 +678,17 @@ export function mergeLiveStatuses(remoteData, localData, division = 'adult') {
 // 🔁 백그라운드 자동 재시도 동기화 큐 (Non-blocking Retry Sync Queue)
 // ──────────────────────────────────────────────────────────────────────────
 
+// 미전송 조작이 오래됐고(30초+) 그 뒤 다른 기기가 서버를 바꿨으면 → 내 예전 조작은 버리고 서버를 따른다
+const STALE_PENDING_MS = 30000;
+function isStalePendingVsRemote(local, remote) {
+  if (!local || !local.pending_sync || !remote) return false;
+  const lt = local.updated_at ? new Date(local.updated_at).getTime() : 0;
+  const rt = remote.updated_at ? new Date(remote.updated_at).getTime() : 0;
+  if (!(Date.now() - lt > STALE_PENDING_MS) || !(rt > lt)) return false;
+  const rla = remote.last_action;
+  return !rla || rla.device_id !== getDeviceId();
+}
+
 export function scheduleBackgroundSync(division = 'adult', delayMs = 0) {
   if (isVirtualSoloMode()) {
     logLiveSync(`[LiveSync] SEND SKIPPED (가상 단독모드)`, { division });
@@ -715,6 +749,27 @@ async function runBackgroundSync(division = 'adult') {
       console.warn(`[LiveSync] getDoc delayed (${division}):`, readErr.message || readErr);
     }
 
+    // 이미 서버에 들어간 내 조작이면 다시 쓰지 않는다
+    //   (예전: 저장은 됐는데 '완료' 응답이 4.5초 안에 안 오면 실패로 보고 3.5초 뒤 또 저장 → 8초마다 같은 내용을 계속 다시 씀.
+    //    그동안 이 기기의 예전 상태가 우선이라 다른 기기가 넘긴 경기 번호를 되돌릴 수도 있었다)
+    const latestNow = readLocalCache(division) || localBefore;
+    if (remoteData && remoteData.local_action_id && remoteData.local_action_id === latestNow.local_action_id) {
+      const synced = { ...latestNow, ...remoteData, pending_sync: false, has_unmerged_interpolation: false };
+      writeLocalCache(division, synced);
+      notifyStatusListeners(division, synced);
+      logLiveSync(`[LiveSync] SEND SKIP (이미 서버에 반영됨) → ${colName}/${docId}`, { raceIdx: synced.current_race_index });
+      return;
+    }
+    if (remoteData && isStalePendingVsRemote(latestNow, remoteData)) {
+      const adopted = { ...remoteData, pending_sync: false, has_unmerged_interpolation: false };
+      writeLocalCache(division, adopted);
+      notifyStatusListeners(division, adopted);
+      logLiveSync(`[LiveSync] SEND DROP (오래된 미전송 조작 · 다른 기기가 그 뒤에 바꿈) → ${colName}/${docId}`, {
+        localRaceIdx: latestNow.current_race_index, remoteRaceIdx: remoteData.current_race_index
+      });
+      return;
+    }
+
     // 만약 브라우저를 처음 켜서 아직 DB의 이전 경기 기록을 한 번도 못 가져왔는데 중간 조를 눌러 보간된 데이터가 있다면,
     // 서버의 이전 기록을 덮어쓰지 않도록 getDoc이 성공할 때까지 재시도 대기
     const latestLocal = readLocalCache(division) || localBefore;
@@ -735,8 +790,11 @@ async function runBackgroundSync(division = 'adult') {
       updated_at: new Date().toISOString()
     }));
 
-    // 3. Firestore에 병합본 저장 시도
-    await withTimeout(setDoc(docRef, syncedPayload, { merge: true }), 4500);
+    // 내 조작이면 '누가·무엇으로'도 함께 (병합 과정에서 빠지지 않게)
+    if (latestLocal.last_action) syncedPayload.last_action = JSON.parse(JSON.stringify(latestLocal.last_action));
+
+    // 3. Firestore에 병합본 저장 시도 (휴대폰 망이 느릴 때 4.5초는 짧아 저장됐는데도 실패로 보는 일이 잦았다 → 12초)
+    await withTimeout(setDoc(docRef, syncedPayload, { merge: true }), 12000);
     logLiveSync(`[LiveSync] SEND OK → ${colName}/${docId}`, {
       raceIdx: syncedPayload.current_race_index,
       status: syncedPayload.status,
@@ -813,9 +871,15 @@ export function subscribeLiveStatus(division, callback) {
           });
           // 로컬에 미전송 조작(pending_sync)이 없으면 서버에서 방금 도착한 remoteData를 권위 상태로 즉시 채택
           // (기기 간 시계 오차로 인해 다른 기기의 순번 업데이트가 무시되는 버그 방지)
-          let merged = (localData && localData.pending_sync)
+          const echoOfMine = Boolean(localData && localData.pending_sync && remoteData.local_action_id
+            && remoteData.local_action_id === localData.local_action_id);
+          const stale = !echoOfMine && isStalePendingVsRemote(localData, remoteData);
+          if (stale) logLiveSync(`[LiveSync] DROP 오래된 미전송 조작 (다른 기기가 그 뒤에 바꿈)`, { localRaceIdx: localData.current_race_index, remoteRaceIdx: remoteData.current_race_index });
+          let merged = (localData && localData.pending_sync && !echoOfMine && !stale)
             ? mergeLiveStatuses(remoteData, localData, division)
-            : mergeLiveStatuses(remoteData, null, division);
+            : { ...mergeLiveStatuses(remoteData, null, division), pending_sync: false };
+          if (echoOfMine) merged.local_action_id = localData.local_action_id;
+          announceRemoteChange(division, localData, remoteData);
           if (!isVirtualModeEnabled() && ACTIVE_COMP_ID === 'geoje-2026' && division === 'student' && (!Array.isArray(merged?.history) || merged.history.length < 232 || merged.status !== 'finished')) {
             merged = getDefaultLiveStatus('student');
           }
@@ -952,14 +1016,54 @@ export async function fetchLiveStatus(division) {
 /**
  * 로컬 캐시에 즉시 저장하고 백그라운드 DB 동기화 큐에 등록
  */
-export async function saveLiveStatus(division, newStatus) {
+// ── 누가·무엇으로 바꿨는지 (다른 기기가 받았을 때 "📡 ○○가 153-4로 넘김" 표시용) ──
+const DEVICE_ID_KEY = 'swimmers_device_id_v1';
+export function getDeviceId() {
+  try {
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) { id = `dev_${Math.random().toString(36).slice(2, 10)}`; localStorage.setItem(DEVICE_ID_KEY, id); }
+    return id;
+  } catch (e) { return 'dev_unknown'; }
+}
+export function getDeviceLabel() {
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  let kind = 'PC';
+  if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1)) kind = '아이패드';
+  else if (/iPhone/i.test(ua)) kind = '아이폰';
+  else if (/Android/i.test(ua)) kind = /Mobile/i.test(ua) ? '안드로이드 폰' : '안드로이드 태블릿';
+  else if (/Windows/i.test(ua)) kind = '윈도 PC';
+  else if (/Macintosh/i.test(ua)) kind = '맥';
+  let who = '';
+  try {
+    who = String(localStorage.getItem(`swimmers_my_name_v1_${ACTIVE_COMP_ID}`) || '').replace(/[<>]/g, '').trim();
+  } catch (e) {}
+  return who ? `${who}의 ${kind}` : kind;
+}
+// 바뀐 방법: buzzer(마이크 부저) · correction(마이크 안내 보정) · mic(마이크) · manual(손으로) · cancel · break · finish 등
+const ACTION_SOURCE_LABEL = { buzzer: '마이크 부저', correction: '마이크 안내 보정', mic: '마이크', manual: '직접 누름' };
+export function describeLastAction(la) {
+  if (!la) return '';
+  return `${la.device || '다른 기기'}${la.source ? `(${ACTION_SOURCE_LABEL[la.source] || la.source})` : ''}`;
+}
+
+export async function saveLiveStatus(division, newStatus, meta = {}) {
   const actionId = `act_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const soloVirtual = isVirtualSoloMode();
+  const nowIso = new Date().toISOString();
   const payload = {
     ...newStatus,
     pending_sync: !soloVirtual,
     local_action_id: actionId,
-    updated_at: new Date().toISOString()
+    last_action: {
+      device_id: getDeviceId(),
+      device: getDeviceLabel(),
+      source: meta.source || 'manual',
+      action: newStatus.last_action_type || '',
+      race_index: Number(newStatus.current_race_index) || 0,
+      status: newStatus.status || '',
+      at: nowIso
+    },
+    updated_at: nowIso
   };
   writeLocalCache(division, payload);
   notifyStatusListeners(division, payload);
@@ -1070,7 +1174,7 @@ export async function startRaceAt(division, targetRaceIndex, fallbackStatus = nu
     updated_at: nowStr
   };
 
-  return saveLiveStatus(division, newStatus);
+  return saveLiveStatus(division, newStatus, { source: (opts && opts.source) || 'manual' });
 }
 
 /**

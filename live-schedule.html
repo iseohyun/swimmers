@@ -20,9 +20,9 @@
   <title>실시간 대회 대진표 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" media="print" onload="this.media='all'">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261220v39">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261220v52">
   <link rel="stylesheet" href="style.css?v=20261129v22">
-  <link rel="stylesheet" href="live-schedule.css?v=20261220v39">
+  <link rel="stylesheet" href="live-schedule.css?v=20261220v52">
   <link rel="stylesheet" href="sidebar.css?v=20261208v2">
   <style>
     html {
@@ -73,6 +73,9 @@
             <button type="button" class="ctrl-icon-btn" id="btnManualRefresh" title="즉시 새로고침"><svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
           </div>
         </div>
+
+        <button type="button" class="ctrl-remote-feed" id="ctrlRemoteFeed" style="display:none;" title="다른 기기가 바꾼 경기 진행 기록 (누르면 최근 기록 펼치기)"></button>
+        <div class="ctrl-remote-list" id="ctrlRemoteList" style="display:none;"></div>
 
         <div class="ctrl-row-search">
           <div class="ctrl-search-box" id="ctrlSearchBox">
@@ -132,6 +135,6 @@
     </div>
   </div>
 
-  <script type="module" src="live-schedule.js?v=20261220v39"></script>
+  <script type="module" src="live-schedule.js?v=20261220v52"></script>
 </body>
 </html>

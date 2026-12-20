@@ -16,7 +16,8 @@ export const RACE_ALERT_DEFAULTS = Object.freeze({
   travelMin: 10,     // 호출지까지 이동시간 (분)
   waitMin: 10,       // 호출지 대기시간 (분) — 호출되기 이만큼 전에 도착
   personal: true,    // 개인 알림 (내 이름)
-  team: true         // 팀 알림 (우리 팀 선수)
+  team: true,        // 팀 알림 (우리 팀 선수)
+  photo: true        // 사진 알림 (트레이스한 선수 경기 바로 앞 경기가 시작되면 "사진 찍을 준비")
 });
 const FIRED_KEY = "swimmers_race_alert_fired_v1";
 const DRAWER_KEY = "swimmers_race_alert_drawer_closed_v1";
@@ -30,6 +31,7 @@ export function getRaceAlertPrefs() {
     p.waitMin = clampInt(p.waitMin, 0, 120, RACE_ALERT_DEFAULTS.waitMin);
     p.personal = Boolean(p.personal);
     p.team = Boolean(p.team);
+    p.photo = p.photo !== false;
     return p;
   } catch (e) {
     return { ...RACE_ALERT_DEFAULTS };
@@ -112,6 +114,80 @@ export function computeRaceAlerts({ races, myName, teamEntries, prefs }) {
   return out;
 }
 
+// ---- 사진 알림 (트레이스한 선수) ----
+//   관람 중 사진 찍어 주기: 트레이스한 선수 경기의 '바로 앞 경기'가 시작되면 알린다 → 그 경기 동안 자리를 잡는다.
+//   내 경기는 내가 헤엄치므로 넣지 않는다. 트레이스 목록은 대진표 검색에서 만든다 (이 기기에만 저장).
+export function getTracedNames(compId) {
+  try {
+    const a = JSON.parse(localStorage.getItem(`swimmers_trace_names_v1_${compId}`) || "[]");
+    return Array.isArray(a) ? a.map(x => String(x || "").trim()).filter(Boolean) : [];
+  } catch (e) { return []; }
+}
+
+/**
+ * @returns [{ id, matchNo, title, who:[{name,lane}], prevMatchNo, alertAt(앞 경기 시작), raceAt, prevStarted }]
+ */
+export function computePhotoAlerts({ races, tracedNames, myName }) {
+  const me = String(myName || "").trim();
+  const traced = new Set((tracedNames || []).map(s => String(s || "").trim()).filter(n => n && n !== me));
+  const list = Array.isArray(races) ? races : [];
+  if (!traced.size) return [];
+  const out = [];
+  list.forEach((race, i) => {
+    if (!race || i === 0 || race.state === "finished" || race.state === "running" || race.state === "paused") return;
+    const lanes = Array.isArray(race.lanes) ? race.lanes : [];
+    const who = [];
+    for (const l of lanes) {
+      const names = [l.name, ...(Array.isArray(l.relaySwimmers) ? l.relaySwimmers : [])].map(s => String(s || "").trim()).filter(Boolean);
+      if (me && names.includes(me)) continue;
+      const hit = names.find(n => traced.has(n));
+      if (hit) who.push({ lane: l.lane, name: hit });
+    }
+    if (!who.length) return;
+    const prev = list[i - 1];
+    const alertAt = toDate(prev && (prev.actual_started_at || prev.estimated_start_time));
+    const raceAt = toDate(race.estimated_start_time);
+    if (!alertAt) return;
+    out.push({
+      id: `photo:${race.race_index}`,
+      matchNo: race.primary_match_no || String(race.race_index),
+      title: race.title || "",
+      who, alertAt, raceAt,
+      prevMatchNo: prev ? (prev.primary_match_no || String(prev.race_index)) : "",
+      prevStarted: Boolean(prev && prev.state && prev.state !== "waiting")
+    });
+  });
+  out.sort((a, b) => a.alertAt - b.alertAt);
+  return out;
+}
+
+export function photoRowHtml(a, now = new Date(), compact = false) {
+  const who = a.who.map(x => `<b>${esc(x.name)}</b>${x.lane ? `(${esc(x.lane)}레인)` : ""}`).join(", ");
+  const ready = a.prevStarted;
+  return `<div class="ra-row" style="display:flex;align-items:center;gap:8px;padding:${compact ? "4px 0" : "9px 2px"};${compact ? "" : "border-bottom:1px solid #f1f5f9;"}font-size:${compact ? "12px" : "13px"};line-height:1.4;">
+    <span style="flex:0 0 auto;min-width:${compact ? "74px" : "92px"};font-weight:900;color:${ready ? "#7c3aed" : "#0f172a"};font-variant-numeric:tabular-nums;">📸 ${fmtHM(a.alertAt)}<span style="display:block;font-size:10.5px;font-weight:700;color:${ready ? "#7c3aed" : "#64748b"};">${ready ? "지금 준비" : fmtUntil(a.alertAt, now)}</span></span>
+    <span style="flex:1 1 auto;min-width:0;overflow:hidden;${compact ? "white-space:nowrap;text-overflow:ellipsis;" : ""}">
+      <span style="background:#ede9fe;color:#6d28d9;border-radius:5px;padding:0 5px;font-size:10.5px;font-weight:800;">사진</span> <b>${esc(a.matchNo)}</b> ${esc(a.title.replace(/ 결승$/, ""))}
+      <span style="display:block;color:#475569;${compact ? "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" : ""}">${who} · 앞 경기 ${esc(a.prevMatchNo)} 시작 때 알림 · 경기 ${fmtHM(a.raceAt)}</span>
+    </span>
+  </div>`;
+}
+
+/** 앞 경기가 시작된 사진 알림을 한 번씩만 울린다 (앞 경기 시작 10분 넘게 지난 것은 울리지 않음) */
+export function firePhotoAlerts(photos, compId, fire, now = new Date()) {
+  const fired = readFired();
+  let changed = false;
+  for (const a of photos) {
+    const key = `${compId}:${a.id}`;
+    if (fired[key] || !a.prevStarted) continue;
+    if (now - a.alertAt > 10 * 60000) continue;
+    fired[key] = now.getTime();
+    changed = true;
+    try { fire(a); } catch (e) {}
+  }
+  if (changed) { try { localStorage.setItem(FIRED_KEY, JSON.stringify(fired)); } catch (e) {} }
+}
+
 export function fmtHM(d) {
   if (!d) return "-";
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -191,6 +267,8 @@ export function createAlertDrawer({ card, miniHost, onOpenSettings }) {
     .ra-drawer-head .ra-t{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .ra-drawer-head button{flex:0 0 auto;white-space:nowrap;border:1px solid #cbd5e1;background:#fff;border-radius:6px;font-size:11px;font-weight:800;color:#334155;padding:2px 7px;cursor:pointer}
     .ra-drawer-list{max-height:132px;overflow-y:auto}
+    .ra-drawer hr.ra-sep{border:0;border-top:1px dashed #cbd5e1;margin:4px 0}
+    .ra-drawer .ra-sub{font-size:11px;font-weight:800;color:#6d28d9;padding-top:2px}
     #raceAlertMiniBtn{position:relative;display:none}
     #raceAlertMiniBtn.is-shown{display:inline-flex}
     #raceAlertMiniBtn .ra-dot{position:absolute;top:-3px;right:-3px;min-width:14px;height:14px;border-radius:7px;background:#f97316;color:#fff;font-size:9.5px;font-weight:900;line-height:14px;text-align:center;padding:0 3px}`;
@@ -215,18 +293,19 @@ export function createAlertDrawer({ card, miniHost, onOpenSettings }) {
   }
 
   let last = [];
+  let lastPhotos = [];
   const setClosed = v => {
     closed = v;
     try { localStorage.setItem(DRAWER_KEY, v ? "1" : "0"); } catch (e) {}
     apply();
   };
   function apply() {
-    const has = last.length > 0;
+    const has = last.length + lastPhotos.length > 0;
     drawer.style.display = has ? "" : "none";
     drawer.classList.toggle("is-closed", closed);
     btn.classList.toggle("is-shown", has && closed);
     const dot = btn.querySelector(".ra-dot");
-    if (dot) dot.textContent = String(Math.min(99, last.length));
+    if (dot) dot.textContent = String(Math.min(99, last.length + lastPhotos.length));
   }
   btn.addEventListener("click", () => setClosed(false));
   drawer.addEventListener("click", e => {
@@ -235,14 +314,21 @@ export function createAlertDrawer({ card, miniHost, onOpenSettings }) {
   });
 
   return {
-    update(alerts, prefs) {
+    update(alerts, prefs, photos = []) {
       last = alerts || [];
+      lastPhotos = photos || [];
       const now = new Date();
-      if (last.length) {
+      if (last.length || lastPhotos.length) {
+        const head = last.length
+          ? `🔔 예상 알림 ${last.length}건 · 호출 ${prefs.callBefore}경기 전 · 대기 ${prefs.waitMin}분 · 이동 ${prefs.travelMin}분`
+          : `📸 사진 알림 ${lastPhotos.length}건`;
+        const photoHtml = lastPhotos.length
+          ? `${last.length ? '<hr class="ra-sep">' : ""}<div class="ra-sub">📸 사진 찍어 주기 · 트레이스 선수 ${lastPhotos.length}건 (앞 경기 시작 때 알림)</div>${lastPhotos.slice(0, 4).map(a => photoRowHtml(a, now, true)).join("")}`
+          : "";
         drawer.innerHTML = `
-          <div class="ra-drawer-head"><span class="ra-t">🔔 예상 알림 ${last.length}건 · 호출 ${prefs.callBefore}경기 전 · 대기 ${prefs.waitMin}분 · 이동 ${prefs.travelMin}분</span>
+          <div class="ra-drawer-head"><span class="ra-t">${head}</span>
             <button type="button" data-ra="settings">설정</button><button type="button" data-ra="close" aria-label="예상 알림 닫기">닫기 ▲</button></div>
-          <div class="ra-drawer-list">${last.slice(0, 6).map(a => alertRowHtml(a, now, true)).join("")}</div>`;
+          <div class="ra-drawer-list">${last.slice(0, 6).map(a => alertRowHtml(a, now, true)).join("")}${photoHtml}</div>`;
       }
       apply();
     }

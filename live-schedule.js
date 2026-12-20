@@ -4,10 +4,10 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261220v39";
-import { showManagedToast } from "./toast-log.js?v=20261220v39";
+import { getRacesData } from "./races-data.js?v=20261220v52";
+import { showManagedToast } from "./toast-log.js?v=20261220v52";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v39";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v52";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -24,7 +24,7 @@ import {
   playAlertBeep,
   showSystemNotification
 } from "./user-team-store.js?v=20261208v2";
-import { getRaceAlertPrefs, computeRaceAlerts, createAlertDrawer, fireDueAlerts, fmtHM, RACE_ALERT_PREFS_KEY } from "./race-alerts.js?v=20261220v39";
+import { getRaceAlertPrefs, computeRaceAlerts, computePhotoAlerts, firePhotoAlerts, createAlertDrawer, fireDueAlerts, fmtHM, RACE_ALERT_PREFS_KEY } from "./race-alerts.js?v=20261220v52";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -57,7 +57,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261220v39";
+} from "./live-service.js?v=20261220v52";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -482,7 +482,7 @@ function updateDataUsageVisibility() {
   if (!loggedIn) { if (dataUsageMonitor) dataUsageMonitor.setVisible(false); return; }
   if (dataUsageMonitor) { dataUsageMonitor.setVisible(true); return; }
   if (dataUsageLoading) return;
-  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v39").then(mod => {
+  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v52").then(mod => {
     dataUsageMonitor = mod.createDataUsageMonitor({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group')   // 작게 표시할 때 아이콘이 들어갈 상단 헤더
@@ -545,7 +545,10 @@ async function startRaceFromUi(raceIdx, opts = {}) {
     }
   }
   const prevIdx = Number(liveStatus?.current_race_index || 0);
-  liveStatus = await startRaceAt(currentDivision, raceIdx, liveStatus, { at: opts.at });
+  liveStatus = await startRaceAt(currentDivision, raceIdx, liveStatus, {
+    at: opts.at,
+    source: opts.source || (opts.reason ? 'mic' : 'manual')   // 다른 기기에 "○○(마이크 부저)가 넘김"으로 보인다
+  });
   updateUI();
   showToast(`[${raceObj.primary_match_no}번] 경기가 시작되었습니다.${opts.reason ? ` (마이크: ${opts.reason})` : ''}`);
 
@@ -576,7 +579,7 @@ function updateAudioAssistVisibility() {
   if (!allowed) { if (audioAssist) audioAssist.setVisible(false); return; }
   if (audioAssist) { audioAssist.setVisible(true); return; }
   if (audioAssistLoading) return;
-  audioAssistLoading = import("./live-audio-assist.js?v=20261220v39").then(mod => {
+  audioAssistLoading = import("./live-audio-assist.js?v=20261220v52").then(mod => {
     audioAssist = mod.createAudioAssist({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group'),   // 작게 표시할 때 마이크 아이콘이 들어갈 상단 헤더
@@ -969,9 +972,16 @@ function updateCallListButtonVisibility() {
 function updateDivisionChip() {
   const chip = document.getElementById('ctrlDivisionChip');
   if (!chip) return;
-  const on = ACTIVE_COMP.singleSequence && divisionView !== 'all' && !isSummaryView;
-  chip.style.display = on ? '' : 'none';
-  if (on) chip.textContent = divisionDisplayLabel(divisionView);
+  // 지금 보기가 '전체'가 아니면 % 앞에 표시: 요약 보기 → "요약", 학생부·일반부만 → 그 이름
+  //   (요약 보기는 부 선택과 상관없이 요약 대상을 모두 보여 주므로 "요약"만 표시)
+  const label = isSummaryView ? '요약'
+    : (ACTIVE_COMP.singleSequence && divisionView !== 'all') ? divisionDisplayLabel(divisionView) : '';
+  chip.style.display = label ? '' : 'none';
+  chip.textContent = label;
+  chip.classList.toggle('is-summary', isSummaryView);
+  chip.title = isSummaryView
+    ? '요약 보기 중입니다 (우리 팀·내 경기·트레이스 + 이전 1경기~다음 2경기). 누르면 전체 대진표로 바꿀 수 있는 곳을 알려 드립니다.'
+    : '학생부·일반부 중 하나만 보는 중입니다. 누르면 위로 올라가 바꿀 수 있는 곳을 알려 드립니다.';
 }
 
 // 대회가 끝나면(진행 상태가 '종료'로 바뀌는 순간) 마이크 자동 진행과 데이터 사용량 측정을 끄고 알린다.
@@ -1001,7 +1011,7 @@ function updateRaceAlerts(schedule, now) {
         card: elLiveControllerCard,
         miniHost: document.querySelector('.ctrl-sync-group'),
         onOpenSettings: () => {
-          const h = `#/${ACTIVE_COMP_ID}/settings-permissions`;
+          const h = `#/${ACTIVE_COMP_ID}/settings-contacts`;   // 예상 알림 시각은 팀 설정에 있다
           try { if (window.top && window.top !== window) window.top.location.hash = h; } catch (e) {}
         }
       });
@@ -1013,7 +1023,17 @@ function updateRaceAlerts(schedule, now) {
       teamEntries: ACTIVE_OUR_ENTRIES,
       prefs
     });
-    raceAlertDrawer.update(alerts, prefs);
+    const photos = prefs.photo
+      ? computePhotoAlerts({ races: schedule.races, tracedNames: getTraceNames(), myName: getMySwimmerName(ACTIVE_COMP_ID) })
+      : [];
+    raceAlertDrawer.update(alerts, prefs, photos);
+    firePhotoAlerts(photos, ACTIVE_COMP_ID, (a) => {
+      const who = a.who.map(x => `${x.name}${x.lane ? `(${x.lane}레인)` : ''}`).join(', ');
+      const msg = `${a.prevMatchNo}번 경기 시작 — 다음 ${a.matchNo}번에 ${who} 출전. 사진 찍을 준비하세요`;
+      try { playAlertBeep(); } catch (e) {}
+      try { showSystemNotification('[Swimmers] 📸 사진 알림', { body: msg, tag: `photo-alert-${a.id}` }); } catch (e) {}
+      showToast(`📸 ${msg}`);
+    }, now);
     fireDueAlerts(alerts, ACTIVE_COMP_ID, (a) => {
       const who = [...a.mine, ...a.team].map(x => x.name).slice(0, 3).join(', ');
       const msg = `${a.matchNo}번 경기 호출 ${fmtHM(a.callAt)} 예상 — 지금 호출지로 출발하세요 (${who})`;
@@ -1043,6 +1063,56 @@ function updateUI() {
   renderRacesList(calculatedSchedule.races, calculatedSchedule.breaks || []);
   animateRaceAdvance();
 }
+
+// ── 다른 기기에서 온 경기 진행 피드백 (운영진 화면) ──
+//   live-service 가 서버에서 받은 변경 중 '다른 기기'가 한 것을 'swimmers:live-remote-change' 로 알려 준다.
+//   상단 패널 아래 한 줄: "📡 정서현의 안드로이드 폰(마이크 부저) → 153-4 시작 · 12초 전". 누르면 최근 10개.
+const remoteFeed = [];
+function remoteActionText(d) {
+  const la = d.lastAction || {};
+  const race = currentRaces.find(r => r.race_index === d.toRaceIndex);
+  const no = race ? race.primary_match_no : (d.toRaceIndex || '');
+  const verb = { advance: '시작', cancel: '시작 취소', reset: '초기화', break: '휴게', break_cancel: '휴게 취소', break_schedule: '휴게 예약', finish: '대회 종료' }[la.action] || (la.action || '변경');
+  if (la.action === 'advance' || la.action === 'cancel') return `${no}번 ${verb}`;
+  if (d.status === 'finished') return '대회 종료';
+  return `${verb}${no ? ` (${no}번)` : ''}`;
+}
+function agoText(iso) {
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (s < 60) return `${s}초 전`;
+  if (s < 3600) return `${Math.floor(s / 60)}분 전`;
+  return new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+function renderRemoteFeed() {
+  const el = document.getElementById('ctrlRemoteFeed');
+  const list = document.getElementById('ctrlRemoteList');
+  if (!el) return;
+  const show = remoteFeed.length && canControlLive();
+  el.style.display = show ? '' : 'none';
+  if (!show) { if (list) list.style.display = 'none'; return; }
+  const d = remoteFeed[0];
+  el.innerHTML = `<span class="crf-ic" aria-hidden="true">📡</span><span class="crf-t">${escapeHtml(d.who)} → ${escapeHtml(remoteActionText(d))}</span><span class="crf-ago">${agoText(d.lastAction.at)}</span>`;
+  el.classList.toggle('is-fresh', Date.now() - new Date(d.lastAction.at).getTime() < 15000);
+  if (list && list.style.display !== 'none') {
+    list.innerHTML = remoteFeed.map(x => `<div class="crl-row"><span class="crl-time">${new Date(x.lastAction.at).toLocaleTimeString('ko-KR', { hour12: false })}</span><span>${escapeHtml(x.who)} → ${escapeHtml(remoteActionText(x))}</span></div>`).join('');
+  }
+}
+window.addEventListener('swimmers:live-remote-change', (e) => {
+  const d = e.detail || {};
+  if (!d.lastAction || remoteFeed.some(x => x.lastAction.at === d.lastAction.at && x.lastAction.device_id === d.lastAction.device_id)) return;
+  remoteFeed.unshift(d);
+  remoteFeed.length = Math.min(remoteFeed.length, 10);
+  renderRemoteFeed();
+  try { audioAssist && typeof audioAssist.noteRemote === 'function' && audioAssist.noteRemote(d); } catch (err) {}
+});
+setInterval(renderRemoteFeed, 10000);
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#ctrlRemoteFeed')) return;
+  const list = document.getElementById('ctrlRemoteList');
+  if (!list) return;
+  list.style.display = list.style.display === 'none' ? '' : 'none';
+  renderRemoteFeed();
+});
 
 // ── 다음 경기로 넘어갈 때 애니메이션 ──
 //   진행 중 경기 번호가 바뀌면(처음 그릴 때 제외): 새 진행 카드가 빛나며 떠오르고, 방금 끝난 카드는 접히듯 흐려지고,
@@ -2346,6 +2416,13 @@ function bindEvents() {
   if (elRacesContainer) {
     // 헤더의 '학생부'/'일반부' 표시: 누르면 목록 맨 위 부 선택 띠로 올라가 깜빡이고 바꾸는 법을 알려 준다
     document.getElementById('ctrlDivisionChip')?.addEventListener('click', () => {
+      if (isSummaryView) {
+        // 요약 보기: [요약] 단추를 깜빡여 끄는 곳을 알려 준다
+        const b = elBtnToggleSummary;
+        if (b) { b.classList.remove('is-guide'); void b.offsetWidth; b.classList.add('is-guide'); setTimeout(() => b.classList.remove('is-guide'), 2000); }
+        showToast('지금 요약 보기입니다. [요약] 단추를 다시 누르거나 목록 위 [전체 보기]를 누르면 모든 경기가 보입니다.');
+        return;
+      }
       const bar = elRacesContainer.querySelector('.division-filter-bar');
       if (!bar) return;
       const top = bar.getBoundingClientRect().top + window.scrollY - (elLiveControllerCard ? elLiveControllerCard.offsetHeight + 16 : 0);

@@ -9,16 +9,39 @@
 //      노트북에서 node server.js 로 연 화면만: /__lab/clip → recordings/live-clips/<대회>/<날짜>/ 에 wav+json
 //      (온라인 사이트로 열었으면 저장하지 않는다 — 녹음은 이 노트북에만 둔다)
 //   저장한 녹음은 tools/audio-lab/label.html 에서 부저·음성·안내 구간을 사람이 고쳐 정답지로 만든다.
+//
+// 어느 지문으로 감지하나 (3단계):
+//   1) 기본: 학습도 공유도 없으면 buzzer-default.js 의 예시(부산·경남 부저 890+1020Hz)로 바로 감지한다
+//      (tools/audio-lab/buzzer_cross.mjs: 부산 지문 → 경남 부저 87% · 같은 대회 안 학습 83%와 비슷)
+//   2) 공유: 어느 기기에서 이 대회 부저 예시가 5개 이상 쌓이면 Firestore(competition_live_status/buzzer_model_<대회>)에 올리고,
+//      다른 기기는 마이크를 켤 때(그 뒤 10분마다) 받아 쓴다
+//   3) 수동: [방금 소리가 부저]로 이 기기에서 가르친 예시 — 5개 이상이면 공유본보다 우선, 그 전에는 기본·공유 예시에 섞어 쓴다
 // ==========================================================================
-import { exampleFromFrames, buildModel, createModelDetector, describeModel, BZM } from "./buzzer-model.js?v=20261220v39";
+import { exampleFromFrames, buildModel, createModelDetector, describeModel, BZM } from "./buzzer-model.js?v=20261220v52";
+import { DEFAULT_BUZZER_EXAMPLES } from "./buzzer-default.js?v=20261220v52";
 
 export const TEACH = {
   WINDOW_MS: 6500,         // 누르기 전 몇 초에서 부저를 찾나
   MIN_EXAMPLES: 5,         // 지문으로 판정을 시작하는 예시 수 (부산: 3개는 예시에 따라 헛감지가 크게 튐, 5개부터 안정)
   CLIP_BEFORE_SEC: 45, CLIP_AFTER_SEC: 3,
   SAVE_DELAY_MS: 4000,     // 누른 뒤 이만큼 기다렸다 저장 (부저 뒤 소리 · 넘긴 경기 반영)
-  LOCAL_SINK: "/__lab/clip"
+  LOCAL_SINK: "/__lab/clip",
+  SHARE_REFRESH_MS: 10 * 60 * 1000   // 다른 기기 공유본 다시 받기
 };
+/**
+ * 예시를 이 기기의 주파수 칸에 맞춘다. 칸 너비는 표본 빈도에 따라 다르다 (48kHz: 11.72Hz, 44.1kHz: 10.77Hz)
+ * — 기본·공유 예시가 다른 기기에서 만들어졌을 수 있다. 칸 j 의 주파수 = (plo + j) × binHz
+ */
+export function rebinExample(e, g) {
+  if (!g || (e.n === g.n && e.plo === g.plo && Math.abs(e.binHz - g.binHz) < 1e-6)) return e;
+  const at = (arr, x) => { const i = Math.floor(x), f = x - i; if (i < 0 || i + 1 >= arr.length) return 0; return arr[i] * (1 - f) + arr[i + 1] * f; };
+  const s = new Array(g.n), lv = new Array(g.n);
+  for (let j = 0; j < g.n; j++) { const x = (g.plo + j) * g.binHz / e.binHz - e.plo; s[j] = at(e.s, x); lv[j] = at(e.lv || [], x); }
+  return { ...e, s, lv, n: g.n, plo: g.plo, binHz: g.binHz };
+}
+const SOURCE_LABEL = { own: "이 기기에서 학습", shared: "다른 기기에서 학습", default: "기본(부산·경남 부저)" };
+/** 예시를 공유용으로 줄인다 (숫자 소수 3자리, 시각 정보 뺌) */
+const slim = e => ({ s: e.s.map(x => Math.round(x * 1000) / 1000), lv: (e.lv || []).map(x => Math.round(x * 10) / 10), dur: e.dur, hz: e.hz, plo: e.plo, n: e.n, binHz: e.binHz, kind: e.kind || "learn" });
 
 function muLaw(int16) {
   const out = new Uint8Array(int16.length);
@@ -40,7 +63,9 @@ function b64(u8) {
 }
 /**
  * @param o compId, recent(ms) → createBuzzerDetector 프레임들, getClip(atMs, beforeSec, afterSec) → Int16Array(16kHz),
- *          sampleRate, label() → 정답 라벨 객체, log(msg, kind), dbg(type, data)
+ *          sampleRate, label() → 정답 라벨 객체, log(msg, kind), dbg(type, data),
+ *          shareGet() → {examples, device, updated_at} | null, sharePut(data) (Firestore — 없으면 공유 안 함), onChange(),
+ *          grid() → 이 기기의 주파수 칸 {binHz, plo, n}
  */
 // 놓친 부저 다시 훑기: 지문 문턱을 3dB 낮추고, 최소 길이를 0.85배로 (경남 12-20 녹음에 함성을 섞어 시험: 묻힌 부저 20→25 · 13→24 · 4→21개 회복)
 export const RESCAN = { KEEP_MS: 60000, LOOSEN_DB: 3, DMIN_SHARE: 0.85 };
@@ -49,15 +74,63 @@ export function createBuzzerTeacher(o) {
   const key = `swimmers_buzzer_examples_${o.compId}`;
   let examples = [];
   try { examples = JSON.parse(localStorage.getItem(key) || "[]").filter(e => e && e.s); } catch (e) { examples = []; }
-  let model = null, det = null;
+  let model = null, det = null, source = "default";
   const frames = [];   // [h, frameSec] 최근 60초 (다시 훑기용)
   const save = () => { try { localStorage.setItem(key, JSON.stringify(examples)); } catch (e) {} };
+  // 다른 기기에서 받은 공유본 (받아 둔 것을 새로고침 뒤에도 쓴다)
+  const sharedKey = `swimmers_buzzer_shared_${o.compId}`;
+  const deviceKey = "swimmers_device_id";
+  let device = null;
+  try { device = localStorage.getItem(deviceKey); if (!device) { device = Math.random().toString(36).slice(2, 10); localStorage.setItem(deviceKey, device); } } catch (e) { device = "x" + Math.random().toString(36).slice(2, 8); }
+  let shared = null;   // { examples, device, updated_at }
+  try { shared = JSON.parse(localStorage.getItem(sharedKey) || "null"); } catch (e) { shared = null; }
+  if (!shared || !Array.isArray(shared.examples)) shared = null;
+  let lastFetch = 0, lastPut = 0;
+  const rejectedKey = `swimmers_buzzer_shared_rejected_${o.compId}`;
+  let rejected = null;
+  try { rejected = localStorage.getItem(rejectedKey); } catch (e) {}
 
   function rebuild() {
-    model = buildModel(examples);
+    const own = examples, sh = shared && shared.examples.length >= TEACH.MIN_EXAMPLES ? shared.examples : null;
+    let use;
+    if (own.length >= TEACH.MIN_EXAMPLES) { source = "own"; use = own; }
+    else if (sh) { source = "shared"; use = sh.concat(own); }
+    else { source = "default"; use = DEFAULT_BUZZER_EXAMPLES.concat(own); }
+    const g = o.grid ? o.grid() : null;   // 이 기기의 주파수 칸 {binHz, plo, n}
+    model = buildModel(use.slice(-BZM.MAX_EXAMPLES).map(e => rebinExample(e, g)));
     det = model && model.examples >= TEACH.MIN_EXAMPLES ? createModelDetector(model, { onDebug: ev => o.dbg && o.dbg("model-tone-end", ev) }) : null;
+    o.onChange && o.onChange();
   }
   rebuild();
+
+  /** 다른 기기 공유본 받기 (마이크 켤 때 · 10분마다). 이 기기 학습이 5개 이상이면 받아도 쓰지 않는다 */
+  async function fetchShared(force = false) {
+    if (!o.shareGet || (!force && Date.now() - lastFetch < TEACH.SHARE_REFRESH_MS)) return;
+    lastFetch = Date.now();
+    let d = null;
+    try { d = await o.shareGet(); } catch (e) { o.dbg && o.dbg("share-get-fail", { error: String(e.message || e) }); return; }
+    if (!d || !Array.isArray(d.examples) || d.examples.length < TEACH.MIN_EXAMPLES || d.device === device) return;
+    if (rejected && rejected === d.updated_at) return;   // 사람이 버린 공유본 (더 새로 올라오면 다시 받는다)
+    const ex = d.examples.filter(e => e && Array.isArray(e.s));
+    if (ex.length < TEACH.MIN_EXAMPLES) return;
+    const isNew = !shared || shared.updated_at !== d.updated_at;
+    shared = { examples: ex, device: d.device, updated_at: d.updated_at };
+    try { localStorage.setItem(sharedKey, JSON.stringify(shared)); } catch (e) {}
+    const was = source;
+    rebuild();
+    if (isNew && source === "shared") o.log(`다른 기기에서 학습한 부저를 받았습니다 (예시 ${ex.length}개 · ${describeModel(model)})${was === "default" ? " — 기본 부저 대신 이것으로 감지합니다" : ""}.`, "ok");
+    else if (isNew) o.dbg && o.dbg("share-got", { count: ex.length, used: false, source });
+  }
+  /** 이 기기 학습이 5개 이상이면 올린다 (다른 기기가 쓰게) */
+  async function putShared() {
+    if (!o.sharePut || examples.length < TEACH.MIN_EXAMPLES) return;
+    if (Date.now() - lastPut < 5000) return;
+    lastPut = Date.now();
+    try {
+      await o.sharePut({ examples: examples.slice(-BZM.MAX_EXAMPLES).map(slim), device, count: examples.length, model: describeModel(model), updated_at: new Date().toISOString() });
+      o.log(`이 기기에서 학습한 부저(예시 ${Math.min(examples.length, BZM.MAX_EXAMPLES)}개)를 이 대회의 다른 기기와 공유했습니다.`, "info");
+    } catch (e) { o.log(`부저 공유 실패: ${e.message || e}`, "warn"); }
+  }
 
   /** 사람이 부저를 알렸을 때. kind: "learn"([방금 소리가 부저]) | "mark"([🔔 부저 울림 표시]) */
   function teach(pressedAt, kind) {
@@ -73,10 +146,11 @@ export function createBuzzerTeacher(o) {
       const before = model ? describeModel(model) : null;
       rebuild();
       found = { at: ex.at, hz: ex.hz, dur: ex.dur };
-      const state = det ? `지문으로 감지 중: ${describeModel(model)}`
-        : `예시 ${examples.length}개 — ${TEACH.MIN_EXAMPLES}개부터 지문으로 감지합니다${model ? ` (지금 지문 ${describeModel(model)})` : ""}`;
+      const state = source === "own" ? `이 기기 지문으로 감지 중: ${describeModel(model)}`
+        : `이 기기 예시 ${examples.length}개 — ${TEACH.MIN_EXAMPLES}개부터 이 기기 지문만 씁니다 (지금은 ${SOURCE_LABEL[source]} 예시에 섞어 ${describeModel(model)})`;
       o.log(`부저 예시 추가: ${Math.round(ex.hz)}Hz · ${ex.dur}초 (누르기 ${((pressedAt - ex.at) / 1000).toFixed(1)}초 전) · ${state}${before && det && before !== describeModel(model) ? ` · 이전 ${before}` : ""}`, "ok");
       o.dbg && o.dbg("teach", { kind, example: { hz: ex.hz, dur: ex.dur, at: ex.at }, model });
+      putShared();
     }
     const atMs = found ? found.at : pressedAt - 1500;
     setTimeout(() => archive(atMs, pressedAt, kind, found).catch(e => o.log(`녹음 저장 실패: ${e.message || e}`, "error")), TEACH.SAVE_DELAY_MS);
@@ -138,12 +212,25 @@ export function createBuzzerTeacher(o) {
       return best;
     },
     mark(atMs) { if (det) det.mark(atMs); },
+    fetchShared,
+    /** 마이크를 켠 뒤(표본 빈도가 정해진 뒤) 지문을 이 기기 칸에 맞춰 다시 만든다 */
+    refresh() { rebuild(); },
     get active() { return Boolean(det); },
     get model() { return model; },
     get count() { return examples.length; },
+    /** "own" | "shared" | "default" */
+    get source() { return source; },
+    get sourceLabel() { return SOURCE_LABEL[source]; },
+    get sharedCount() { return shared ? shared.examples.length : 0; },
     describe() { return model ? describeModel(model) : "지문 없음"; },
     /** 마지막 예시 빼기 (잘못 누름) */
     dropLast() { examples.pop(); save(); rebuild(); },
-    forget() { examples = []; save(); rebuild(); }
+    /** 이 기기 학습만 지운다 (공유본·기본은 남음) */
+    forget() { examples = []; save(); rebuild(); },
+    /** 받아 둔 공유본도 버린다 (공유본이 이 대회 부저와 안 맞을 때) */
+    forgetShared() {
+      if (shared) { rejected = shared.updated_at; try { localStorage.setItem(rejectedKey, rejected || ""); } catch (e) {} }
+      shared = null; try { localStorage.removeItem(sharedKey); } catch (e) {} rebuild();
+    }
   };
 }
