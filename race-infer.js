@@ -11,7 +11,7 @@
 // 3) 고르기: 점수 = 안내 비슷함 + 번호·조 + 건너뛰기 비용(건너뛸수록 감점, 시간이 그만큼 지났으면 덜 감점).
 //    1등이 2등보다 충분히 앞설 때만 그 경기, 아니면 다음 경기(순서대로).
 // ==========================================================================
-import { parseAnnouncements, raceFeatures } from "./live-audio-assist.js?v=20261220v52";
+import { parseAnnouncements, raceFeatures } from "./live-audio-assist.js?v=20261220v54";
 
 export const INFER = {
   MAX_AHEAD: 8,               // 한 번에 최대 몇 경기까지 건너뛰나 (시간이 허락해도)
@@ -331,9 +331,9 @@ export function inferRace(o) {
   if (!best || !evidence) {
     // 안내가 없으면 시간으로만: 다음 경기부터 갈 수 있는 끝까지 중 '건너뛰기 비용 + 시간 맞음'이 가장 좋은 경기
     // 하한(최소한 여기까지는 왔다)부터 센다
-    // 다 들었는데 부저가 없었다면 안내 목소리 횟수가 유일한 근거 → 그 경기까지의 건너뛰기 감점을 지운다
-    const annLift = s => (fullyHeard && s.ann ? (s.index - floor) * INFER.NOTEXT_SKIP_COST : 0);
-    const byTime = scores.filter(s => s.index >= floor).map(s => ({ ...s, base: s.time - (s.index - floor) * INFER.NOTEXT_SKIP_COST + (s.ann || 0) + annLift(s) })).sort((a, b) => b.base - a.base)[0];
+    // (12-20 16:55 경남 167-1 → 168-1 오판: '다 들었는데 부저 없음 + 안내 목소리 2번'에 건너뛰기 감점을 지웠더니 경기 중 함성 한 번에 1경기 건너뜀
+    //  → 다 들었으면 부저를 놓쳤을 가능성이 오히려 낮다. 목소리 횟수 가산은 예전처럼 건너뛰기 감점보다 작게 둔다)
+    const byTime = scores.filter(s => s.index >= floor).map(s => ({ ...s, base: s.time - (s.index - floor) * INFER.NOTEXT_SKIP_COST + (fullyHeard ? 0 : (s.ann || 0)) })).sort((a, b) => b.base - a.base)[0];
     const pick = byTime ? byTime.index : floor;
     return { ...res, index: pick, confident: false, why: pick > next
       ? `안내 글 없음 · 지난 ${Math.round(elapsed)}초${annCount >= 2 ? ` · 안내 목소리 ${annCount}번` : ""}${floorTxt} → ${pick - next}경기 건너뜀` : "안내 못 찾음 (순서대로)" };

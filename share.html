@@ -8,7 +8,7 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261220v52">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261220v54">
   <link rel="stylesheet" href="style.css?v=20261129v22">
   <link rel="stylesheet" href="sidebar.css?v=20261208v2">
   <style>
@@ -594,12 +594,12 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v52";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v54";
     import { getDisplayPrefs, setDisplayPref, DISPLAY_PREF_DEFAULTS } from "./display-prefs.js?v=20261218v3";
-    import { getRacesData } from "./races-data.js?v=20261220v52";
-    import { showManagedToast, readToastLog, clearToastLog } from "./toast-log.js?v=20261220v52";
-    import { getRaceAlertPrefs, saveRaceAlertPrefs, computeRaceAlerts, alertRowHtml, computePhotoAlerts, photoRowHtml, getTracedNames, RACE_ALERT_DEFAULTS } from "./race-alerts.js?v=20261220v52";
-    import { getInitialLiveStatus, subscribeLiveStatus, calculateScheduleEstimates } from "./live-service.js?v=20261220v52";
+    import { getRacesData } from "./races-data.js?v=20261220v54";
+    import { showManagedToast, readToastLog, clearToastLog } from "./toast-log.js?v=20261220v54";
+    import { getRaceAlertPrefs, saveRaceAlertPrefs, computeRaceAlerts, alertRowHtml, computePhotoAlerts, photoRowHtml, getTracedNames, RACE_ALERT_DEFAULTS } from "./race-alerts.js?v=20261220v54";
+    import { getInitialLiveStatus, subscribeLiveStatus, calculateScheduleEstimates } from "./live-service.js?v=20261220v54";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -1876,6 +1876,9 @@
       }
       renderParticipatingTeamChips(saved.entries);
       renderPhoneSection(saved.entries);
+      // 고르면 서랍을 닫는다 (더 고르려면 입력칸을 다시 누르면 열린다)
+      closeTeamDrawer();
+      try { inputTeam.blur(); } catch (err) {}
       const pfx = loggedInUserRef ? `${getLoginProviderLabel(loggedInUserRef)} 계정에 ` : "";
       showToast(noneBtn ? `${pfx}우리팀 설정을 비웠습니다 (팀 없음).` : `${pfx}우리팀 설정이 '${saved.rawInput || "비어있음"}'으로 저장되었습니다.`);
     });

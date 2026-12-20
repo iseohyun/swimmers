@@ -8,9 +8,9 @@
 // 한 줄 순서 대회(singleSequence, 경남)는 이 화면이 아니라 live-schedule.html?div=all 을 쓴다 (sidebar.js 'bracket').
 // 의존: competitions.js, races-data.js, live-service.js, user-team-store.js, display-prefs.js
 // ==========================================================================
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v52";
-import { getRacesData } from "./races-data.js?v=20261220v52";
-import { subscribeLiveStatus } from "./live-service.js?v=20261220v52";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v54";
+import { getRacesData } from "./races-data.js?v=20261220v54";
+import { subscribeLiveStatus } from "./live-service.js?v=20261220v54";
 import { getUserTeamConfig, isIndividualTeam } from "./user-team-store.js?v=20261208v2";
 import { shortenFullTitle, displayTeamName } from "./display-prefs.js?v=20261218v3";
 
