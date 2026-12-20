@@ -2075,3 +2075,52 @@ body.hide-function-icons #btnManualRefresh {
   color: #5b21b6;
   font-weight: 900;
 }
+
+/* ── 다음 경기로 넘어갈 때 ── */
+.race-card.is-just-started {
+  animation: raceStartIn 0.55s cubic-bezier(.2,.8,.2,1.15), raceStartGlow 1.2s ease-out 0.35s 2;
+  position: relative;
+  z-index: 1;
+}
+@keyframes raceStartIn {
+  0% { transform: translateY(14px) scale(0.97); opacity: 0.4; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes raceStartGlow {
+  0% { box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.55), 0 3px 12px rgba(2, 132, 199, 0.18); }
+  100% { box-shadow: 0 0 0 14px rgba(2, 132, 199, 0), 0 3px 12px rgba(2, 132, 199, 0.18); }
+}
+.race-card.is-just-finished {
+  animation: raceFinishOut 1.1s ease-out;
+}
+@keyframes raceFinishOut {
+  0% { opacity: 1; background: #f0f9ff; transform: scale(1); }
+  35% { transform: scale(0.985); }
+  100% { opacity: 0.78; background: #f8fafc; transform: none; }
+}
+.race-card.is-just-reverted {
+  animation: raceRevert 0.8s ease-in-out;
+}
+@keyframes raceRevert {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+.ctrl-current-event.is-advance-in {
+  animation: ctrlEventIn 0.6s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes ctrlEventIn {
+  0% { transform: translateY(70%); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+.ctrl-current-no.is-advance-pulse {
+  animation: ctrlNoPulse 0.85s ease-out;
+}
+@keyframes ctrlNoPulse {
+  0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.8); }
+  100% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .race-card.is-just-started, .race-card.is-just-finished, .race-card.is-just-reverted,
+  .ctrl-current-event.is-advance-in, .ctrl-current-no.is-advance-pulse { animation: none; }
+}

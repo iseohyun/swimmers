@@ -4,10 +4,10 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261220v37";
-import { showManagedToast } from "./toast-log.js?v=20261220v37";
+import { getRacesData } from "./races-data.js?v=20261220v39";
+import { showManagedToast } from "./toast-log.js?v=20261220v39";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v37";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v39";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -24,7 +24,7 @@ import {
   playAlertBeep,
   showSystemNotification
 } from "./user-team-store.js?v=20261208v2";
-import { getRaceAlertPrefs, computeRaceAlerts, createAlertDrawer, fireDueAlerts, fmtHM, RACE_ALERT_PREFS_KEY } from "./race-alerts.js?v=20261220v37";
+import { getRaceAlertPrefs, computeRaceAlerts, createAlertDrawer, fireDueAlerts, fmtHM, RACE_ALERT_PREFS_KEY } from "./race-alerts.js?v=20261220v39";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -57,7 +57,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261220v37";
+} from "./live-service.js?v=20261220v39";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -482,7 +482,7 @@ function updateDataUsageVisibility() {
   if (!loggedIn) { if (dataUsageMonitor) dataUsageMonitor.setVisible(false); return; }
   if (dataUsageMonitor) { dataUsageMonitor.setVisible(true); return; }
   if (dataUsageLoading) return;
-  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v37").then(mod => {
+  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v39").then(mod => {
     dataUsageMonitor = mod.createDataUsageMonitor({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group')   // 작게 표시할 때 아이콘이 들어갈 상단 헤더
@@ -576,7 +576,7 @@ function updateAudioAssistVisibility() {
   if (!allowed) { if (audioAssist) audioAssist.setVisible(false); return; }
   if (audioAssist) { audioAssist.setVisible(true); return; }
   if (audioAssistLoading) return;
-  audioAssistLoading = import("./live-audio-assist.js?v=20261220v37").then(mod => {
+  audioAssistLoading = import("./live-audio-assist.js?v=20261220v39").then(mod => {
     audioAssist = mod.createAudioAssist({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group'),   // 작게 표시할 때 마이크 아이콘이 들어갈 상단 헤더
@@ -1041,6 +1041,32 @@ function updateUI() {
   updateRaceAlerts(calculatedSchedule, now);
   updateCallListButtonVisibility();
   renderRacesList(calculatedSchedule.races, calculatedSchedule.breaks || []);
+  animateRaceAdvance();
+}
+
+// ── 다음 경기로 넘어갈 때 애니메이션 ──
+//   진행 중 경기 번호가 바뀌면(처음 그릴 때 제외): 새 진행 카드가 빛나며 떠오르고, 방금 끝난 카드는 접히듯 흐려지고,
+//   상단 패널의 경기 번호·이름이 아래에서 올라온다. 휴대폰 '동작 줄이기' 설정이면 하지 않는다 (CSS 에서).
+let lastAnimatedRaceIdx = null;
+function animateRaceAdvance() {
+  const running = liveStatus && (liveStatus.status === 'running' || liveStatus.status === 'paused');
+  const cur = running ? Number(liveStatus.current_race_index) || 0 : 0;
+  const prev = lastAnimatedRaceIdx;
+  lastAnimatedRaceIdx = cur;
+  if (prev === null || !cur || cur === prev) return;
+  const forward = cur > prev;
+  const replay = (el, cls, ms) => {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;   // 같은 클래스를 다시 붙여도 처음부터 돌게
+    el.classList.add(cls);
+    clearTimeout(el.__advT);
+    el.__advT = setTimeout(() => el.classList.remove(cls), ms);
+  };
+  replay(document.getElementById(`race-card-${cur}`), forward ? 'is-just-started' : 'is-just-reverted', 2600);
+  if (forward) replay(document.getElementById(`race-card-${prev}`), 'is-just-finished', 1200);
+  replay(document.getElementById('ctrlCurrentEvent'), 'is-advance-in', 700);
+  replay(document.getElementById('ctrlCurrentNo'), 'is-advance-pulse', 900);
 }
 
 /**
@@ -1291,7 +1317,8 @@ function renderRacesList(races, breaks = []) {
     // 요약 보기: 우리 팀·내 경기만 남긴다. 바로 앞 1경기 ~ 현재 경기 ~ 다음 2경기, 진행 중인 휴게는 흐름을 보도록 함께 보여 준다.
     // 숨긴 경기 자리에는 물결무늬 '생략' 구분선을 넣는다.
     let skipPrefix = '';
-    if (isSummaryView) {
+    //   검색어를 치는 동안은 요약으로 거르지 않고 검색 결과를 그대로 보여 준다 (확정하면 트레이스+요약으로 돌아감)
+    if (isSummaryView && !q) {
       const inNowWindow = race.race_index >= summaryNowIdx - SUMMARY_PREV_COUNT && race.race_index <= summaryNowIdx + SUMMARY_NEXT_COUNT;
       if (isSummaryRace(laneDataByNo)) {
         summaryMatchedCount++;
@@ -1683,15 +1710,32 @@ function swimmerNameSet() {
   swimmerNameSetCache = set; swimmerNameSetFor = currentRaces;
   return set;
 }
-/** 검색한 글이 선수 이름과 똑같으면 트레이스에 넣는다 (내 이름은 이미 요약에 들어가므로 뺀다) */
-function addTraceIfSwimmer(name) {
+/**
+ * 선수 이름 검색을 확정했을 때 (Enter · 추천 칩 · 이름을 다 치고 잠시 멈춤):
+ * 그 선수만 걸러 보이는 대신 트레이스에 더하고, 검색을 비운 뒤 요약 보기로 바꾼다.
+ * → 내 경기·우리 팀·트레이스한 선수 전체 + 이전 1경기~다음 2경기가 함께 보인다.
+ * @returns 선수 이름이라 처리했으면 true (팀 이름·종목 검색 등은 false → 기존처럼 걸러 보기)
+ */
+function commitSwimmerSearch(name) {
   const nm = String(name || '').trim();
   if (!nm || !swimmerNameSet().has(nm)) return false;
-  if (nm === String(getMySwimmerName(ACTIVE_COMP_ID) || '').trim()) return false;
+  const isMe = nm === String(getMySwimmerName(ACTIVE_COMP_ID) || '').trim();
   const list = getTraceNames();
-  if (list.includes(nm)) return false;
-  saveTraceNames([nm, ...list]);
-  showToast(`🔎 '${nm}' 선수를 트레이스에 넣었습니다. 요약 보기에 함께 나오고 칸이 보라색으로 표시됩니다. 검색칸을 누르면 목록에서 ✕로 뺄 수 있습니다.`);
+  const added = !isMe && !list.includes(nm);
+  if (added) saveTraceNames([nm, ...list]);
+  clearTimeout(traceTypeTimer);
+  if (elInputSearch) { elInputSearch.value = ''; elInputSearch.blur(); }
+  if (elBtnClearSearch) elBtnClearSearch.style.display = 'none';
+  if (elSwimmerSuggestDropdown) elSwimmerSuggestDropdown.style.display = 'none';
+  searchQuery = '';
+  isSummaryView = true;
+  try { localStorage.setItem(SUMMARY_VIEW_KEY, '1'); } catch (e) {}
+  applySummaryButtonState();
+  updateUI();
+  const n = getTraceNames().length;
+  showToast(isMe
+    ? `요약 보기: 내 경기(${nm})와 이전 1경기~다음 2경기를 보여 줍니다.`
+    : `🔎 '${nm}' ${added ? '트레이스에 추가' : '트레이스 중'} · 요약 보기에 트레이스 ${n}명과 이전 1경기~다음 2경기를 함께 보여 줍니다. 검색칸을 누르면 ✕로 뺄 수 있습니다.`);
   return true;
 }
 function removeTrace(name) {
@@ -1729,11 +1773,13 @@ function summaryTargetLabel() {
   const parts = [];
   if (ACTIVE_OUR_TEAMS.size) parts.push(`우리 팀(${[...ACTIVE_OUR_TEAMS].map(displayTeamName).join('·')})`);
   if (myName) parts.push(`내 경기(${myName})`);
+  const tr = getTraceNames();
+  if (tr.length) parts.push(`트레이스(${tr.slice(0, 3).join('·')}${tr.length > 3 ? ` 외 ${tr.length - 3}명` : ''})`);
   return parts.join(' · ');
 }
 
 function summaryFilterBarHtml(matchedCount) {
-  if (!isSummaryView) return '';
+  if (!isSummaryView || searchQuery) return '';
   const label = summaryTargetLabel();
   const offBtn = '<button type="button" class="sfb-off" data-action="summary-off">전체 보기</button>';
   if (!label) {
@@ -2626,11 +2672,19 @@ function bindEvents() {
       }
     });
 
+    // 휴대폰 자판의 [완료]·다른 곳 누름으로 검색칸을 떠나면: 선수 이름과 똑같을 때 트레이스+요약으로 확정
+    elInputSearch.addEventListener('blur', () => {
+      const v = searchQuery;
+      setTimeout(() => {
+        if (searchQuery === v && document.activeElement !== elInputSearch) commitSwimmerSearch(v);
+      }, 250);
+    });
+
     elInputSearch.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' || e.key === 'Enter') {
         if (elSwimmerSuggestDropdown) elSwimmerSuggestDropdown.style.display = 'none';
         elInputSearch.blur();
-        if (e.key === 'Enter' && addTraceIfSwimmer(searchQuery)) updateUI();
+        if (e.key === 'Enter') commitSwimmerSearch(searchQuery);
       }
     });
 
@@ -2642,7 +2696,8 @@ function bindEvents() {
       updateUI();
       clearTimeout(traceTypeTimer);
       traceTypeTimer = setTimeout(() => {
-        if (searchQuery === val && addTraceIfSwimmer(val)) { renderSwimmerSuggestions(val); updateUI(); }
+        // 입력 중(포커스 있음)이면 칸을 비우지 않는다 — 이름을 다 치고 칸을 떠났을 때만 확정
+        if (searchQuery === val && document.activeElement !== elInputSearch) commitSwimmerSearch(val);
       }, 1500);
     });
   }
@@ -2696,7 +2751,7 @@ function bindEvents() {
       if (elBtnClearSearch) elBtnClearSearch.style.display = 'block';
       searchQuery = name;
       elSwimmerSuggestDropdown.style.display = 'none';
-      addTraceIfSwimmer(name);
+      if (commitSwimmerSearch(name)) return;
       updateUI();
     });
   }
