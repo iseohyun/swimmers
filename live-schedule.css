@@ -118,7 +118,7 @@ body.is-virtual-mode .live-controller-card {
 .ctrl-row-top {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;   /* 진행률·경기 이름·아이콘(마이크·데이터 등)을 한 줄에: 경기 이름이 길면 말줄임 */
   gap: 6px;
   min-height: 30px;
 }
@@ -153,7 +153,7 @@ body.is-virtual-mode .live-controller-card {
 }
 
 .ctrl-current-event {
-  flex: 1 1 180px;
+  flex: 1 1 0;
   min-width: 0;
   font-size: 13px;
   font-weight: 800;

@@ -10,7 +10,7 @@
 //      (온라인 사이트로 열었으면 저장하지 않는다 — 녹음은 이 노트북에만 둔다)
 //   저장한 녹음은 tools/audio-lab/label.html 에서 부저·음성·안내 구간을 사람이 고쳐 정답지로 만든다.
 // ==========================================================================
-import { exampleFromFrames, buildModel, createModelDetector, describeModel, BZM } from "./buzzer-model.js?v=20261220v20";
+import { exampleFromFrames, buildModel, createModelDetector, describeModel, BZM } from "./buzzer-model.js?v=20261220v24";
 
 export const TEACH = {
   WINDOW_MS: 6500,         // 누르기 전 몇 초에서 부저를 찾나
@@ -42,8 +42,8 @@ function b64(u8) {
  * @param o compId, recent(ms) → createBuzzerDetector 프레임들, getClip(atMs, beforeSec, afterSec) → Int16Array(16kHz),
  *          sampleRate, label() → 정답 라벨 객체, log(msg, kind), dbg(type, data)
  */
-// 놓친 부저 다시 훑기: 지문 문턱을 3dB 낮추고, 최소 길이를 0.75배로
-export const RESCAN = { KEEP_MS: 60000, LOOSEN_DB: 3, DMIN_SHARE: 0.75 };
+// 놓친 부저 다시 훑기: 지문 문턱을 3dB 낮추고, 최소 길이를 0.85배로 (경남 12-20 녹음에 함성을 섞어 시험: 묻힌 부저 20→25 · 13→24 · 4→21개 회복)
+export const RESCAN = { KEEP_MS: 60000, LOOSEN_DB: 3, DMIN_SHARE: 0.85 };
 
 export function createBuzzerTeacher(o) {
   const key = `swimmers_buzzer_examples_${o.compId}`;

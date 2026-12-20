@@ -4,10 +4,10 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261220v20";
-import { showManagedToast } from "./toast-log.js?v=20261220v20";
+import { getRacesData } from "./races-data.js?v=20261220v24";
+import { showManagedToast } from "./toast-log.js?v=20261220v24";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v20";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v24";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -54,7 +54,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261220v20";
+} from "./live-service.js?v=20261220v24";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -423,6 +423,10 @@ window.addEventListener('storage', (e) => {
   if (e.key === DISPLAY_PREFS_KEY) {
     try { applyDisplayPrefsToChrome(); updateUI(); } catch (err) {}
   }
+  // 로그인하면 바깥 화면이 계정의 내 이름·우리 팀을 이 기기에 저장한다 → 요약·추천·호출에 바로 반영
+  if (e.key === `swimmers_my_name_v1_${ACTIVE_COMP_ID}` || e.key === `swimmers_local_team_cfg_v1_${ACTIVE_COMP_ID}`) {
+    try { reloadUserTeamConfig(); updateUI(); } catch (err) {}
+  }
 });
 try {
   if (window.top && window.top !== window) {
@@ -469,7 +473,7 @@ function updateDataUsageVisibility() {
   if (!loggedIn) { if (dataUsageMonitor) dataUsageMonitor.setVisible(false); return; }
   if (dataUsageMonitor) { dataUsageMonitor.setVisible(true); return; }
   if (dataUsageLoading) return;
-  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v20").then(mod => {
+  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v24").then(mod => {
     dataUsageMonitor = mod.createDataUsageMonitor({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group')   // 작게 표시할 때 아이콘이 들어갈 상단 헤더
@@ -520,7 +524,7 @@ function updateAudioAssistVisibility() {
   if (!allowed) { if (audioAssist) audioAssist.setVisible(false); return; }
   if (audioAssist) { audioAssist.setVisible(true); return; }
   if (audioAssistLoading) return;
-  audioAssistLoading = import("./live-audio-assist.js?v=20261220v20").then(mod => {
+  audioAssistLoading = import("./live-audio-assist.js?v=20261220v24").then(mod => {
     audioAssist = mod.createAudioAssist({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group'),   // 작게 표시할 때 마이크 아이콘이 들어갈 상단 헤더
@@ -1160,7 +1164,8 @@ function renderRacesList(races, breaks = []) {
     const canCancel = isRunning || isFinished;
 
     // 한 줄 순서 대회: 다른 부 경기는 숨긴다 (진행 중인 경기와 검색 결과는 보여 줌)
-    if (ACTIVE_COMP.singleSequence && divisionView !== 'all' && !q && !isRunning
+    //   요약 보기는 부 선택과 상관없이 내 경기·우리 팀 경기를 모두 찾는다 (학생부를 골라 둬도 일반부인 내 경기가 숨지 않게)
+    if (ACTIVE_COMP.singleSequence && divisionView !== 'all' && !q && !isRunning && !isSummaryView
         && race.division && race.division !== divisionDataLabel(divisionView)) {
       return breaksHtml;
     }
@@ -1345,7 +1350,9 @@ function divisionFilterBarHtml() {
     const on = divisionView === key;
     return `<button type="button" data-division-view="${key}" aria-pressed="${on}" style="border:1px solid ${on ? '#0284c7' : '#cbd5e1'}; background:${on ? '#0284c7' : '#fff'}; color:${on ? '#fff' : '#334155'}; border-radius:8px; padding:3px 12px; font-size:12.5px; font-weight:800; cursor:pointer;">${escapeHtml(label)}</button>`;
   };
-  const note = divisionView === 'all'
+  const note = isSummaryView && divisionView !== 'all'
+    ? '요약 보기 중에는 학생부·일반부를 모두 보여 줍니다'
+    : divisionView === 'all'
     ? '학생부·일반부가 종목마다 번갈아 진행됩니다'
     : `${divisionDisplayLabel(divisionView)} 경기만 보는 중 (진행 중인 경기는 늘 보임)`;
   return `<div class="division-filter-bar" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:6px 10px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; font-size:12px; color:#475569;">
@@ -1428,8 +1435,38 @@ function renderSwimmerSuggestions(filterText = '') {
     swimmers = Array.from(swMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }
 
-  const filteredSwimmers = swimmers.filter(s => !q || s.name.toLowerCase().includes(q));
-  if (matchedTeams.length === 0 && filteredSwimmers.length === 0) {
+  let filteredSwimmers = swimmers.filter(s => !q || s.name.toLowerCase().includes(q));
+  // 우리 팀이 없는 대회(개인 출전 등): 글자를 치면 대회 전체 선수·팀에서 찾는다
+  if (ACTIVE_COMP_ID !== 'geoje-2026' && swimmers.length === 0 && q) {
+    const all = new Map();
+    const teams = new Set();
+    for (const r of (currentRaces || [])) {
+      for (const l of (r.lanes || [])) {
+        if (l.name && !r.is_relay && l.name.toLowerCase().includes(q) && !all.has(l.name)) all.set(l.name, { name: l.name, team: l.team });
+        if (l.team && !isIndividualTeam(l.team) && l.team.toLowerCase().includes(q)) teams.add(l.team);
+      }
+    }
+    filteredSwimmers = Array.from(all.values()).sort((a, b) => a.name.localeCompare(b.name, 'ko')).slice(0, 30);
+    for (const t of [...teams].slice(0, 10)) {
+      if (!matchedTeams.some(m => m.name === t)) matchedTeams.push({ name: t, team: t, isTeam: true });
+    }
+  }
+  // 내 이름은 늘 맨 앞에
+  const myName = String(getMySwimmerName(ACTIVE_COMP_ID) || '').trim();
+  const showMine = myName && (!q || myName.toLowerCase().includes(q));
+  filteredSwimmers = filteredSwimmers.filter(s => s.name !== myName);
+  const myChipHtml = showMine
+    ? `<button type="button" class="suggest-chip chip-mongkku" data-suggest-name="${escapeHtml(myName)}" style="font-weight:900;">⭐ ${escapeHtml(myName)} (내 이름)</button>`
+    : '';
+  // 아무것도 없으면: 내 이름 등록 안내 (이름을 등록하면 요약·호출 알림에 쓰인다)
+  const registerHtml = !myName
+    ? `<div class="suggest-register" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#475569;">
+        <span>내 이름을 등록하면 요약·호출 알림에 내 경기가 잡힙니다.</span>
+        <input type="text" data-role="register-name" placeholder="내 이름" maxlength="20" style="height:30px;border:1px solid #cbd5e1;border-radius:7px;padding:0 8px;font-size:13px;width:110px;">
+        <button type="button" data-action="register-name" style="height:30px;border:0;border-radius:7px;background:#0284c7;color:#fff;font-weight:800;padding:0 10px;cursor:pointer;">등록</button>
+      </div>`
+    : '';
+  if (matchedTeams.length === 0 && filteredSwimmers.length === 0 && !showMine && !registerHtml) {
     elSwimmerSuggestDropdown.style.display = 'none';
     return;
   }
@@ -1453,9 +1490,12 @@ function renderSwimmerSuggestions(filterText = '') {
       </div>
     </div>
     <div class="suggest-chips-wrap">
+      ${myChipHtml}
       ${teamChipsHtml}
       ${swimmerChipsHtml}
     </div>
+    ${(!q && !teamChipsHtml && !swimmerChipsHtml) ? '<div style="font-size:11.5px;color:#64748b;margin-top:4px;">선수·팀 이름을 치면 대회 전체에서 찾아 드립니다.</div>' : ''}
+    ${registerHtml}
   `;
   elSwimmerSuggestDropdown.style.display = 'block';
 }
@@ -2078,7 +2118,14 @@ function bindEvents() {
   }
   if (elRacesContainer) {
     elRacesContainer.addEventListener('click', (e) => {
-      if (e.target.closest && e.target.closest('[data-action="summary-off"]')) setSummaryView(false);
+      if (e.target.closest && e.target.closest('[data-action="summary-off"]')) {
+        // 요약의 [전체 보기]는 학생부·일반부 선택도 '전체'로 돌린다 (모든 경기가 다시 보이게)
+        if (divisionView !== 'all') {
+          divisionView = 'all';
+          try { localStorage.setItem(DIVISION_VIEW_KEY, divisionView); } catch (err) {}
+        }
+        setSummaryView(false);
+      }
     });
   }
 
@@ -2422,6 +2469,18 @@ function bindEvents() {
         return;
       }
 
+      const regBtn = e.target.closest('[data-action="register-name"]');
+      if (regBtn) {
+        e.stopPropagation();
+        const inp = elSwimmerSuggestDropdown.querySelector('[data-role="register-name"]');
+        const nm = String(inp && inp.value || '').trim();
+        if (!nm) { if (inp) inp.focus(); return; }
+        saveMySwimmerName(ACTIVE_COMP_ID, nm);
+        showToast(`내 이름을 '${nm}'(으)로 등록했습니다. 요약 보기에 내 경기가 함께 나옵니다.`);
+        renderSwimmerSuggestions(elInputSearch ? elInputSearch.value : '');
+        updateUI();
+        return;
+      }
       const chip = e.target.closest('[data-suggest-name]');
       if (!chip) return;
       const name = chip.getAttribute('data-suggest-name');

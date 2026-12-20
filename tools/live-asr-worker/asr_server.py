@@ -54,6 +54,61 @@ def read_wav(path: str) -> np.ndarray:
     return np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
 
 
+def voice_regions(x: np.ndarray, sr: int = 16000):
+    """소리 세기로 안내 목소리 구간 찾기 (race-infer.js createVoiceTracker 와 같은 규칙)"""
+    hop = int(sr * 0.05)
+    pre = np.append(x[:1], x[1:] - 0.95 * x[:-1])
+    n = len(x) // hop
+    if n < 20:
+        return []
+    db = 10 * np.log10(np.mean(pre[: n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+    floor = np.sort(db)[int(n * 0.2)]
+    on = db > floor + 12
+    out, s = [], -1
+    for k in range(n + 1):
+        if k < n and on[k]:
+            if s < 0:
+                s = k
+            continue
+        if s >= 0:
+            out.append([s * 0.05, k * 0.05])
+            s = -1
+    merged = []
+    for r in out:
+        if merged and r[0] - merged[-1][1] < 0.6:
+            merged[-1][1] = r[1]
+        else:
+            merged.append(r)
+    return [r for r in merged if 3.0 <= r[1] - r[0] <= 12.0]
+
+
+def score_candidates(model, audio: np.ndarray, candidates, buzzer_in_clip):
+    """안내 목소리 구간을 후보 안내 문장마다 맞춰 보고 평균 로그 확률을 준다 (높을수록 그 문장에 가깝다).
+    받아 적기는 대회장 녹음에서 환각이 많아(12-20 경남), 정해진 문장 중 고르는 쪽이 낫다."""
+    import ctranslate2
+    sr = 16000
+    bz = buzzer_in_clip if buzzer_in_clip is not None else len(audio) / sr - 3
+    regs = [r for r in voice_regions(audio) if bz - 32 <= r[0] <= bz - 4]
+    if not regs:
+        return [], None
+    r = max(regs, key=lambda r: r[1] - r[0])
+    seg = audio[max(0, int((r[0] - 0.5) * sr)): int((r[1] + 0.5) * sr)]
+    seg = seg / (np.max(np.abs(seg)) + 1e-6) * 0.9
+    feat = model.feature_extractor(seg)
+    nf = min(feat.shape[-1], 3000)
+    pad = np.zeros((feat.shape[0], 3000), np.float32)
+    pad[:, :nf] = feat[:, :nf]
+    enc = model.model.encode(ctranslate2.StorageView.from_array(pad[None]), to_cpu=False)
+    tok = model.hf_tokenizer
+    sot = [tok.token_to_id(t) for t in ("<|startoftranscript|>", "<|ko|>", "<|transcribe|>", "<|notimestamps|>")]
+    out = []
+    for c in candidates:
+        ids = tok.encode(" " + c["text"]).ids
+        a = model.model.align(enc, sot, [ids], nf // 2)[0]
+        out.append({"no": c["no"], "score": round(float(np.mean(np.log(np.array(a.text_token_probs) + 1e-9))), 4)})
+    return out, [round(r[0], 2), round(r[1], 2)]
+
+
 def main() -> None:
     name = sys.argv[1] if len(sys.argv) > 1 else "large-v3"
     model, dev = load_model(name)
@@ -73,8 +128,14 @@ def main() -> None:
                 if not t or any(h in t for h in HALLUCINATIONS) or is_prompt_echo(t) or s.avg_logprob < MIN_LOGPROB:
                     continue
                 out.append({"start": round(s.start, 2), "end": round(s.end, 2), "text": t})
-            print(json.dumps({"id": job["id"], "text": " ".join(x["text"] for x in out), "segments": out},
-                             ensure_ascii=False), flush=True)
+            scores, region = [], None
+            if job.get("candidates"):
+                try:
+                    scores, region = score_candidates(model, audio, job["candidates"], job.get("buzzer_in_clip"))
+                except Exception as e:  # 맞춰 보기가 안 돼도 받아 적은 글은 보낸다
+                    print(json.dumps({"log": f"맞춰 보기 실패: {e}"}, ensure_ascii=False), flush=True)
+            print(json.dumps({"id": job["id"], "text": " ".join(x["text"] for x in out), "segments": out,
+                              "scores": scores, "region": region}, ensure_ascii=False), flush=True)
         except Exception as e:
             print(json.dumps({"id": job.get("id"), "error": str(e)}, ensure_ascii=False), flush=True)
 

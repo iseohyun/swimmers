@@ -74,10 +74,10 @@ readline.createInterface({ input: py.stdout }).on("line", line => {
   if (w) { waiting.delete(m.id); w(m); }
 });
 py.on("exit", code => { log(`whisper 프로세스 종료 (${code}) — 일꾼을 끝냅니다`); process.exit(1); });
-function transcribe(id, wav) {
+function transcribe(id, wav, candidates = [], buzzerInClip = null) {
   return new Promise(resolve => {
     waiting.set(id, resolve);
-    py.stdin.write(JSON.stringify({ id, wav }) + "\n");
+    py.stdin.write(JSON.stringify({ id, wav, candidates, buzzer_in_clip: buzzerInClip }) + "\n");
   });
 }
 
@@ -131,7 +131,12 @@ async function handle(doc) {
   const wavPath = path.join(TMP, `${id}.wav`);
   writeFileSync(wavPath, muLawToWav(bytes, rate));
   const t0 = Date.now();
-  const r = await transcribe(id, wavPath);
+  // 후보 경기 안내 문장 (노트북이 보냄) → whisper 가 안내 목소리 구간을 하나씩 맞춰 보고 점수
+  const nos = (f.candidates?.arrayValue?.values || []).map(v => v.stringValue || "");
+  const texts = (f.candidate_texts?.arrayValue?.values || []).map(v => v.stringValue || "");
+  const candidates = nos.map((no, i) => ({ no, text: texts[i] || "" })).filter(c => c.no && c.text);
+  const bic = Number(f.buzzer_in_clip?.integerValue ?? f.buzzer_in_clip?.doubleValue ?? NaN);
+  const r = await transcribe(id, wavPath, candidates, Number.isFinite(bic) ? bic : null);
   try { unlinkSync(wavPath); } catch (e) {}
   if (r.error) {
     await patch(id, { status: sv("error"), error: sv(r.error), finished_at: sv(new Date().toISOString()) }, ["audio"]);
@@ -141,11 +146,15 @@ async function handle(doc) {
   const segs = (r.segments || []).map(s => ({ mapValue: { fields: {
     start: { doubleValue: s.start }, end: { doubleValue: s.end }, text: sv(s.text)
   } } }));
+  const scores = (r.scores || []).map(x => ({ mapValue: { fields: { no: sv(x.no), score: { doubleValue: x.score } } } }));
   await patch(id, {
     status: sv("done"), text: sv(r.text || ""), segments: { arrayValue: { values: segs } },
+    scores: { arrayValue: { values: scores } },
+    region: { arrayValue: { values: (r.region || []).map(x => ({ doubleValue: x })) } },
     finished_at: sv(new Date().toISOString()), model: sv(MODEL)
   }, ["audio"]);
-  log(`${id}: ${((Date.now() - t0) / 1000).toFixed(1)}초 · "${(r.text || "").slice(-80)}"`);
+  const top = (r.scores || []).slice().sort((a, b) => b.score - a.score).slice(0, 2).map(x => `${x.no} ${x.score.toFixed(2)}`).join(", ");
+  log(`${id}: ${((Date.now() - t0) / 1000).toFixed(1)}초 · "${(r.text || "").slice(-80)}"${top ? ` · 맞춰 보기 ${top}` : ""}`);
 }
 
 async function heartbeat() {

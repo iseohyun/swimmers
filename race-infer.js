@@ -11,7 +11,7 @@
 // 3) 고르기: 점수 = 안내 비슷함 + 번호·조 + 건너뛰기 비용(건너뛸수록 감점, 시간이 그만큼 지났으면 덜 감점).
 //    1등이 2등보다 충분히 앞설 때만 그 경기, 아니면 다음 경기(순서대로).
 // ==========================================================================
-import { parseAnnouncements, raceFeatures } from "./live-audio-assist.js?v=20261220v20";
+import { parseAnnouncements, raceFeatures } from "./live-audio-assist.js?v=20261220v24";
 
 export const INFER = {
   MAX_AHEAD: 8,               // 한 번에 최대 몇 경기까지 건너뛰나 (시간이 허락해도)
@@ -29,6 +29,8 @@ export const INFER = {
   ANN_MIN_SEC: 3, ANN_MAX_SEC: 12,   // 안내 목소리 구간 길이 (경남 12-20: 5~6초, 부저 15~20초 전)
   ANN_COUNT_BONUS: 0.35,      // 안내 구간 개수가 가리키는 경기 가산 (안내 글이 없을 때)
   ANN_COUNT_BONUS_TEXT: 0.12, //   안내 글이 있을 때
+  ACOUSTIC_W: 1.0,            // 작업 PC 소리 맞춰 보기 점수(평균 로그 확률) 차이의 무게
+  ACOUSTIC_MIN_GAP: 0.3,      // 1등 후보가 2등보다 이만큼 높아야 근거로 본다 (경남 12-20 녹음: 0.15 면 평소 경기를 1번 틀림)
   MIN_TEXT: 0.35,             // 안내 비슷함이 이보다 낮고 번호·조 근거도 없으면 '안내 없음'
   MARGIN: 0.06                // 1등이 2등보다 이만큼 앞서야 고른다
 };
@@ -104,6 +106,17 @@ export function normalizeSpoken(text) {
   s = s.replace(/\d+/g, m => sino(m));
   s = s.replace(/대시|데시/g, "다시").replace(/경기\s*번호/g, "경기번호").replace(/성인부/g, "일반부");
   return s.replace(/[^가-힣a-zA-Z]/g, "");
+}
+
+/** 경기 → 소리 내어 읽은 안내 문장 (작업 PC 가 소리에 맞춰 볼 후보): "경기번호 일일구 다시 사 남자 일반부 칠그룹 자유형 오십미터 결승" */
+export function spokenAnnouncement(race) {
+  const [maj, min] = String(race.primary_match_no || "").split("-");
+  const title = String(race.title || "")
+    .replace(/\b(\d+)\s*G\b/g, (_, n) => `${sino(n)}그룹`)
+    .replace(/(\d+)\s*m\b/g, (_, n) => `${sino(n)}미터`)
+    .replace(/(\d+)\s*세/g, (_, n) => `${sino(n)}세`)
+    .replace(/\s+/g, " ").trim();
+  return `경기번호 ${digitwise(maj || "").replace(/영/g, "공")}${min ? ` 다시 ${sino(min)}` : ""} ${title}`.trim();
 }
 
 /** 경기 → 사회자 안내 문장 (2026 경남 틀) */
@@ -190,6 +203,11 @@ export function inferRace(o) {
   const cands = [];
   if (o.running && cur >= 1 && byIdx.has(cur) && (elapsed == null || elapsed < INFER.RESTART_MAX_SHARE * baseSec(byIdx.get(cur)) * mu)) cands.push(cur);
   for (let k = next; k <= reach; k++) if (byIdx.has(k)) cands.push(k);
+  // 작업 PC 소리 맞춰 보기 점수 { "119-4": -5.2, … } (없으면 null)
+  const acoustic = o.acoustic ? new Map(Object.entries(o.acoustic).filter(([no]) => cands.some(k => byIdx.get(k).primary_match_no === no))) : null;
+  const acVals = acoustic ? [...acoustic.values()].sort((a, b) => b - a) : [];
+  const acMax = acVals.length ? acVals[0] : 0;
+  const acClear = acVals.length >= 2 && acVals[0] - acVals[1] >= INFER.ACOUSTIC_MIN_GAP;
   const scores = cands.map(k => {
     const r = byIdx.get(k), f = raceFeatures(r);
     const text = heard ? textSimilarity(heard, normalizeSpoken(announceText(r))) : 0;
@@ -210,9 +228,10 @@ export function inferRace(o) {
         time = -INFER.TIME_W * (z * z) / (2 * sg * sg);
       }
     }
-    return { index: k, match_no: r.primary_match_no, total: text + num + prior + time, base: prior + time, text: Math.round(text * 100) / 100, num, prior: Math.round(prior * 100) / 100, time: Math.round(time * 100) / 100 };
+    const ac = acoustic && acoustic.has(r.primary_match_no) ? INFER.ACOUSTIC_W * (acoustic.get(r.primary_match_no) - acMax) : 0;
+    return { index: k, match_no: r.primary_match_no, total: text + num + prior + time + ac, ac: Math.round(ac * 100) / 100, base: prior + time, text: Math.round(text * 100) / 100, num, prior: Math.round(prior * 100) / 100, time: Math.round(time * 100) / 100 };
   }).sort((a, b) => b.total - a.total);
-  const textEvidence = scores.some(x => x.text >= INFER.MIN_TEXT || x.num > 0);
+  const textEvidence = scores.some(x => x.text >= INFER.MIN_TEXT || x.num > 0) || acClear;
   // 안내 구간 개수: 지금 경기 시작 10초 뒤 ~ 부저 3초 전 사이 안내가 n번 → 그동안 n경기가 출발 대기 (n-1 경기를 놓침)
   let annCount = null;
   if (elapsed != null && Array.isArray(o.voiceSegments)) {
@@ -229,7 +248,7 @@ export function inferRace(o) {
     }
   }
   const best = scores[0], second = scores[1];
-  const evidence = best && (best.text >= INFER.MIN_TEXT || best.num > 0);
+  const evidence = best && (best.text >= INFER.MIN_TEXT || best.num > 0 || (acClear && best.ac === 0));
   const res = { reach, elapsed, ratio, ann, annCount, scores };
   if (!best || !evidence) {
     // 안내가 없으면 시간으로만: 다음 경기부터 갈 수 있는 끝까지 중 '건너뛰기 비용 + 시간 맞음'이 가장 좋은 경기

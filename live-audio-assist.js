@@ -22,8 +22,8 @@
 // 내보내기: createAudioAssist, parseAnnouncements, scoreAnnouncement, raceFeatures, koreanToInt (시험용),
 //           BUZZER, frameFeatures, toneRatio, createBuzzerDetector (부저 감지 — 시험대도 같은 코드를 쓴다)
 // ==========================================================================
-import { inferRace, createVoiceTracker } from "./race-infer.js?v=20261220v20";
-import { createBuzzerTeacher } from "./buzzer-teacher.js?v=20261220v20";
+import { inferRace, createVoiceTracker, isJunkText, INFER, spokenAnnouncement } from "./race-infer.js?v=20261220v24";
+import { createBuzzerTeacher } from "./buzzer-teacher.js?v=20261220v24";
 
 const PROJECT_ID = "gmdc-swim-records";
 const API_KEY = "AIzaSyBA0ykFrEfU9YS33Zp_HNf3OnBX39WCEkA";   // 공개 웹 API 키 (firebase-config.js 와 동일)
@@ -720,6 +720,35 @@ export function createAudioAssist(o) {
     else if (ev) onDetect(ev);
   }
 
+  // ---- 다음 안내로 앞 경기 바로잡기 ----
+  // 경기는 순서대로만 간다: 마지막 부저 35초 뒤에 "119-5"를 분명히(번호와 조 모두) 들었다면 지금 헤엄치는 경기는 119-4 다.
+  // 마지막 부저에 다른 경기를 붙였으면 그 부저(같은 출발 시각)를 119-4 로 고친다. 부저 하나에 한 번만.
+  // 출발 직후 사회자가 지금 경기를 다시 부를 수 있어(선수 소개 등) 부저 35초 뒤부터의 안내만 본다 (경남: 다음 안내는 부저 뒤 약 45~65초)
+  const NEXT_ANN = { AFTER_BUZZER_MS: 35000, LOOKBACK_MS: 30000 };
+  function checkNextAnnouncement() {
+    const job = st.lastClip;
+    if (!job || job.annChecked || job.applied == null) return;
+    const now = Date.now();
+    if (now < job.atMs + NEXT_ANN.AFTER_BUZZER_MS) return;
+    const pieces = st.pieces.filter(p => p.t >= Math.max(job.atMs + NEXT_ANN.AFTER_BUZZER_MS, now - NEXT_ANN.LOOKBACK_MS) && !isJunkText(p.text));
+    const ann = [...parseAnnouncements(pieces)].reverse().find(a => a.number);
+    if (!ann) return;
+    const races = o.getRaces() || [];
+    const x = races.find(r => { const f = raceFeatures(r); return f.major === ann.number[0] && f.minor === ann.number[1]; });
+    if (!x) return;
+    job.annChecked = true;
+    const swimming = x.race_index - 1;   // 안내된 경기 바로 앞 경기가 지금 헤엄치는 경기
+    dbg("next-ann", { text: ann.text, announced: x.primary_match_no, swimming, applied: job.applied, prevCur: job.prevCur });
+    if (swimming === job.applied) { addLog(`다음 안내 "${ann.text}" → ${raceLabel(job.applied)} 맞음 ✓`, "ok"); return; }
+    if (swimming < job.prevCur) { addLog(`다음 안내 "${ann.text}" 가 이미 지난 경기를 가리킴 — 그대로 둠`, "warn"); return; }
+    if (swimming > job.prevCur + INFER.MAX_AHEAD) { addLog(`다음 안내 "${ann.text}" 가 너무 먼 경기라 그대로 둠`, "warn"); return; }
+    // 시간상 가능해야 한다 (순서보다 빨리는 못 간다)
+    const s = o.getStatus() || {};
+    const inf = inferRace({ races, cur: job.prevCur, running: job.prevCur >= 1, curStartedAtMs: job.prevStartedAt || null, buzzerAtMs: job.atMs, history: s.history || [], pieces: [] });
+    if (swimming > inf.reach) { addLog(`다음 안내 "${ann.text}" 대로면 ${raceLabel(swimming)} 인데, 그 부저까지 지난 시간으로는 거기까지 갈 수 없어 그대로 둠`, "warn"); return; }
+    applyCorrection(job, { index: swimming, ann: { text: `다음 안내 ${ann.text}` } }, "다음 안내");
+  }
+
   // ---- 놓친 부저 다시 찾기 ----
   // 안내 목소리가 끝나고 25초 안에 부저가 안 잡혔으면, 그 구간(안내 시작~끝+25초)을 조금 느슨한 지문으로 다시 훑는다.
   // 찾으면 그 시각(실제 부저 시각)으로 경기를 넘긴다. 부저 지문(예시 5개 이상)이 있을 때만.
@@ -1038,6 +1067,7 @@ export function createAudioAssist(o) {
         if (!ev.results[i].isFinal) continue;
         const text = ev.results[i][0].transcript;
         st.pieces.push({ t: Date.now(), text });
+        try { checkNextAnnouncement(); } catch (e) {}
       }
       const cut = Date.now() - RING_SEC * 1000;
       while (st.pieces.length && st.pieces[0].t < cut) st.pieces.shift();
@@ -1112,9 +1142,9 @@ export function createAudioAssist(o) {
     return Number.isFinite(t) ? t : null;
   }
   /** race-infer.js inferRace 호출 (지금 경기 cur 에서 부저 atMs 가 울렸을 때) */
-  function inferAt(atMs, pieces, cur, running, startedAtMs) {
+  function inferAt(atMs, pieces, cur, running, startedAtMs, acoustic = null) {
     const s = o.getStatus() || {};
-    const r = inferRace({ races: o.getRaces() || [], cur, running, curStartedAtMs: startedAtMs, buzzerAtMs: atMs, history: s.history || [], pieces, voiceSegments: voice.segments });
+    const r = inferRace({ races: o.getRaces() || [], cur, running, curStartedAtMs: startedAtMs, buzzerAtMs: atMs, history: s.history || [], pieces, voiceSegments: voice.segments, acoustic });
     dbg("infer", { cur, reach: r.reach, annCount: r.annCount, elapsed: r.elapsed && Math.round(r.elapsed), pick: r.index, confident: r.confident, why: r.why,
       top: r.scores.slice(0, 4).map(x => ({ no: x.match_no, total: Math.round(x.total * 100) / 100, text: x.text, num: x.num, prior: x.prior, time: x.time })) });
     return r;
@@ -1198,7 +1228,10 @@ export function createAudioAssist(o) {
         type: "asr_request", comp_id: o.compId, status: "pending",
         created_at: new Date().toISOString(), buzzer_at: new Date(job.atMs).toISOString(),
         sample_rate: SR, encoding: "mulaw", audio: muLawEncode(job.clip),
-        candidates: cands.map(c => c.primary_match_no)
+        candidates: cands.map(c => c.primary_match_no),
+        // 작업 PC 가 안내 목소리 구간을 이 문장들에 하나씩 맞춰 보고 점수를 돌려준다 (받아 적기보다 덜 틀림)
+        candidate_texts: cands.map(c => spokenAnnouncement(c)),
+        buzzer_in_clip: CLIP_BEFORE_SEC
       });
     } catch (e) { addLog(`whisper 요청 실패: ${e.message || e}`, "error"); return; }
     addLog(`whisper 확인 요청 (${label}) — 집 PC ${workerAlive() ? "연결됨" : "응답 기록 없음 (일꾼이 켜져 있는지 확인)"}`);
@@ -1213,7 +1246,9 @@ export function createAudioAssist(o) {
       // 조각 시각: 녹음 시작(부저 45초 전) + start 초
       const clipStart = job.atMs - CLIP_BEFORE_SEC * 1000;
       const pieces = segs.map(s => ({ t: clipStart + (Number(s.start) || 0) * 1000, text: s.text || "" }));
-      const inf = inferAt(job.atMs, pieces, job.prevCur, true, job.prevStartedAt || null);
+      const acoustic = Array.isArray(doc.scores) && doc.scores.length ? Object.fromEntries(doc.scores.map(x => [x.no, Number(x.score)])) : null;
+      const inf = inferAt(job.atMs, pieces, job.prevCur, true, job.prevStartedAt || null, acoustic);
+      if (acoustic) dbg("acoustic", { scores: doc.scores, region: doc.region, pick: inf.index, confident: inf.confident });
       if (!inf.confident) {
         addLog(`whisper: 안내를 분명히 찾지 못함 ("${String(doc.text || "").slice(-60)}") — 그대로 둠`, "warn");
         return;
