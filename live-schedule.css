@@ -2064,3 +2064,14 @@ body.hide-function-icons #btnDownloadScheduleImage,
 body.hide-function-icons #btnManualRefresh {
   display: none !important;
 }
+
+/* 트레이스 중인 선수 칸 (검색한 선수) */
+.rc-lane-cell.is-traced {
+  background: #f5f3ff;
+  border-color: #a78bfa;
+  box-shadow: inset 0 0 0 1px #a78bfa;
+}
+.rc-lane-cell.is-traced .rc-lane-names {
+  color: #5b21b6;
+  font-weight: 900;
+}

@@ -11,8 +11,8 @@ import {
   getCompetitionById,
   getRacesDataUrl,
   setActiveCompetitionId
-} from "./competitions.js?v=20261220v33";
-import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261220v33";
+} from "./competitions.js?v=20261220v36";
+import { APP_SEMVER, CACHE_TAG } from "./version.js?v=20261220v36";
 import { getMySwimmerName, saveMySwimmerName, saveUserTeamConfig, findTeamsBySwimmerName, fetchUserAccountProfile, subscribeCallAlerts, playAlertBeep, showSystemNotification, registerSwimmersPushToken, updateSwimmerPresence, isCallAlertReceiveEnabled, isVirtualModeActive, isVirtualLinkActive } from "./user-team-store.js?v=20261208v2";
 
 const SIDEBAR_COLLAPSED_KEY = "swimmers_sidebar_collapsed";
@@ -1583,24 +1583,28 @@ function showAppUpdateBanner(remoteSemver, remoteTag) {
   });
 }
 
-function showSidebarToast(msg) {
+function showSidebarToast(msg, { ms = 2400 } = {}) {
   let toast = document.getElementById("swimmersSidebarToast");
   if (!toast) {
     toast = document.createElement("div");
     toast.id = "swimmersSidebarToast";
-    toast.style.cssText = "position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:100030;background:rgba(15,23,42,0.95);color:#ffffff;border:1px solid rgba(56,189,248,0.5);border-radius:999px;padding:9px 16px;font-size:12.5px;font-weight:700;box-shadow:0 12px 28px rgba(15,23,42,0.38);white-space:nowrap;transition:opacity 0.2s ease;";
+    // 좁은 화면에서도 잘리지 않게 줄바꿈 허용 · 새 버전 배너(아래 16px)와 겹치지 않게 그 위에 띄운다
+    toast.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:100030;max-width:calc(100vw - 32px);width:max-content;text-align:center;background:rgba(15,23,42,0.95);color:#ffffff;border:1px solid rgba(56,189,248,0.5);border-radius:16px;padding:10px 16px;font-size:13px;font-weight:800;line-height:1.4;box-shadow:0 12px 28px rgba(15,23,42,0.38);transition:opacity 0.2s ease;";
     document.body.appendChild(toast);
   }
   toast.textContent = msg;
   toast.style.opacity = "1";
   clearTimeout(toast._hideTimer);
+  clearTimeout(toast._removeTimer);
   toast._hideTimer = setTimeout(() => {
     toast.style.opacity = "0";
-    setTimeout(() => toast.remove(), 220);
-  }, 2400);
+    toast._removeTimer = setTimeout(() => toast.remove(), 220);
+  }, ms);
 }
 
 async function checkForAppUpdate({ manual = false } = {}) {
+  // 직접 눌렀을 때는 확인 중임을 바로 보여 준다 (응답이 늦어도 눌린 줄 알게)
+  if (manual) showSidebarToast("🔄 최신 버전을 확인하는 중…", { ms: 8000 });
   try {
     const res = await fetch(`./version.js?t=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) {
@@ -1616,8 +1620,9 @@ async function checkForAppUpdate({ manual = false } = {}) {
     if (hasUpdate) {
       if (manual) dismissedUpdateTag = null;
       showAppUpdateBanner(remoteSemver, remoteTag || CACHE_TAG);
+      if (manual) showSidebarToast(`🆕 새 버전이 있습니다 (${remoteTag || remoteSemver}). 아래 [지금 적용]을 눌러 주세요.`, { ms: 5000 });
     } else if (manual) {
-      showSidebarToast(`현재 최신 버전입니다. (v${APP_SEMVER} · ${CACHE_TAG})`);
+      showSidebarToast(`✅ 이미 최신 버전입니다. (v${APP_SEMVER} · ${CACHE_TAG})`, { ms: 4500 });
     }
   } catch (e) {
     if (manual) showSidebarToast("버전 확인 중 오류가 발생했습니다.");

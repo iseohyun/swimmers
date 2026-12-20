@@ -22,8 +22,9 @@
 // 내보내기: createAudioAssist, parseAnnouncements, scoreAnnouncement, raceFeatures, koreanToInt (시험용),
 //           BUZZER, frameFeatures, toneRatio, createBuzzerDetector (부저 감지 — 시험대도 같은 코드를 쓴다)
 // ==========================================================================
-import { inferRace, createVoiceTracker, isJunkText, INFER, spokenAnnouncement } from "./race-infer.js?v=20261220v33";
-import { createBuzzerTeacher } from "./buzzer-teacher.js?v=20261220v33";
+import { inferRace, createVoiceTracker, isJunkText, INFER, spokenAnnouncement } from "./race-infer.js?v=20261220v36";
+import { createBuzzerTeacher } from "./buzzer-teacher.js?v=20261220v36";
+import { askToStart } from "./mini-ask.js?v=20261220v36";
 
 const PROJECT_ID = "gmdc-swim-records";
 const API_KEY = "AIzaSyBA0ykFrEfU9YS33Zp_HNf3OnBX39WCEkA";   // 공개 웹 API 키 (firebase-config.js 와 동일)
@@ -1338,6 +1339,7 @@ export function createAudioAssist(o) {
       #audioAssistPanel{position:fixed;left:10px;bottom:10px;z-index:9000;width:min(380px,calc(100vw - 20px));background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 8px 28px rgba(15,23,42,.18);font-size:12.5px;color:#0f172a}
       #audioAssistPanel .aa-head{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;background:#0f172a;color:#fff;border-radius:12px 12px 0 0;cursor:pointer;font-weight:800}
       #audioAssistPanel.is-collapsed .aa-head{border-radius:12px}
+      #audioAssistPanel .aa-state.is-off{border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:1px 8px;background:rgba(255,255,255,.12);cursor:pointer}
       #audioAssistPanel.is-collapsed .aa-body{display:none}
       #audioAssistPanel .aa-body{padding:8px 10px;max-height:55vh;overflow:auto}
       #audioAssistPanel .aa-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
@@ -1414,12 +1416,18 @@ export function createAudioAssist(o) {
     miniBtn.id = "audioAssistMiniBtn";
     miniBtn.className = "ctrl-icon-btn";
     miniBtn.innerHTML = `<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
-    miniBtn.addEventListener("click", () => setMinimized(false));
+    // 켜져 있으면 패널을 연다. 꺼져 있으면 "켤까요?" 묻고 [켜기]면 작게 둔 채 바로 켠다
+    miniBtn.addEventListener("click", () => {
+      if (st.on) { setMinimized(false); return; }
+      askToStart(miniBtn, { question: "마이크 자동 진행을 켤까요?", startLabel: "🎙 켜기", onStart: () => start(), onOpen: () => setMinimized(false) });
+    });
     if (o.miniHost) o.miniHost.insertBefore(miniBtn, o.miniHost.firstChild);
     else { miniBtn.style.cssText = "position:fixed;left:10px;bottom:10px;z-index:9000;background:#0f172a"; document.body.appendChild(miniBtn); }
     applyMinimized();
 
     panel.addEventListener("click", ev => {
+      // 머리의 '꺼짐 ▶' 을 누르면 펼치기 대신 바로 켠다
+      if (!st.on && ev.target.closest(".aa-state")) { ev.stopPropagation(); start(); return; }
       const el = ev.target.closest("[data-aa]");
       if (!el) return;
       const a = el.getAttribute("data-aa");
@@ -1456,7 +1464,11 @@ export function createAudioAssist(o) {
     // 소리 크기 막대·상태 글을 1초마다 새로 그림
     setInterval(() => {
       const s = panel.querySelector(".aa-state");
-      if (s) s.textContent = st.on ? (st.recError ? "듣는 중 (음성 인식 X)" : "듣는 중") : "꺼짐";
+      if (s) {
+        s.textContent = st.on ? (st.recError ? "듣는 중 (음성 인식 X)" : "듣는 중") : "꺼짐 ▶";
+        s.classList.toggle("is-off", !st.on);
+        s.title = st.on ? "" : "누르면 바로 마이크를 켭니다";
+      }
       panel.querySelector(".aa-head").style.background = st.on ? "#15803d" : "#0f172a";
       const meterEl = panel.querySelector("[data-aa-meter]");
       if (meterEl) meterEl.textContent = meterText();

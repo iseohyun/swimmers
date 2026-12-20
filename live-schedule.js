@@ -4,10 +4,10 @@
 // 2열: [1레인선수(들)] [2레인선수(들)] [3레인선수(들)] [4레인선수(들)]
 // ==========================================================================
 
-import { getRacesData } from "./races-data.js?v=20261220v33";
-import { showManagedToast } from "./toast-log.js?v=20261220v33";
+import { getRacesData } from "./races-data.js?v=20261220v36";
+import { showManagedToast } from "./toast-log.js?v=20261220v36";
 import { getDisplayPrefs, shortenEventTitle, shortenGender, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v33";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v36";
 import {
   getUserTeamConfig,
   saveUserTeamConfig,
@@ -24,7 +24,7 @@ import {
   playAlertBeep,
   showSystemNotification
 } from "./user-team-store.js?v=20261208v2";
-import { getRaceAlertPrefs, computeRaceAlerts, createAlertDrawer, fireDueAlerts, fmtHM, RACE_ALERT_PREFS_KEY } from "./race-alerts.js?v=20261220v33";
+import { getRaceAlertPrefs, computeRaceAlerts, createAlertDrawer, fireDueAlerts, fmtHM, RACE_ALERT_PREFS_KEY } from "./race-alerts.js?v=20261220v36";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();
 const ACTIVE_COMP = getCompetitionById(ACTIVE_COMP_ID);
@@ -57,7 +57,7 @@ import {
   finishAllRaces, cancelFinishAllRaces,
   calculateScheduleEstimates, formatMMSS, formatTimeHM,
   isVirtualModeEnabled, setVirtualModeEnabled, isVirtualLinkEnabled, setVirtualLinkEnabled, resetVirtualLiveStatus
-} from "./live-service.js?v=20261220v33";
+} from "./live-service.js?v=20261220v36";
 
 // 모집요강(5. 경기 일정 및 순서) 기준 부별 종목 순서 매핑
 const PROSPECTUS_EVENT_ORDER = {
@@ -482,7 +482,7 @@ function updateDataUsageVisibility() {
   if (!loggedIn) { if (dataUsageMonitor) dataUsageMonitor.setVisible(false); return; }
   if (dataUsageMonitor) { dataUsageMonitor.setVisible(true); return; }
   if (dataUsageLoading) return;
-  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v33").then(mod => {
+  dataUsageLoading = import("./data-usage-monitor.js?v=20261220v36").then(mod => {
     dataUsageMonitor = mod.createDataUsageMonitor({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group')   // 작게 표시할 때 아이콘이 들어갈 상단 헤더
@@ -576,7 +576,7 @@ function updateAudioAssistVisibility() {
   if (!allowed) { if (audioAssist) audioAssist.setVisible(false); return; }
   if (audioAssist) { audioAssist.setVisible(true); return; }
   if (audioAssistLoading) return;
-  audioAssistLoading = import("./live-audio-assist.js?v=20261220v33").then(mod => {
+  audioAssistLoading = import("./live-audio-assist.js?v=20261220v36").then(mod => {
     audioAssist = mod.createAudioAssist({
       compId: ACTIVE_COMP_ID,
       miniHost: document.querySelector('.ctrl-sync-group'),   // 작게 표시할 때 마이크 아이콘이 들어갈 상단 헤더
@@ -734,8 +734,10 @@ function setupDivisionView(div) {
   // 실시간 진행 상태 구독
   if (unsubscribeStatus) unsubscribeStatus();
   unsubscribeStatus = subscribeLiveStatus(currentDivision, (status) => {
+    const prevKind = liveStatus && liveStatus.status;
     liveStatus = status;
     updateUI();
+    stopRecordersIfCompetitionFinished(prevKind, status && status.status);
     if (isAutoFollowCurrentRace) {
       const nextTargetId = getCurrentRaceTargetId();
       if (nextTargetId && nextTargetId !== lastFollowedTargetId) {
@@ -972,6 +974,23 @@ function updateDivisionChip() {
   if (on) chip.textContent = divisionDisplayLabel(divisionView);
 }
 
+// 대회가 끝나면(진행 상태가 '종료'로 바뀌는 순간) 마이크 자동 진행과 데이터 사용량 측정을 끄고 알린다.
+//   바뀌는 순간에만 끄므로, 그 뒤에 사용자가 다시 켜면 그대로 둔다 (처음 열 때 이미 종료면 끄지 않음)
+function stopRecordersIfCompetitionFinished(prevKind, nowKind) {
+  if (nowKind !== 'finished' || !prevKind || prevKind === 'finished') return;
+  const off = [];
+  try {
+    if (audioAssist && audioAssist.state && audioAssist.state.on) { audioAssist.stop('user'); off.push('마이크'); }
+  } catch (e) {}
+  try {
+    if (dataUsageMonitor && dataUsageMonitor.state && dataUsageMonitor.state.on) { dataUsageMonitor.stop('대회 종료'); off.push('데이터 사용량 측정'); }
+  } catch (e) {}
+  if (!off.length) return;
+  const msg = `대회가 끝나 ${off.join('과 ')}을 껐습니다. 필요하면 다시 켤 수 있습니다.`;
+  showToast(`🏁 ${msg}`);
+  try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') showSystemNotification('[Swimmers] 대회 종료', { body: msg, tag: 'comp-finished-recorders' }); } catch (e) {}
+}
+
 // ── 예상 알림 서랍 (상단 패널 아래) · 알림 시각에 소리·진동·시스템 알림 ──
 let raceAlertDrawer = null;
 function updateRaceAlerts(schedule, now) {
@@ -1154,6 +1173,7 @@ function renderControllerHeader(data) {
  */
 function renderRacesList(races, breaks = []) {
   if (!elRacesContainer) return;
+  const traceSetForRender = new Set(getTraceNames());
 
   const q = searchQuery.toLowerCase();
   const breaksByAfterIdx = new Map();
@@ -1314,6 +1334,7 @@ function renderRacesList(races, breaks = []) {
       const hasMongkku = entries.some(e => e.team === '거제몽꾸' || (ACTIVE_COMP_ID !== 'geoje-2026' && isOurEntry(e)));
       const hasYareu = entries.some(e => e.team === '거제야르');
       let cellClass = 'rc-lane-cell';
+      if (traceSetForRender.size && entries.some(e => isTracedEntry(e, traceSetForRender))) cellClass += ' is-traced';
       if (hasMongkku) cellClass += ' team-mongkku';
       else if (hasYareu) cellClass += ' team-yareu';
       if (race.is_relay) cellClass += ' is-relay-cell';
@@ -1564,7 +1585,19 @@ function renderSwimmerSuggestions(filterText = '') {
         <button type="button" data-action="register-name" style="height:30px;border:0;border-radius:7px;background:#0284c7;color:#fff;font-weight:800;padding:0 10px;cursor:pointer;">등록</button>
       </div>`
     : '';
-  if (matchedTeams.length === 0 && filteredSwimmers.length === 0 && !showMine && !registerHtml) {
+  // 트레이스 중인 선수: 검색칸을 누르면 맨 위에 보이고 ✕ 로 뺀다
+  const traces = getTraceNames();
+  const traceHtml = traces.length ? `
+    <div class="suggest-trace" style="margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed #cbd5e1;">
+      <div style="font-size:11.5px;font-weight:900;color:#6d28d9;margin-bottom:4px;">🔎 트레이스 중 (${traces.length}) · 요약 보기에 함께 나옵니다</div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;">
+        ${traces.map(n => `<span style="display:inline-flex;align-items:center;border:1px solid #c4b5fd;background:#f5f3ff;border-radius:999px;overflow:hidden;">
+          <button type="button" data-suggest-name="${escapeHtml(n)}" style="border:0;background:transparent;color:#5b21b6;font-weight:800;font-size:12.5px;padding:4px 4px 4px 10px;cursor:pointer;">${escapeHtml(n)}</button>
+          <button type="button" data-trace-remove="${escapeHtml(n)}" aria-label="${escapeHtml(n)} 트레이스에서 빼기" title="트레이스에서 빼기" style="border:0;background:transparent;color:#7c3aed;font-weight:900;font-size:13px;padding:4px 9px 4px 5px;cursor:pointer;">✕</button>
+        </span>`).join('')}
+      </div>
+    </div>` : '';
+  if (matchedTeams.length === 0 && filteredSwimmers.length === 0 && !showMine && !registerHtml && !traceHtml) {
     elSwimmerSuggestDropdown.style.display = 'none';
     return;
   }
@@ -1587,6 +1620,7 @@ function renderSwimmerSuggestions(filterText = '') {
         <button type="button" class="btn-close-suggest" data-action="close-suggest" title="추천 창 닫기">✕ 닫기</button>
       </div>
     </div>
+    ${traceHtml}
     <div class="suggest-chips-wrap">
       ${myChipHtml}
       ${teamChipsHtml}
@@ -1623,10 +1657,58 @@ let isAutoFollowCurrentRace = false;
 let lastFollowedTargetId = '';
 let isProgrammaticAutoScroll = false;
 // 요약 보기 대상: 우리 팀 선수·팀이 있거나, 내 이름(개인전 선수 또는 계영 영자)이 있는 경기
+let traceTypeTimer = null;
+// ── 트레이스: 검색한 선수 이름을 기억해 두고 요약 보기·강조에 함께 쓴다 (이 기기에만 저장) ──
+const TRACE_KEY = `swimmers_trace_names_v1_${ACTIVE_COMP_ID}`;
+function getTraceNames() {
+  try {
+    const v = JSON.parse(localStorage.getItem(TRACE_KEY) || '[]');
+    return Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
+  } catch (e) { return []; }
+}
+function saveTraceNames(list) {
+  try { localStorage.setItem(TRACE_KEY, JSON.stringify([...new Set(list)].slice(0, 30))); } catch (e) {}
+}
+let swimmerNameSetCache = null, swimmerNameSetFor = null;
+/** 대진표에 나오는 선수 이름 전체 (단체전 영자 포함) */
+function swimmerNameSet() {
+  if (swimmerNameSetFor === currentRaces && swimmerNameSetCache) return swimmerNameSetCache;
+  const set = new Set();
+  for (const r of (currentRaces || [])) {
+    for (const l of (r.lanes || [])) {
+      if (l.name && !r.is_relay) set.add(String(l.name).trim());
+      for (const sw of (Array.isArray(l.relaySwimmers) ? l.relaySwimmers : [])) if (sw) set.add(String(sw).trim());
+    }
+  }
+  swimmerNameSetCache = set; swimmerNameSetFor = currentRaces;
+  return set;
+}
+/** 검색한 글이 선수 이름과 똑같으면 트레이스에 넣는다 (내 이름은 이미 요약에 들어가므로 뺀다) */
+function addTraceIfSwimmer(name) {
+  const nm = String(name || '').trim();
+  if (!nm || !swimmerNameSet().has(nm)) return false;
+  if (nm === String(getMySwimmerName(ACTIVE_COMP_ID) || '').trim()) return false;
+  const list = getTraceNames();
+  if (list.includes(nm)) return false;
+  saveTraceNames([nm, ...list]);
+  showToast(`🔎 '${nm}' 선수를 트레이스에 넣었습니다. 요약 보기에 함께 나오고 칸이 보라색으로 표시됩니다. 검색칸을 누르면 목록에서 ✕로 뺄 수 있습니다.`);
+  return true;
+}
+function removeTrace(name) {
+  saveTraceNames(getTraceNames().filter(n => n !== name));
+}
+function isTracedEntry(item, traceSet) {
+  if (!traceSet.size) return false;
+  if (traceSet.has(String(item.name || '').trim())) return true;
+  return Array.isArray(item.relaySwimmers) && item.relaySwimmers.some(sw => traceSet.has(String(sw || '').trim()));
+}
+
 function isSummaryRace(laneDataByNo) {
   const myName = String(getMySwimmerName(ACTIVE_COMP_ID) || '').trim();
+  const traceSet = new Set(getTraceNames());
   return Object.values(laneDataByNo).flat().some(item => {
     if (isOurEntry(item)) return true;
+    if (isTracedEntry(item, traceSet)) return true;
     if (!myName) return false;
     if (String(item.name || '').trim() === myName) return true;
     return Array.isArray(item.relaySwimmers) && item.relaySwimmers.some(sw => String(sw || '').trim() === myName);
@@ -2548,6 +2630,7 @@ function bindEvents() {
       if (e.key === 'Escape' || e.key === 'Enter') {
         if (elSwimmerSuggestDropdown) elSwimmerSuggestDropdown.style.display = 'none';
         elInputSearch.blur();
+        if (e.key === 'Enter' && addTraceIfSwimmer(searchQuery)) updateUI();
       }
     });
 
@@ -2557,6 +2640,10 @@ function bindEvents() {
       searchQuery = val;
       renderSwimmerSuggestions(val);
       updateUI();
+      clearTimeout(traceTypeTimer);
+      traceTypeTimer = setTimeout(() => {
+        if (searchQuery === val && addTraceIfSwimmer(val)) { renderSwimmerSuggestions(val); updateUI(); }
+      }, 1500);
     });
   }
 
@@ -2580,6 +2667,16 @@ function bindEvents() {
         return;
       }
 
+      const trBtn = e.target.closest('[data-trace-remove]');
+      if (trBtn) {
+        e.stopPropagation();
+        const nm = trBtn.getAttribute('data-trace-remove');
+        removeTrace(nm);
+        showToast(`'${nm}' 선수를 트레이스에서 뺐습니다.`);
+        renderSwimmerSuggestions(elInputSearch ? elInputSearch.value : '');
+        updateUI();
+        return;
+      }
       const regBtn = e.target.closest('[data-action="register-name"]');
       if (regBtn) {
         e.stopPropagation();
@@ -2599,6 +2696,7 @@ function bindEvents() {
       if (elBtnClearSearch) elBtnClearSearch.style.display = 'block';
       searchQuery = name;
       elSwimmerSuggestDropdown.style.display = 'none';
+      addTraceIfSwimmer(name);
       updateUI();
     });
   }

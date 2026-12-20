@@ -13,6 +13,7 @@
 // live-schedule.js 가 createDataUsageMonitor({ miniHost }) 로 만든다. 위치는 마이크 자동 진행 패널 바로 위.
 // ==========================================================================
 
+import { askToStart } from "./mini-ask.js?v=20261220v36";
 const HISTORY_KEY = "swimmers_data_usage_history_v1";
 const PREFS_KEY = "swimmers_data_usage_prefs_v1";
 const HISTORY_MAX = 10;
@@ -349,7 +350,11 @@ export function createDataUsageMonitor(o = {}) {
     const stateEl = panel.querySelector(".du-state");
     const now = Date.now();
     const durMs = st.on ? now - st.startAt : (st.last ? st.last.durMs : 0);
-    if (stateEl) stateEl.textContent = st.on ? `측정 중 ${formatDur(durMs)}` : "꺼짐";
+    if (stateEl) {
+      stateEl.textContent = st.on ? `측정 중 ${formatDur(durMs)}` : "꺼짐 ▶";
+      stateEl.classList.toggle("is-off", !st.on);
+      stateEl.title = st.on ? "" : "누르면 바로 측정을 시작합니다";
+    }
     panel.querySelector(".du-head").style.background = st.on ? "#15803d" : "#0f172a";
     updateMiniBtn();
     const body = panel.querySelector(".du-body");
@@ -418,6 +423,7 @@ export function createDataUsageMonitor(o = {}) {
       #dataUsagePanel{position:fixed;left:10px;bottom:10px;z-index:9001;width:min(380px,calc(100vw - 20px));background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 8px 28px rgba(15,23,42,.18);font-size:12.5px;color:#0f172a;overflow-y:auto}
       #dataUsagePanel .du-head{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;background:#0f172a;color:#fff;border-radius:12px 12px 0 0;cursor:pointer;font-weight:800}
       #dataUsagePanel.is-collapsed .du-head{border-radius:12px}
+      #dataUsagePanel .du-state.is-off{border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:1px 8px;background:rgba(255,255,255,.12);cursor:pointer}
       #dataUsagePanel.is-collapsed .du-body{display:none}
       #dataUsagePanel.is-minimized{display:none !important}
       #dataUsagePanel .du-head-right{display:inline-flex;align-items:center;gap:8px}
@@ -465,10 +471,17 @@ export function createDataUsageMonitor(o = {}) {
     miniBtn.id = "dataUsageMiniBtn";
     miniBtn.className = "ctrl-icon-btn";
     miniBtn.innerHTML = `<svg class="ui-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="20" x2="6" y2="14"/><line x1="12" y1="20" x2="12" y2="9"/><line x1="18" y1="20" x2="18" y2="4"/></svg>`;
-    miniBtn.addEventListener("click", () => { prefs.minimized = false; savePrefs(); applyMinimized(); });
+    // 켜져 있으면 패널을 연다. 꺼져 있으면 "켤까요?" 묻고 [켜기]면 작게 둔 채 바로 켠다
+    const openPanel = () => { prefs.minimized = false; savePrefs(); applyMinimized(); };
+    miniBtn.addEventListener("click", () => {
+      if (st.on) { openPanel(); return; }
+      askToStart(miniBtn, { question: "데이터 사용량 측정을 켤까요?", startLabel: "📶 켜기", onStart: () => start(), onOpen: openPanel });
+    });
     if (o.miniHost) o.miniHost.insertBefore(miniBtn, o.miniHost.firstChild);
 
     panel.addEventListener("click", ev => {
+      // 머리의 '꺼짐 ▶' 을 누르면 펼치기 대신 바로 켠다
+      if (!st.on && ev.target.closest(".du-state")) { ev.stopPropagation(); start(); return; }
       const el = ev.target.closest("[data-du]");
       if (!el) return;
       const a = el.getAttribute("data-du");
