@@ -65,6 +65,8 @@
   <div class="bar">
     <strong id="title">녹음을 고르세요</strong>
     <span class="muted" id="sub"></span>
+    <button id="trash" style="margin-left:auto" title="recordings/trash/ 로 옮깁니다. 되돌릴 수 있습니다">🗑 이 녹음 지우기 (Del)</button>
+    <button id="undoTrash" hidden>↶ 되돌리기 (Z)</button>
   </div>
   <div class="bar">
     <button id="play">▶ 재생 (Space)</button>
@@ -331,6 +333,44 @@ async function save() {
   const c = st.clips.find(x => x.id === st.id); if (c && r.ok) c.labeled = true;
   drawList();
 }
+// 지우기 = 휴지통(recordings/trash/)으로 옮기기. 이번에 지운 것은 [되돌리기]로 하나씩 되살린다
+const trashed = [];
+async function trashClip() {
+  if (!st.id) return;
+  stop();
+  const id = st.id, rows = visibleClips(id), i = rows.findIndex(c => c.id === id);
+  const r = await fetch("/__lab/trash", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+  if (!r.ok) { $("#msg").textContent = "지우지 못했습니다"; return; }
+  trashed.push(st.clips.find(c => c.id === id));
+  st.clips = st.clips.filter(c => c.id !== id);
+  recount();
+  const after = rows[i + 1] || rows[i - 1];
+  st.id = null;
+  if (after) await openClip(after.id); else { drawList(); clearView(); }
+  $("#msg").textContent = `지웠습니다: ${id.split("/").pop()} (recordings/trash/ 에 있음)`;
+  $("#undoTrash").hidden = false;
+}
+async function undoTrash() {
+  const c = trashed.pop(); if (!c) return;
+  const r = await fetch("/__lab/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id }) });
+  if (!r.ok) { trashed.push(c); $("#msg").textContent = "되돌리지 못했습니다"; return; }
+  st.clips = sortNewest([...st.clips, c]); recount();
+  $("#undoTrash").hidden = !trashed.length;
+  await openClip(c.id);
+  $("#msg").textContent = `되돌렸습니다: ${c.id.split("/").pop()}`;
+}
+function recount() {
+  const cnt = id => st.clips.filter(c => (c.comp_id || "?") === id).length;
+  [...$("#comp").options].forEach(o => { o.textContent = o.textContent.replace(/· \d+개$/, `· ${o.value === "*" ? st.clips.length : cnt(o.value)}개`); });
+}
+function clearView() {
+  st.meta = null; st.buf = null; st.regions = []; st.hint = null;
+  $("#title").textContent = "녹음을 고르세요"; $("#sub").textContent = ""; $("#raceInfo").textContent = "";
+  for (const id of ["#aNo", "#aHeat", "#aEvent", "#aText", "#note"]) $(id).value = "";
+  for (const id of ["#aNone", "#raceOk"]) $(id).checked = false;
+  for (const id of ["#spec", "#wave"]) { const cv = $(id); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); }
+  drawRegions();
+}
 function next() {
   const rows = visibleClips(st.id);
   const i = rows.findIndex(c => c.id === st.id);
@@ -351,6 +391,8 @@ function acceptHint() { if (st.hint) { st.regions.push({ type: "buzzer", start: 
 $("#clearAll").addEventListener("click", () => { st.regions = []; drawRegions(); });
 $("#save").addEventListener("click", save);
 $("#next").addEventListener("click", next);
+$("#trash").addEventListener("click", trashClip);
+$("#undoTrash").addEventListener("click", undoTrash);
 window.addEventListener("resize", draw);
 window.addEventListener("keydown", ev => {
   if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
@@ -362,6 +404,8 @@ window.addEventListener("keydown", ev => {
   else if (k === "p") st.lastSel && play(st.lastSel.start, st.lastSel.end);
   else if (k === "s") { ev.preventDefault(); save(); }
   else if (k === "n") next();
+  else if (k === "delete") trashClip();
+  else if (k === "z" && !ev.ctrlKey) undoTrash();
 });
 loadList();
 </script>

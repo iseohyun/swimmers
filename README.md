@@ -31,3 +31,8 @@ node server.js
 - 포트는 환경 변수 `PORT` 로 바꿉니다. (PowerShell 예: `$env:PORT=5174; node server.js`)
 - 기본은 이 컴퓨터에서만 접속됩니다. 같은 와이파이의 휴대폰으로 보려면 `HOST=0.0.0.0` 으로 실행합니다. (PowerShell 예: `$env:HOST='0.0.0.0'; node server.js`)
 - 개인정보 폴더(`private/`, `excel/`, `photos/`, `recordings/`)와 점(.)으로 시작하는 경로는 제공하지 않습니다.
+
+## 개발 문서
+- 아키텍처 규칙: `.agents/rules/project_architecture.md`
+- 설계서(컨셉 · 결정 · 미결): `docs/spec/README.md`
+  - 마이크 자동 진행: `docs/spec/02_마이크_자동_진행.md`

@@ -8,7 +8,7 @@
   <title>설정 - Swimmers</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261220v54">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261221v55">
   <link rel="stylesheet" href="style.css?v=20261129v22">
   <link rel="stylesheet" href="sidebar.css?v=20261208v2">
   <style>
@@ -594,12 +594,13 @@
   <div class="share-toast" id="shareToast">저장되었습니다.</div>
 
   <script type="module">
-    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v54";
+    import { textMatches } from "./hangul-search.js?v=20261221v55";
+    import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261221v55";
     import { getDisplayPrefs, setDisplayPref, DISPLAY_PREF_DEFAULTS } from "./display-prefs.js?v=20261218v3";
-    import { getRacesData } from "./races-data.js?v=20261220v54";
-    import { showManagedToast, readToastLog, clearToastLog } from "./toast-log.js?v=20261220v54";
-    import { getRaceAlertPrefs, saveRaceAlertPrefs, computeRaceAlerts, alertRowHtml, computePhotoAlerts, photoRowHtml, getTracedNames, RACE_ALERT_DEFAULTS } from "./race-alerts.js?v=20261220v54";
-    import { getInitialLiveStatus, subscribeLiveStatus, calculateScheduleEstimates } from "./live-service.js?v=20261220v54";
+    import { getRacesData } from "./races-data.js?v=20261221v55";
+    import { showManagedToast, readToastLog, clearToastLog } from "./toast-log.js?v=20261221v55";
+    import { getRaceAlertPrefs, saveRaceAlertPrefs, computeRaceAlerts, alertRowHtml, computePhotoAlerts, photoRowHtml, getTracedNames, RACE_ALERT_DEFAULTS } from "./race-alerts.js?v=20261221v55";
+    import { getInitialLiveStatus, subscribeLiveStatus, calculateScheduleEstimates } from "./live-service.js?v=20261221v55";
     import {
       getUserTeamConfig,
       saveUserTeamConfig,
@@ -1750,7 +1751,23 @@
       // 입력 중인 마지막 글자(쉼표 뒤)로 거른다 — 이미 고른 팀 이름 그대로면 거르지 않는다
       const q = teamQuery();
       const baseTeams = useCandidates ? candidateTeamsForMyName : allParticipatingTeams;
-      const filtered = q ? baseTeams.filter(t => t.team.toLowerCase().includes(q.toLowerCase())) : baseTeams;
+      const filtered = q ? baseTeams.filter(t => textMatches(t.team, q)) : baseTeams;
+      // 선수 이름을 치면 그 선수의 소속 팀을 맨 앞에 추천 (초성도 됨)
+      const swimmerHits = [];
+      if (q && !useCandidates) {
+        const seen = new Set();
+        for (const r of (allRaces || [])) {
+          if (r.is_relay) continue;
+          for (const l of (r.lanes || [])) {
+            const nm = String(l.name || "").trim(), tm = String(l.team || "").trim();
+            if (!nm || !tm || !textMatches(nm, q) || seen.has(nm + "|" + tm)) continue;
+            seen.add(nm + "|" + tm);
+            swimmerHits.push({ name: nm, team: tm });
+          }
+        }
+        swimmerHits.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+      }
+      const shownSwimmerHits = swimmerHits.slice(0, 12);
       // 정렬: 인원수(많은 순) · 가나다 — 고른 팀은 늘 앞에
       const sorted = filtered.slice().sort(teamSortMode === "name"
         ? (a, b) => a.team.localeCompare(b.team, "ko")
@@ -1765,7 +1782,7 @@
 
       const headerLeft = useCandidates
         ? `'${escapeHtml(typedName)}' 후보 팀 (${displayTeams.length}팀 · 본인 팀을 선택해 주세요)`
-        : q ? `'${escapeHtml(q)}' 이(가) 들어간 팀 ${displayTeams.length}곳 · 눌러서 선택/해제`
+        : q ? `'${escapeHtml(q)}' 팀 ${displayTeams.length}곳${shownSwimmerHits.length ? ` · 선수 ${swimmerHits.length}명` : ""} · 눌러서 선택/해제`
         : `출전 팀 ${displayTeams.length}곳 · 눌러서 선택/해제 (선택 ${selSet.size})`;
       const toggleBtnHtml = candidateTeamsForMyName.length >= 2
         ? `<button type="button" id="btnToggleAllTeamsView" style="border:1px solid #cbd5e1;background:#ffffff;color:#475569;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;">${useCandidates ? '전체 팀 보기' : '후보 팀만 보기'}</button>`
@@ -1778,7 +1795,15 @@
             <span class="team-sort" role="group" aria-label="팀 정렬"><button type="button" data-team-sort="count" class="${teamSortMode === "name" ? "" : "is-on"}">인원수</button><button type="button" data-team-sort="name" class="${teamSortMode === "name" ? "is-on" : ""}">가나다</button></span>
             ${toggleBtnHtml}<button type="button" data-team-drawer-close style="border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:800;cursor:pointer;">닫기 ▲</button></span>
         </div>
-        ${displayTeams.length ? "" : `<div style="padding:8px 2px;font-size:12.5px;color:#64748b;">'${escapeHtml(q)}' 이(가) 들어간 팀이 없습니다. 선수 이름이면 그대로 저장하면 됩니다.</div>`}
+        ${shownSwimmerHits.length ? `<div class="team-swimmer-hits">
+          <div style="font-size:11.5px;font-weight:800;color:#0369a1;margin:0 0 4px;">선수 이름으로 찾은 소속 팀${swimmerHits.length > shownSwimmerHits.length ? ` (앞 ${shownSwimmerHits.length}명)` : ""}</div>
+          <div class="team-chip-list" style="max-height:none;">${shownSwimmerHits.map(h => {
+            const active = selSet.has(h.team);
+            return `<button type="button" class="team-chip" data-pick-team="${escapeHtml(h.team)}" style="border:1px solid ${active ? '#0284c7' : '#7dd3fc'};background:${active ? '#0284c7' : '#f0f9ff'};color:${active ? '#ffffff' : '#0c4a6e'};">${escapeHtml(h.team)} <span style="opacity:0.8;font-size:11px;">· ${escapeHtml(h.name)}</span></button>`;
+          }).join("")}</div>
+          <hr style="border:0;border-top:1px dashed #cbd5e1;margin:8px 0;">
+        </div>` : ""}
+        ${displayTeams.length || shownSwimmerHits.length ? "" : `<div style="padding:8px 2px;font-size:12.5px;color:#64748b;">'${escapeHtml(q)}' 이(가) 들어간 팀이나 선수가 없습니다. 선수 이름이면 그대로 저장하면 됩니다.</div>`}
         <div class="team-chip-list">
           <button type="button" class="team-chip team-chip-none" data-team-none style="border:1px solid ${selSet.size ? '#cbd5e1' : '#475569'};background:${selSet.size ? '#fff' : '#475569'};color:${selSet.size ? '#475569' : '#fff'};" title="고른 팀을 모두 지웁니다 (팀 알림 대상 없음)">팀 없음</button>
           ${displayTeams.map(t => {

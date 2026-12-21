@@ -2147,3 +2147,7 @@ body.hide-function-icons #btnManualRefresh {
 /* % 앞 보기 표시: 요약 보기 */
 .ctrl-division-chip.is-summary { border-color: #fb923c; background: #ffedd5; color: #9a3412; }
 #btnToggleSummary.is-guide { animation: divGuide 0.5s ease-in-out 4; }
+
+/* 내 이름: 빨간색 */
+.rc-lane-cell.is-me { box-shadow: inset 0 0 0 2px #ef4444; background: #fef2f2; }
+.rc-lane-names .rc-me { color: #dc2626; font-weight: 900; }

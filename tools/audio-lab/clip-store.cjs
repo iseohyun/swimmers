@@ -4,6 +4,7 @@
 // 한 녹음 = <이름>.wav (16kHz mono 16bit) + <이름>.json (정답 라벨)
 //   recordings/live-clips/<대회>/<YYYY-MM-DD>/<HHMMSS>_<kind>_<경기번호>.wav|json   ← 대회 중 모은 것
 //   recordings/lab-clips/<대회>/...                                                ← 지난 녹음에서 잘라 낸 것 (cut_lab_clips.mjs)
+//   recordings/trash/<위와 같은 경로>                                              ← 라벨링 도구에서 지운 것 (휴지통, 목록·도구에서 빠짐)
 // json: buzzer-teacher.js 가 만든 라벨(kind, buzzer_at, buzzer_in_clip, race{match_no,title,heat} …)
 //       + 라벨링 도구(label.html)가 붙이는 truth { buzzers:[{start,end}], speech:[{start,end,text}],
 //         announce:{match_no, heat, event, text} | null, race_ok, note, by, at }
@@ -95,4 +96,31 @@ function saveTruth(recordingsDir, id, truth) {
   return true;
 }
 
-module.exports = { saveClip, listClips, resolveClip, saveTruth, muLawToPcm, wavHeader };
+// ---- 지우기 = 휴지통으로 옮기기 (recordings/trash/<id>.wav|json). 되돌릴 수 있고, 아주 지우려면 그 폴더를 직접 지운다 ----
+const TRASH = 'trash';
+const trashPath = (recordingsDir, id) => path.join(recordingsDir, TRASH, ...String(id).split('/'));
+function moveClip(from, to) {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  for (const ext of ['wav', 'json']) {
+    if (!fs.existsSync(`${from}.${ext}`)) continue;
+    if (fs.existsSync(`${to}.${ext}`)) fs.rmSync(`${to}.${ext}`);
+    fs.renameSync(`${from}.${ext}`, `${to}.${ext}`);
+  }
+}
+/** 녹음을 휴지통으로. 성공하면 true */
+function trashClip(recordingsDir, id) {
+  const p = resolveClip(recordingsDir, id);
+  if (!p || !fs.existsSync(p + '.wav')) return false;
+  moveClip(p, trashPath(recordingsDir, id));
+  return true;
+}
+/** 휴지통에서 제자리로. 제자리에 이미 있거나 휴지통에 없으면 false */
+function restoreClip(recordingsDir, id) {
+  const p = resolveClip(recordingsDir, id);
+  const t = p && trashPath(recordingsDir, id);
+  if (!p || !fs.existsSync(t + '.wav') || fs.existsSync(p + '.wav')) return false;
+  moveClip(t, p);
+  return true;
+}
+
+module.exports = { saveClip, listClips, resolveClip, saveTruth, trashClip, restoreClip, muLawToPcm, wavHeader };

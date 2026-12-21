@@ -6,11 +6,11 @@
 //    ('거제 외 대회 …' 구획: 기록 DB ocr_results_*, 실시간 진행 문서 live_status_*)이 따로 있고 renderAll() 이 고른다
 // ==========================================================================
 
-import { getRacesData, getBracketMeta } from "./races-data.js?v=20261220v54";
+import { getRacesData, getBracketMeta } from "./races-data.js?v=20261221v55";
 import { getDisplayPrefs, shortenFullTitle, withHeatSuffix, displayTeamName, DISPLAY_PREFS_KEY } from "./display-prefs.js?v=20261218v3";
-import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261220v54";
+import { getCompetitionById, getActiveCompetitionIdFromUrlOrStorage } from "./competitions.js?v=20261221v55";
 import { getUserTeamConfig, getMySwimmerName, isIndividualTeam } from "./user-team-store.js?v=20261208v2";
-import { getRaceAlertPrefs } from "./race-alerts.js?v=20261220v54";
+import { getRaceAlertPrefs } from "./race-alerts.js?v=20261221v55";
 import { openRecordsOcrModal, openRecordsExcelImportModal } from "./records-ocr.js?v=20261208v2";
 
 const ACTIVE_COMP_ID = getActiveCompetitionIdFromUrlOrStorage();

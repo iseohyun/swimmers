@@ -4,6 +4,8 @@
 //   GET  /__lab/clips                                         ← label.html 목록
 //   GET  /__lab/file?id=<id>&ext=wav|json                     ← label.html 이 듣고 그림
 //   POST /__lab/truth  {id, truth}                            ← label.html 정답지 저장
+//   POST /__lab/trash   {id}                                  ← label.html 녹음 지우기 (recordings/trash/ 로 옮김)
+//   POST /__lab/restore {id}                                  ← label.html 지운 녹음 되돌리기
 // ==========================================================================
 const fs = require('fs');
 const path = require('path');
@@ -54,6 +56,15 @@ function handleLab(req, res, pathname, recordingsDir) {
     readBody(req, (err, b) => {
       if (err || !b || !b.id || !b.truth) { json(res, 400, { error: 'bad body' }); return; }
       json(res, store.saveTruth(recordingsDir, b.id, b.truth) ? 200 : 404, { ok: true });
+    });
+    return true;
+  }
+  if ((pathname === '/__lab/trash' || pathname === '/__lab/restore') && req.method === 'POST') {
+    readBody(req, (err, b) => {
+      if (err || !b || !b.id) { json(res, 400, { error: 'bad body' }); return; }
+      const ok = pathname === '/__lab/trash' ? store.trashClip(recordingsDir, b.id) : store.restoreClip(recordingsDir, b.id);
+      if (ok) console.log(`[lab] ${pathname === '/__lab/trash' ? '휴지통으로' : '되돌림'} ${b.id}`);
+      json(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'not found' });
     });
     return true;
   }

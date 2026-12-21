@@ -32,6 +32,9 @@ node server.js
 - 소리 그림(150~4000Hz) 위를 **끌어서** 구간 표시: 부저(B) · 음성(V). 클릭하면 그 자리부터 재생(Space 재생/정지)
 - 빨간 점선 = 녹음할 때 찾은 부저(어림) → 맞으면 **A**. 지난 녹음은 whisper 가 받아 적은 글이 음성 구간 어림으로 들어 있다
 - 안내(사회자가 부른 경기 번호·조·종목, 들린 문장)와 "붙은 경기가 맞음"을 적고 **S** 저장, **N** 다음
+- 쓸모없는 녹음은 **[🗑 이 녹음 지우기]**(Del)로 지운다. 아주 지우지 않고 `recordings/trash/<같은 경로>`로 옮기며,
+  목록 · 시험대 · 학습 자료에서 빠진다. 이번에 지운 것은 **[↶ 되돌리기]**(Z)로 하나씩 되살린다.
+  아주 지우려면 `recordings/trash/` 폴더를 직접 지운다. (서버를 새로 켠 뒤부터 동작: `POST /__lab/trash` · `/__lab/restore`)
 - 저장하면 그 녹음 `.json` 의 `truth` 에 들어간다:
   `{ buzzers:[{start,end}], speech:[{start,end,text}], announce:{match_no,heat,event,text}|null, race_ok, note, at }`
 

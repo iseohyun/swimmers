@@ -17,8 +17,8 @@
 //      다른 기기는 마이크를 켤 때(그 뒤 10분마다) 받아 쓴다
 //   3) 수동: [방금 소리가 부저]로 이 기기에서 가르친 예시 — 5개 이상이면 공유본보다 우선, 그 전에는 기본·공유 예시에 섞어 쓴다
 // ==========================================================================
-import { exampleFromFrames, buildModel, createModelDetector, describeModel, BZM } from "./buzzer-model.js?v=20261220v54";
-import { DEFAULT_BUZZER_EXAMPLES } from "./buzzer-default.js?v=20261220v54";
+import { exampleFromFrames, buildModel, createModelDetector, describeModel, BZM } from "./buzzer-model.js?v=20261221v55";
+import { DEFAULT_BUZZER_EXAMPLES } from "./buzzer-default.js?v=20261221v55";
 
 export const TEACH = {
   WINDOW_MS: 6500,         // 누르기 전 몇 초에서 부저를 찾나

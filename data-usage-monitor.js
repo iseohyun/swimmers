@@ -13,7 +13,7 @@
 // live-schedule.js 가 createDataUsageMonitor({ miniHost }) 로 만든다. 위치는 마이크 자동 진행 패널 바로 위.
 // ==========================================================================
 
-import { askToStart } from "./mini-ask.js?v=20261220v54";
+import { askToStart } from "./mini-ask.js?v=20261221v55";
 const HISTORY_KEY = "swimmers_data_usage_history_v1";
 const PREFS_KEY = "swimmers_data_usage_prefs_v1";
 const HISTORY_MAX = 10;

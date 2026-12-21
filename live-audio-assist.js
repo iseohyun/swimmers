@@ -22,10 +22,10 @@
 // 내보내기: createAudioAssist, parseAnnouncements, scoreAnnouncement, raceFeatures, koreanToInt (시험용),
 //           BUZZER, frameFeatures, toneRatio, createBuzzerDetector (부저 감지 — 시험대도 같은 코드를 쓴다)
 // ==========================================================================
-import { inferRace, createVoiceTracker, isJunkText, INFER, spokenAnnouncement, progressFloor } from "./race-infer.js?v=20261220v54";
-import { createBuzzerTeacher } from "./buzzer-teacher.js?v=20261220v54";
-import { askToStart } from "./mini-ask.js?v=20261220v54";
-import { recordToast } from "./toast-log.js?v=20261220v54";
+import { inferRace, createVoiceTracker, isJunkText, INFER, spokenAnnouncement, progressFloor } from "./race-infer.js?v=20261221v55";
+import { createBuzzerTeacher } from "./buzzer-teacher.js?v=20261221v55";
+import { askToStart } from "./mini-ask.js?v=20261221v55";
+import { recordToast } from "./toast-log.js?v=20261221v55";
 
 const PROJECT_ID = "gmdc-swim-records";
 const API_KEY = "AIzaSyBA0ykFrEfU9YS33Zp_HNf3OnBX39WCEkA";   // 공개 웹 API 키 (firebase-config.js 와 동일)
