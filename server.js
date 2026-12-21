@@ -8,7 +8,13 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { handleLab } = require('./tools/audio-lab/lab-routes.cjs');   // 부저 녹음 모음 (/__lab/*)
+
+// 개발자 도구(별도 저장소 swimmers-audio-lab)가 깔려 있으면 녹음 모으기·라벨링(/__lab/*, /tools/audio-lab/*)을 켠다.
+//   찾는 곳: 환경 변수 SWIMMERS_LAB_DIR → 이 폴더 옆 ../swimmers-audio-lab. 없으면 이 기능만 빠지고 앱은 그대로 돈다.
+const LAB_DIR = [process.env.SWIMMERS_LAB_DIR, path.join(__dirname, '..', 'swimmers-audio-lab')]
+  .filter(Boolean).find(d => fs.existsSync(path.join(d, 'audio-lab', 'lab-routes.cjs')));
+const handleLab = LAB_DIR ? require(path.join(LAB_DIR, 'audio-lab', 'lab-routes.cjs')).handleLab : () => false;
+const LAB_URL_PREFIX = '/tools/audio-lab/';
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -115,8 +121,15 @@ const server = http.createServer((req, res) => {
     pathname = '/index.html';
   }
 
-  const filePath = path.resolve(PUBLIC_DIR, '.' + path.posix.normalize('/' + pathname));
-  const rel = path.relative(PUBLIC_DIR, filePath);
+  // 라벨링 화면 (/tools/audio-lab/label.html 등) 은 도구 저장소에서 읽는다
+  let baseDir = PUBLIC_DIR;
+  if (LAB_DIR && pathname.startsWith(LAB_URL_PREFIX)) {
+    baseDir = path.join(LAB_DIR, 'audio-lab');
+    pathname = '/' + pathname.slice(LAB_URL_PREFIX.length);
+  }
+
+  const filePath = path.resolve(baseDir, '.' + path.posix.normalize('/' + pathname));
+  const rel = path.relative(baseDir, filePath);
   const segments = rel.split(path.sep);
 
   // 폴더 밖, 점(.)으로 시작하는 경로, 개인정보 폴더는 제공하지 않는다
@@ -157,5 +170,6 @@ server.listen(PORT, HOST, () => {
   console.log(`👉 로컬 주소: http://localhost:${PORT}`);
   console.log(`👉 접속 범위: ${HOST === '127.0.0.1' ? '이 컴퓨터만 (휴대폰에서 보려면 HOST=0.0.0.0)' : `${HOST} (같은 네트워크에서 접속 가능)`}`);
   console.log(`👉 디렉터리: ${PUBLIC_DIR}`);
+  console.log(`👉 개발자 도구: ${LAB_DIR ? `${LAB_DIR} (녹음 모으기·라벨링 켜짐)` : '없음 (녹음 모으기·라벨링 꺼짐)'}`);
   console.log(`==============================================\n`);
 });

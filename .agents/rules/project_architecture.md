@@ -25,7 +25,7 @@
 
 ## 4. 마이크 자동 진행 (소리로 경기 따라가기)
 - 개발 컨셉·판단 흐름·결정 기록·현재 상태·다음 단계: [`docs/spec/02_마이크_자동_진행.md`](../../docs/spec/02_마이크_자동_진행.md)
-- 시험대·실측 결과·명령: `tools/audio-lab/README.md`
+- 시험대·실측 결과·명령: `swimmers-audio-lab/audio-lab/README.md`
 
 ## 5. 설계 문서
 - 설계(무엇을, 왜)는 `docs/spec/`에 둔다. 목차 [`docs/spec/README.md`](../../docs/spec/README.md). 양식은 WebApp Common GUI 「문서 작성 표준」을 따른다.

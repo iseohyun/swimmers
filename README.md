@@ -32,6 +32,21 @@ node server.js
 - 기본은 이 컴퓨터에서만 접속됩니다. 같은 와이파이의 휴대폰으로 보려면 `HOST=0.0.0.0` 으로 실행합니다. (PowerShell 예: `$env:HOST='0.0.0.0'; node server.js`)
 - 개인정보 폴더(`private/`, `excel/`, `photos/`, `recordings/`)와 점(.)으로 시작하는 경로는 제공하지 않습니다.
 
+## 작업 PC에서 하기
+- 작업 PC(`ssh mainpc`)의 `C:\git\swimmers` 에도 같은 저장소와 녹음이 있습니다. 실행 방법은 위와 같습니다.
+- 맞추기 (노트북에서): `node tools/sync-pc.mjs`
+  - 코드: PC가 GitHub 최신 커밋을 받습니다(`git pull`). 커밋 · 푸시하지 않은 변경은 가지 않으니 먼저 커밋 · 푸시합니다.
+  - 녹음 · 개인 자료(`recordings/` · `private/` · `excel/` · `photos/`): PC에 없거나 크기가 다른 파일만 ssh 로 보냅니다. 지운 것은 옮기지 않습니다.
+  - `--pull`: PC에만 있는 것을 노트북으로 받습니다(200MB 넘는 원본 영상은 `--big` 일 때만). `--dry-run`: 목록만 봅니다.
+  - 노트북에 `C:\git\swimmers-audio-lab` 이 있으면 PC의 같은 자리도 `git pull` 합니다(PC에 없으면 받는 명령을 알려 줍니다).
+- PC에는 whisper 서버 · 학습 도구(Python 3.12, faster-whisper, torch, transformers, peft)와 ffmpeg · yt-dlp 가 있습니다.
+
+## 개발자 도구 (별도 저장소)
+- 마이크 자동 진행을 개발 · 시험하는 소리 분석 도구는 **[swimmers-audio-lab](https://github.com/iseohyun/swimmers-audio-lab)** 에 있습니다. 앱 사용에는 필요 없습니다.
+- 필요할 때 이 폴더 옆에 받습니다: `git clone https://github.com/iseohyun/swimmers-audio-lab.git C:\git\swimmers-audio-lab`
+- 옆에 있으면 `node server.js` 가 녹음 모으기 · 라벨링(`/tools/audio-lab/label.html`)을 켭니다. 다른 곳에 두었으면 `SWIMMERS_LAB_DIR` 로 알려 줍니다.
+- 녹음은 여전히 이 폴더의 `recordings/` 에 쌓입니다(저장소에 올리지 않음).
+
 ## 개발 문서
 - 아키텍처 규칙: `.agents/rules/project_architecture.md`
 - 설계서(컨셉 · 결정 · 미결): `docs/spec/README.md`

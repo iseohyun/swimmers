@@ -8,11 +8,11 @@
 //   3) 4초 뒤 [부저 45초 전 ~ 3초 뒤] 녹음과 그때의 정답 라벨(경기 번호·조·종목, 진행 상태)을 저장한다
 //      노트북에서 node server.js 로 연 화면만: /__lab/clip → recordings/live-clips/<대회>/<날짜>/ 에 wav+json
 //      (온라인 사이트로 열었으면 저장하지 않는다 — 녹음은 이 노트북에만 둔다)
-//   저장한 녹음은 tools/audio-lab/label.html 에서 부저·음성·안내 구간을 사람이 고쳐 정답지로 만든다.
+//   저장한 녹음은 swimmers-audio-lab/audio-lab/label.html 에서 부저·음성·안내 구간을 사람이 고쳐 정답지로 만든다.
 //
 // 어느 지문으로 감지하나 (3단계):
 //   1) 기본: 학습도 공유도 없으면 buzzer-default.js 의 예시(부산·경남 부저 890+1020Hz)로 바로 감지한다
-//      (tools/audio-lab/buzzer_cross.mjs: 부산 지문 → 경남 부저 87% · 같은 대회 안 학습 83%와 비슷)
+//      (swimmers-audio-lab/audio-lab/buzzer_cross.mjs: 부산 지문 → 경남 부저 87% · 같은 대회 안 학습 83%와 비슷)
 //   2) 공유: 어느 기기에서 이 대회 부저 예시가 5개 이상 쌓이면 Firestore(competition_live_status/buzzer_model_<대회>)에 올리고,
 //      다른 기기는 마이크를 켤 때(그 뒤 10분마다) 받아 쓴다
 //   3) 수동: [방금 소리가 부저]로 이 기기에서 가르친 예시 — 5개 이상이면 공유본보다 우선, 그 전에는 기본·공유 예시에 섞어 쓴다

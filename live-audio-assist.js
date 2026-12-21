@@ -11,12 +11,12 @@
 //   3) 순서 넘기기: 부저가 울리면 다음 경기를 시작한다. 안내가 다른 경기(건너뜀 등)를 분명히 가리키면 그 경기로,
 //      안내가 지금 경기를 가리키면(재출발) 넘기지 않는다.
 //   4) whisper 보조 확인: 음성 인식이 안 되거나 안내를 못 찾으면, 부저 전 45초 녹음을 집 PC 의 whisper 일꾼
-//      (tools/live-asr-worker)에 보낸다(Firestore competition_live_status 의 asr_ 문서). 결과가 다른 경기를
+//      (swimmers-audio-lab/live-asr-worker)에 보낸다(Firestore competition_live_status 의 asr_ 문서). 결과가 다른 경기를
 //      분명히 가리키면 바로잡는다. [whisper로 확인] 버튼으로 손으로도 보낼 수 있다.
 //
 //   5) 부저 가르치기·녹음 모으기(buzzer-teacher.js): [방금 소리가 부저]·[🔔 부저 울림 표시]를 누를 때마다 그 녹음에서
 //      부저를 찾아 예시로 쌓고(덮어쓰지 않음), 예시 5개부터는 예시들의 공통 음(부저 지문)으로 감지한다.
-//      누른 부저·자동 감지 부저마다 [45초 전~3초 뒤] 녹음과 정답 라벨(경기)을 저장한다 → tools/audio-lab
+//      누른 부저·자동 감지 부저마다 [45초 전~3초 뒤] 녹음과 정답 라벨(경기)을 저장한다 → swimmers-audio-lab/audio-lab
 //
 // 의존: buzzer-teacher.js · buzzer-model.js (Firestore 는 REST 로 쓴다). live-schedule.js 가 createAudioAssist() 로 만들고 콜백을 넘긴다.
 // 내보내기: createAudioAssist, parseAnnouncements, scoreAnnouncement, raceFeatures, koreanToInt (시험용),

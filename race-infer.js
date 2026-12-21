@@ -1,5 +1,5 @@
 // ==========================================================================
-// 부저가 울렸을 때 "어느 경기가 시작됐나" 추론 (live-audio-assist.js 가 쓴다 · 시험대 tools/audio-lab/infer_eval.mjs)
+// 부저가 울렸을 때 "어느 경기가 시작됐나" 추론 (live-audio-assist.js 가 쓴다 · 시험대 swimmers-audio-lab/audio-lab/infer_eval.mjs)
 //
 // 1) 갈 수 있는 범위(시간): 경기는 순서대로만 가고, 앞 경기를 건너뛰었다면 그 경기들도 최소한 헤엄친 시간이 지났어야 한다.
 //    현재 경기 시작부터 부저까지 지난 시간 ≥ 건너뛴 경기들의 최소 소요 시간 합 → 그 경기까지 후보.
@@ -54,7 +54,7 @@ export function sino(n) {           // 0~999 → 오십, 십이, 백십구
 const digitwise = s => [...String(s)].map(c => D[Number(c)] ?? c).join("");   // 119 → 일일구
 
 // ---- 받아 적은 글 거르기 ----
-// whisper 가 지어내는 글, 프롬프트 낱말만 따라 쓴 글은 안내가 아니다 (tools/live-asr-worker/asr_server.py 와 같은 규칙)
+// whisper 가 지어내는 글, 프롬프트 낱말만 따라 쓴 글은 안내가 아니다 (swimmers-audio-lab/live-asr-worker/asr_server.py 와 같은 규칙)
 const HALLUCINATIONS = ["시청해주셔서 감사합니다", "시청해 주셔서 감사합니다", "구독과 좋아요", "다음 영상에서 만나요", "한국국토정보공사",
   "자막 제공", "자막은 설정", "한글자막", "자막제공", "배달의민족", "기상캐스터", "이 시각 세계", "광고를 포함", "인터넷 방송국", "안녕히 계세요"];
 const PROMPT_WORDS = new Set(("경기번호 다시 남자 여자 학생부 일반부 12세이하 15세이하 1그룹 2그룹 3그룹 4그룹 5그룹 6그룹 7그룹 8그룹 " +

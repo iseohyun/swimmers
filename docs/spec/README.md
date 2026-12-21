@@ -7,7 +7,7 @@ WebApp Common GUI 「문서 작성 표준」(`sh-standard/webapp-common-gui/rule
 
 - 실행 방법과 메뉴: [README](../../README.md)
 - 코드 구조와 지킬 것: [프로젝트 규칙](../../.agents/rules/project_architecture.md)
-- 소리 시험대 · 실측 · 명령: [audio-lab README](../../tools/audio-lab/README.md)
+- 소리 시험대 · 실측 · 명령: [audio-lab README](https://github.com/iseohyun/swimmers-audio-lab/blob/main/audio-lab/README.md)
 - 구현 현황: 아직 따로 두지 않습니다. 각 문서의 「지금 상태」 절이 대신합니다.
 
 ## 문서 목록
@@ -22,7 +22,7 @@ WebApp Common GUI 「문서 작성 표준」(`sh-standard/webapp-common-gui/rule
 | 읽는 사람 | 추천 순서 |
 | --- | --- |
 | 처음 보는 사람 | 1 |
-| 마이크 자동 진행 개발 | 2 → [audio-lab README](../../tools/audio-lab/README.md) |
+| 마이크 자동 진행 개발 | 2 → [audio-lab README](https://github.com/iseohyun/swimmers-audio-lab/blob/main/audio-lab/README.md) |
 
 ## 작성 양식 · 표기 · 인용
 
